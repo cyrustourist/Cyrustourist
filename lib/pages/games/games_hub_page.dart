@@ -888,7 +888,7 @@ class _GamesHubPageState extends State<GamesHubPage> {
                     _gameCard('⭕❌', GameT.t('ttt'), () => _openMode(GameKind.ttt)),
                     _gameCard('🧱', GameT.fa ? 'توپ و آجر' : 'Brick Ball', () => _push(const MiniGamesPage(initial: 0))),
                     _gameCard('🟦', GameT.fa ? 'بلاک‌پازل' : 'Block Puzzle', () => _push(const MiniGamesPage(initial: 1))),
-                    _gameCard('🏒⛳🎱', GameT.fa ? 'مسابقات گروهی آفلاین' : 'Offline Group Matches', () => _push(const GgHubPage())),
+                    _gameCard('🏒⛳', GameT.fa ? 'مسابقات گروهی آفلاین' : 'Offline Group Matches', () => _push(const GgHubPage())),
                     _gameCard('🗺️', GameT.fa ? 'ایران‌شناسی' : 'Know Iran', () => _push(const IranQuizPage())),
                     _gameCard('🔤', GameT.fa ? 'کلمه‌گردی' : 'Word Trip', () => _push(const WordTripPage())),
                     _gameCard('🧩', GameT.fa ? 'پازل ایران‌گردی' : 'Iran Jigsaw', () => _push(const IranPuzzlePage())),
