@@ -143,7 +143,7 @@ _M _rtop(int v) {
 
 const double _camD = 7.0; // فاصلهٔ دوربین (پرسپکتیو)
 const double _tilt = 0.9; // زاویهٔ نگاه از بالا (رادیان)
-final _V _light = const _V(-0.35, 0.45, 0.82).unit();
+final _V _lightDir = const _V(-0.35, 0.45, 0.82).unit();
 
 // ============================================================ ظاهر تاس
 
@@ -362,7 +362,7 @@ void _drawDie(Canvas canvas, Offset c, double k, _M rot, double hop, _Mat m) {
   double nzOf(_Face f) => nvs[f.value]!.z;
   bool front(_Face f) => nzOf(f) > 1 / _camD;
   double shadeOf(_Face f) {
-    final d = nvs[f.value]!.dot(_light);
+    final d = nvs[f.value]!.dot(_lightDir);
     return 0.5 + 0.5 * (d > 0 ? d : 0);
   }
 
