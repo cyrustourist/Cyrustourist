@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../groups/group_ui.dart';
 import 'backgammon_page.dart';
 import 'dice_games.dart';
+import 'dice_roller_page.dart';
 import 'dice_skins.dart';
 import 'game_fx.dart';
 import 'game_wheel.dart';
@@ -905,6 +906,7 @@ class _GamesHubPageState extends State<GamesHubPage> {
                     _gameCard('♟️', GameT.t('chess'), _openChessMode),
                     _gameCard('⚪🔴', GameT.t('backgammon'), _openBgMode),
                     _gameCard('♠️♥️', GameT.t('hokm'), _pickHokmLevel),
+                    _gameCard('🎲🎲', GameT.fa ? 'تاس ۱ تا ۳' : 'Dice 1–3', () => _push(const DiceRollerPage())),
                     _gameCard('🎲', GameT.t('ludo'), () => _openDiceMode(DiceKind.ludo)),
                     _gameCard('✍️', GameT.fa ? 'اسم و فامیل' : 'Name · Family', _openEsmMode),
                     _gameCard('🎭', GameT.fa ? 'پانتومیم' : 'Charades', () => _push(const PantomimePage())),
