@@ -293,6 +293,13 @@ class OfflineMeshService extends ChangeNotifier {
     final uid = '${m['u']}';
     if (uid.isEmpty || uid == myUid) return;
     final ts = (m['ts'] as num?)?.toInt() ?? 0;
+    // پیام حضورِ مستقیم (h=0) نام واقعی همسایه‌ی وصل‌شده را می‌آورد
+    final pn = '${m['n']}'.trim();
+    final cur = peers[from];
+    if (((m['h'] as num?)?.toInt() ?? 0) == 0 && cur != null && cur.uid == uid && pn.isNotEmpty && cur.name != pn) {
+      peers[from] = OfflinePeer(from, uid, pn);
+      notifyListeners();
+    }
     final old = _known[uid];
     if (old != null && ts <= old.ts) return; // تکراری یا قدیمی‌تر
     final h = (m['h'] as num?)?.toInt() ?? 0;
@@ -378,7 +385,7 @@ class OfflineMeshService extends ChangeNotifier {
   /// بعد از وصل‌شدن یک گوشی تازه، پیام‌های اخیری که هنوز نگرفته را برایش می‌فرستد.
   /// ttl=1 یعنی خودش فقط دریافت می‌کند؛ آن گوشی هم پیام‌ها را نگه می‌دارد و به همسایه‌های بعدی‌اش می‌رساند.
   Future<void> _syncTo(String endpointId, String peerUid) async {
-    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
     if (!running || !peers.containsKey(endpointId)) return;
     // خودمان را اعلام می‌کنیم و فهرست افرادی که می‌شناسیم را به همسایه‌ی تازه می‌دهیم
     _announce();
@@ -390,7 +397,7 @@ class OfflineMeshService extends ChangeNotifier {
       try {
         await Nearby().sendBytesPayload(endpointId, Uint8List.fromList(utf8.encode(jsonEncode(out))));
       } catch (_) {}
-      await Future<void>.delayed(const Duration(milliseconds: 40));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
     }
     final sent = _delivered.putIfAbsent(peerUid, () => <String>{});
     if (sent.length > 600) sent.clear();
@@ -428,13 +435,15 @@ class OfflineMeshService extends ChangeNotifier {
   String lastError = '';
 
   /// نام تبلیغ‌شده در Nearby حداکثر ~۱۳۱ بایت است؛ نام فارسی/بلند باعث شکست تبلیغ می‌شد.
-  String _label() {
-    var n = myName.replaceAll('|', ' ');
-    while (utf8.encode(n).length > 60 && n.isNotEmpty) {
-      n = n.substring(0, n.length - 1);
-    }
-    if (n.isEmpty) n = 'Traveler';
-    return '$n|$myUid';
+  /// فقط شناسه‌ی ۸ نویسه‌ای تبلیغ می‌شود. تبلیغ کوتاه روی بلوتوث کم‌مصرف سریع‌تر پیدا می‌شود
+  /// (نام بلند باعث می‌شد پیدا شدن کندتر یا فقط از مسیرهای کندتر انجام شود). نام واقعی بلافاصله بعد از
+  /// وصل‌شدن با پیام «حضور» رد و بدل می‌شود (_hello).
+  String _label() => myUid;
+
+  /// بلافاصله بعد از اتصال، نام خودمان را مستقیم برای همین همسایه می‌فرستیم (بدون رله).
+  void _hello(String ep) {
+    final m = <String, dynamic>{'pr': 1, 'u': myUid, 'n': myName, 'ts': DateTime.now().millisecondsSinceEpoch, 'ttl': 1, 'h': 0, 'nb': peers.values.map((e) => e.uid).toList()};
+    Nearby().sendBytesPayload(ep, Uint8List.fromList(utf8.encode(jsonEncode(m)))).catchError((_) {});
   }
 
   Future<bool> start() async {
@@ -542,7 +551,7 @@ class OfflineMeshService extends ChangeNotifier {
     _fails[id] = n;
     // بعد از ۶ شکست پیاپی هر ۳۰ ثانیه یک‌بار؛ قبلاً برای شناسه‌های کهنه هر ~۸ ثانیه تا ابد درخواست می‌رفت
     // و رادیو را از پیداکردن و وصل‌شدن به گوشی‌های واقعی باز می‌داشت.
-    final base = n > 6 ? 30000 : min(8000, 1500 * n);
+    final base = n > 6 ? 30000 : min(6000, 800 * n);
     final other0 = (_names[id] ?? '').split('|').last;
     final delay = Duration(milliseconds: myUid.compareTo(other0) < 0 ? base : base + 2500);
     Future<void>.delayed(delay, () {
@@ -555,7 +564,7 @@ class OfflineMeshService extends ChangeNotifier {
   /// اگر گوشی مقابل (uid کوچک‌تر) ما را پیدا نکرد، خودمان بعد از چند ثانیه درخواست می‌دهیم.
   /// قبلاً فقط uid کوچک‌تر درخواست می‌داد و اگر او آگهی ما را نمی‌دید، اتصال هرگز برقرار نمی‌شد.
   void _fallbackRequest(String id) {
-    Future<void>.delayed(const Duration(milliseconds: 3500), () {
+    Future<void>.delayed(const Duration(milliseconds: 2500), () {
       if (!running || peers.containsKey(id) || _pending.contains(id)) return;
       if (_names[id] == null) return;
       _request(id);
@@ -676,11 +685,20 @@ class OfflineMeshService extends ChangeNotifier {
     _pending.remove(id);
     if (s == Status.CONNECTED) {
       final raw = _names[id] ?? '';
-      final parts = raw.split('|');
-      final name = parts.first.isEmpty ? 'Traveler' : parts.first;
-      final uid = parts.length > 1 ? parts.last : id;
+      String name;
+      String uid;
+      if (raw.contains('|')) {
+        // نسخه‌ی قدیمی برنامه: «نام|شناسه»
+        final parts = raw.split('|');
+        name = parts.first.isEmpty ? 'Traveler' : parts.first;
+        uid = parts.last;
+      } else {
+        uid = raw.isEmpty ? id : raw;
+        name = _known[uid]?.name ?? 'Traveler'; // نام واقعی با پیام حضور می‌رسد
+      }
       _fails.remove(id);
       peers[id] = OfflinePeer(id, uid, name);
+      _hello(id);
       unawaited(_syncTo(id, uid));
     } else {
       peers.remove(id);
