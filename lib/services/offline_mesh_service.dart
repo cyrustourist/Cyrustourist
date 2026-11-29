@@ -44,10 +44,11 @@ bool _shrinkJob(List<String> a) {
     final im = img.decodeImage(File(a[0]).readAsBytesSync());
     if (im == null) return false;
     var r = img.bakeOrientation(im);
-    if (r.width > 1280 || r.height > 1280) {
-      r = r.width >= r.height ? img.copyResize(r, width: 1280) : img.copyResize(r, height: 1280);
+    // ۱۰۲۴ پیکسل و کیفیت ۷۲: حجم هر عکس حدود نصف می‌شود؛ روی بلوتوث (P2P_CLUSTER) سرعت پرش‌ها مهم است
+    if (r.width > 1024 || r.height > 1024) {
+      r = r.width >= r.height ? img.copyResize(r, width: 1024) : img.copyResize(r, height: 1024);
     }
-    File(a[1]).writeAsBytesSync(img.encodeJpg(r, quality: 80));
+    File(a[1]).writeAsBytesSync(img.encodeJpg(r, quality: 72));
     return true;
   } catch (_) {
     return false;
@@ -140,7 +141,7 @@ class OfflineMeshService extends ChangeNotifier {
   final Map<int, String> _fileFrom = <int, String>{}; // شناسه‌ی payload → همسایه‌ای که فایل را فرستاده
 
   // ذخیره‌وارسال فایل‌ها (عکس و پیام صوتی): چند فایل اخیر برای گوشی‌های تازه‌وصل‌شده
-  static const int _fileBoxMax = 8;
+  static const int _fileBoxMax = 4;
   static const Duration _fileBoxAge = Duration(hours: 2);
   final List<_StoredFile> _fileBox = [];
   final Set<int> _fileDone = <int>{};
@@ -296,8 +297,11 @@ class OfflineMeshService extends ChangeNotifier {
     if (old != null && ts <= old.ts) return; // تکراری یا قدیمی‌تر
     final h = (m['h'] as num?)?.toInt() ?? 0;
     final name = '${m['n']}'.trim();
-    _known[uid] = _Known(uid, name.isEmpty ? 'Traveler' : name, ts, h + 1, DateTime.now().millisecondsSinceEpoch, Map<String, dynamic>.of(m));
-    notifyListeners();
+    final shownName = name.isEmpty ? 'Traveler' : name;
+    // فقط وقتی چیزی که کاربر می‌بیند عوض شده صفحه دوباره ساخته شود (قبلاً با هر پیام حضور، کل چت دوباره ساخته می‌شد)
+    final changed = old == null || old.name != shownName || old.hops != h + 1;
+    _known[uid] = _Known(uid, shownName, ts, h + 1, DateTime.now().millisecondsSinceEpoch, Map<String, dynamic>.of(m));
+    if (changed) notifyListeners();
     final ttl = (m['ttl'] as num?)?.toInt() ?? 0;
     if (ttl > 1) {
       final out = Map<String, dynamic>.of(m);
@@ -400,7 +404,7 @@ class OfflineMeshService extends ChangeNotifier {
       try {
         await Nearby().sendBytesPayload(endpointId, Uint8List.fromList(utf8.encode(jsonEncode(out))));
       } catch (_) {}
-      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await Future<void>.delayed(const Duration(milliseconds: 25));
     }
     // فایل‌های قدیمی چت (عکس و صدا) لینک تازه را پر می‌کنند و پیام‌های بازی را عقب می‌اندازند؛
     // اگر بازی باز است اصلاً نمی‌فرستیم و در غیر این صورت چند ثانیه صبر می‌کنیم.
@@ -536,7 +540,9 @@ class OfflineMeshService extends ChangeNotifier {
   void _retryLater(String id) {
     final n = (_fails[id] ?? 0) + 1;
     _fails[id] = n;
-    final base = min(8000, 1500 * n);
+    // بعد از ۶ شکست پیاپی هر ۳۰ ثانیه یک‌بار؛ قبلاً برای شناسه‌های کهنه هر ~۸ ثانیه تا ابد درخواست می‌رفت
+    // و رادیو را از پیداکردن و وصل‌شدن به گوشی‌های واقعی باز می‌داشت.
+    final base = n > 6 ? 30000 : min(8000, 1500 * n);
     final other0 = (_names[id] ?? '').split('|').last;
     final delay = Duration(milliseconds: myUid.compareTo(other0) < 0 ? base : base + 2500);
     Future<void>.delayed(delay, () {
@@ -592,12 +598,17 @@ class OfflineMeshService extends ChangeNotifier {
         _lonelySince = now;
         return;
       }
-      if (now - _lonelySince > 20000) {
+      if (now - _lonelySince > _restartGap) {
         _lonelySince = now;
+        // فاصله‌ی تصادفی: اگر دو گوشی هم‌زمان رادیو را ری‌استارت کنند، همدیگر را در همان لحظه گم می‌کنند
+        _restartGap = 20000 + _rng.nextInt(15000);
         unawaited(_restartRadio());
       }
     });
   }
+
+  int _restartGap = 25000;
+  final Random _rng = Random();
 
   bool _restarting = false;
   Future<void> _restartRadio() async {
@@ -650,6 +661,10 @@ class OfflineMeshService extends ChangeNotifier {
 
   void _onInit(String id, ConnectionInfo info) {
     _names[id] = info.endpointName;
+    // اتصال در حال برقراری (چه ما درخواست داده باشیم چه طرف مقابل): تا نتیجه نیامده نه درخواست تکراری
+    // بدهیم (تصادم دو درخواست هم‌زمان) و نه نگهبان رادیو را ری‌استارت کند و دست‌دادن را وسط کار بکشد.
+    _pending.add(id);
+    Future<void>.delayed(const Duration(seconds: 20), () => _pending.remove(id));
     Nearby().acceptConnection(
       id,
       onPayLoadRecieved: _onPayload,
@@ -702,6 +717,7 @@ class OfflineMeshService extends ChangeNotifier {
         final pid = (m['pid'] as num?)?.toInt();
         if (pid != null) {
           // اگر این پیام را قبلاً (از مسیر دیگری) گرفته‌ایم، دریافت فایل را لغو می‌کنیم تا پهنای باند هدر نرود
+          _noteDelivered(fromEndpoint, '${m['id']}');
           if (_seen.contains('${m['id']}')) {
             try {
               Nearby().cancelPayload(pid);
@@ -724,6 +740,8 @@ class OfflineMeshService extends ChangeNotifier {
         return;
       }
       final id = '${m['id']}';
+      // فرستنده خودش این پیام را دارد؛ هنگام وصل‌شدن دوباره‌ی او نباید همه‌ی پیام‌های قبلی را دوباره برایش بفرستیم
+      _noteDelivered(fromEndpoint, id);
       if (!_markSeen(id)) return;
       final msg = OfflineMsg(
         id: id,
@@ -740,8 +758,20 @@ class OfflineMeshService extends ChangeNotifier {
       if (ttl > 1) {
         m['ttl'] = ttl - 1;
         _broadcast(Uint8List.fromList(utf8.encode(jsonEncode(m))), except: fromEndpoint);
+        for (final ep in peers.keys) {
+          if (ep != fromEndpoint) _noteDelivered(ep, id);
+        }
       }
     } catch (_) {}
+  }
+
+  /// ثبت اینکه همسایه‌ی [ep] این پیام را دارد (فرستاده‌ایم یا خودش فرستاده) تا در همگام‌سازی تکرار نشود.
+  void _noteDelivered(String? ep, String id) {
+    final uid = ep == null ? null : peers[ep]?.uid;
+    if (uid == null) return;
+    final s = _delivered.putIfAbsent(uid, () => <String>{});
+    if (s.length > 600) s.clear();
+    s.add(id);
   }
 
   void _onTransfer(dynamic u) {
@@ -772,6 +802,7 @@ class OfflineMeshService extends ChangeNotifier {
     _fileDone.remove(pid);
     _fileFrom.remove(pid);
     final id = '${meta['id']}';
+    _noteDelivered(from, id);
     if (!_markSeen(id)) return;
     try {
       final isAudio = '${meta['k'] ?? 'i'}' == 'a';
@@ -983,6 +1014,9 @@ class OfflineMeshService extends ChangeNotifier {
     if (room.isNotEmpty) m['r'] = room;
     _remember(m);
     _broadcast(Uint8List.fromList(utf8.encode(jsonEncode(m))));
+    for (final ep in peers.keys) {
+      _noteDelivered(ep, id);
+    }
   }
 }
 
