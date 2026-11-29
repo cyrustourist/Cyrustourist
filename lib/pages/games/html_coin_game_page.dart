@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../group_games/gg_lobby_page.dart';
+import '../../group_games/gg_net.dart';
+import '../../group_games/gg_types.dart';
 import 'game_economy.dart';
 import 'game_texts.dart';
 import 'game_wheel.dart';
@@ -22,6 +25,9 @@ class HtmlCoinGamePage extends StatefulWidget {
     this.bg = const Color(0xFF101826),
     this.barColor = const Color(0xFF1B2A4A),
     this.dailyCap = 400,
+    this.net,
+    this.cfg,
+    this.me = 0,
   });
 
   /// مسیر فایل HTML، مثلاً assets/games/sudoku.html
@@ -36,6 +42,11 @@ class HtmlCoinGamePage extends StatefulWidget {
 
   /// سقف سکهٔ روزانه‌ای که این بازی می‌تواند بدهد
   final int dailyCap;
+
+  /// فقط برای بازی چندنفره با گوشی‌های اطراف (بیلیارد): ارتباط، تنظیمات اتاق و شماره‌ی بازیکن این گوشی
+  final GgNet? net;
+  final GgConfig? cfg;
+  final int me;
 
   @override
   State<HtmlCoinGamePage> createState() => _HtmlCoinGamePageState();
@@ -52,7 +63,61 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(widget.bg)
       ..addJavaScriptChannel('Eco', onMessageReceived: (m) => _fromWeb(m.message))
+      ..addJavaScriptChannel('NetCh', onMessageReceived: (m) => _fromNet(m.message))
+      ..setNavigationDelegate(NavigationDelegate(onPageFinished: (_) => _startNet()))
       ..loadFlutterAsset(widget.asset);
+  }
+
+  @override
+  void dispose() {
+    widget.net?.close();
+    super.dispose();
+  }
+
+  bool _netStarted = false;
+
+  int _idxOfSeat(int seat) {
+    final s = widget.net?.seats[seat];
+    final c = widget.cfg;
+    if (s == null || c == null) return -1;
+    return c.players.indexWhere((p) => p.uid.isNotEmpty && p.uid == s['uid']);
+  }
+
+  void _startNet() {
+    final nt = widget.net, cf = widget.cfg;
+    if (nt == null || cf == null || _netStarted) return;
+    _netStarted = true;
+    nt.onGame = (seat, m) => _c.runJavaScript('window.__net(${jsonEncode(m)})');
+    nt.onConn = (seat, connected) {
+      final i = _idxOfSeat(seat);
+      if (i >= 0 && nt.isHost) _c.runJavaScript('window.__netConn($i,${connected ? 'true' : 'false'})');
+    };
+    nt.onClosed = (r) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r)));
+      Navigator.of(context).maybePop();
+    };
+    var seed = 7;
+    for (final p in cf.players) {
+      for (final u in (p.name + p.uid).codeUnits) {
+        seed = (seed * 31 + u) & 0x7fffffff;
+      }
+    }
+    final cfgJs = jsonEncode(<String, dynamic>{'me': widget.me, 'seed': seed, 'names': cf.players.map((p) => p.name).toList()});
+    _c.runJavaScript('window.__netStart($cfgJs)');
+  }
+
+  void _fromNet(String raw) {
+    final nt = widget.net;
+    if (nt == null) return;
+    try {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      if (nt.isHost) {
+        nt.hostSend(m);
+      } else {
+        nt.clientSend(m, relay: true);
+      }
+    } catch (_) {}
   }
 
   void _reply(int id, bool ok, int bal, [int extra = 0]) {
@@ -101,6 +166,9 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
           break;
         case 'exit':
           Navigator.of(context).maybePop();
+          break;
+        case 'nearby':
+          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const GgLobbyPage(game: 'billiards')));
           break;
       }
     } catch (_) {}
