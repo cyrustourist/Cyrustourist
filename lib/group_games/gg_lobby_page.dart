@@ -9,7 +9,7 @@ import 'gg_net.dart';
 import 'gg_prefs.dart';
 import 'gg_settings_sheet.dart';
 import 'gg_types.dart';
-import 'billiards_page.dart';
+import '../pages/games/html_coin_game_page.dart';
 import 'golf_page.dart';
 import 'hockey_page.dart';
 
@@ -84,7 +84,20 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
   }
 
   Widget _gamePage(GgConfig cfg, GgNet? net, int me) {
-    if (_bl) return GgBilliardsPage(cfg: cfg, net: net, me: me);
+    if (_bl) {
+      return HtmlCoinGamePage(
+        asset: 'assets/games/pool.html',
+        titleFa: 'بیلیارد سایروس',
+        titleEn: 'Cyrus Pool',
+        prefKey: 'pl',
+        bg: const Color(0xFF07101F),
+        barColor: const Color(0xFF12256A),
+        dailyCap: 200,
+        net: net,
+        cfg: cfg,
+        me: me,
+      );
+    }
     return _hockey ? GgHockeyPage(cfg: cfg, net: net, me: me) : GgGolfPage(cfg: cfg, net: net, me: me);
   }
 
@@ -129,7 +142,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
     for (final s in n.seats) {
       if (s != null) pl.add(GgPlayer(name: s['name'] ?? 'بازیکن', col: int.tryParse(s['col'] ?? '0') ?? 0, uid: s['uid'] ?? ''));
     }
-    if (_fillBots) {
+    if (_fillBots && !_bl) {
       var k = 0;
       while (pl.length < GgNet.maxPlayers) {
         pl.add(GgPlayer(name: _botNames[k % _botNames.length], col: (k * 2 + 3) % GgPrefs.palette.length, bot: true));
@@ -293,6 +306,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
                 decoration: const InputDecoration(labelText: 'نام شما', labelStyle: TextStyle(color: gMuted), counterText: '', enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: gLine))),
               ),
             ),
+            if (!_bl)
             _panel(
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,13 +373,23 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
                 ],
               ),
             ),
-            _panel(Column(children: [_slots(), _options()])),
-            SwitchListTile(
-              value: _fillBots,
-              onChanged: (v) => setState(() => _fillBots = v),
-              activeColor: gGold,
-              title: const Text('پر کردن جاهای خالی با ربات', style: TextStyle(color: Colors.white, fontSize: 14)),
-            ),
+            _panel(Column(children: [
+              _slots(),
+              if (_bl)
+                const Padding(
+                  padding: EdgeInsets.only(top: 10),
+                  child: Text('۲ نفر: تک‌به‌تک · ۳ یا ۴ نفر: دو تیم که یک‌درمیان نوبت می‌زنند', textAlign: TextAlign.center, style: TextStyle(color: gMuted, fontSize: 12, height: 1.7)),
+                )
+              else
+                _options(),
+            ])),
+            if (!_bl)
+              SwitchListTile(
+                value: _fillBots,
+                onChanged: (v) => setState(() => _fillBots = v),
+                activeColor: gGold,
+                title: const Text('پر کردن جاهای خالی با ربات', style: TextStyle(color: Colors.white, fontSize: 14)),
+              ),
             const SizedBox(height: 8),
             _bigBtn('شروع مسابقه (${wFa(n.humanCount)} نفر)', Icons.play_arrow_rounded, _hostStart),
           ],
@@ -407,7 +431,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
           foregroundColor: Colors.white,
           title: Text(_hockey ? '🏒 هاکی روی میز' : (_bl ? '🎱 بیلیارد' : '⛳ مینی‌گلف'), style: const TextStyle(fontWeight: FontWeight.w900)),
           actions: [
-            IconButton(icon: const Icon(Icons.tune_rounded, color: gGold), tooltip: 'تنظیمات و فروشگاه', onPressed: () => showGgSettings(context, widget.game)),
+            if (!_bl) IconButton(icon: const Icon(Icons.tune_rounded, color: gGold), tooltip: 'تنظیمات و فروشگاه', onPressed: () => showGgSettings(context, widget.game)),
           ],
         ),
         body: ListView(padding: const EdgeInsets.all(16), children: [_body()]),
