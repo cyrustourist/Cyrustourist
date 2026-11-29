@@ -58,6 +58,17 @@ class GgPrefs extends ChangeNotifier {
     <Color>[Color(0xff4b3fa8), Color(0xff3b3190), Color(0xffffd36a)],
   ];
 
+  /// بیلیارد: [پارچه‌ی روشن، پارچه‌ی تیره، لبه‌ی چوبی]
+  static const List<String> blThemeNames = <String>['سبز کلاسیک', 'آبی اقیانوس', 'قرمز شاهانه', 'بنفش شب', 'فیروزه‌ای', 'خاکستری مدرن'];
+  static const List<List<Color>> blThemes = <List<Color>>[
+    <Color>[Color(0xff1f8a4c), Color(0xff0f5f33), Color(0xff6b3b1c)],
+    <Color>[Color(0xff1f6fb0), Color(0xff114a7a), Color(0xff3a2a1c)],
+    <Color>[Color(0xffb02a3a), Color(0xff7a1624), Color(0xff2b1a12)],
+    <Color>[Color(0xff6a3fb0), Color(0xff44247a), Color(0xff1d1230)],
+    <Color>[Color(0xff1fa89a), Color(0xff0f6f66), Color(0xff4a3524)],
+    <Color>[Color(0xff5c6670), Color(0xff3b434b), Color(0xff1a1d21)],
+  ];
+
   // ------------------------------------------------------------- مقادیر ذخیره‌شده
   String name = '';
   int hkTheme = 0;
@@ -71,6 +82,9 @@ class GgPrefs extends ChangeNotifier {
   bool gfAim = true;
   int gfSens = 100;
   bool gfNames = true;
+  int blTheme = 0;
+  int blCue = 2;
+  bool blAim = true;
   int vol = 70;
   bool mute = false;
   bool vib = true;
@@ -105,6 +119,9 @@ class GgPrefs extends ChangeNotifier {
         gfAim = (m['gfAim'] as bool?) ?? true;
         gfSens = gi('gfSens', 100, 50, 150);
         gfNames = (m['gfNames'] as bool?) ?? true;
+        blTheme = gi('blTheme', 0, 0, blThemes.length - 1);
+        blCue = gi('blCue', 2, 0, palette.length - 1);
+        blAim = (m['blAim'] as bool?) ?? true;
         vol = gi('vol', 70, 0, 100);
         mute = (m['mute'] as bool?) ?? false;
         vib = (m['vib'] as bool?) ?? true;
@@ -139,6 +156,9 @@ class GgPrefs extends ChangeNotifier {
           'gfAim': gfAim,
           'gfSens': gfSens,
           'gfNames': gfNames,
+          'blTheme': blTheme,
+          'blCue': blCue,
+          'blAim': blAim,
           'vol': vol,
           'mute': mute,
           'vib': vib,
