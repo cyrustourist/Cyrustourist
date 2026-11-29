@@ -6,7 +6,7 @@ import '../services/offline_mesh_service.dart';
 import 'gg_prefs.dart';
 
 /// اتصال ۲ تا ۴ گوشی با شبکه‌ی Nearby (همان شبکه‌ی چت آفلاین و بازی حکم).
-/// میزبان تنها مرجع بازی است. پیام‌ها: {g:'gg', gm:'hockey'|'golf', room:کد چهار رقمی, t:نوع, to:گیرنده(اختیاری)}؛
+/// میزبان تنها مرجع بازی است. پیام‌ها: {g:'gg', gm:'hockey'|'golf'|'billiards', room:کد چهار رقمی, t:نوع, to:گیرنده(اختیاری)}؛
 /// فرستنده را سرویس در 'u' می‌گذارد.
 class GgNet {
   GgNet({required this.isHost, required this.room, required this.game});
