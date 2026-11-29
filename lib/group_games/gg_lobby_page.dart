@@ -9,6 +9,7 @@ import 'gg_net.dart';
 import 'gg_prefs.dart';
 import 'gg_settings_sheet.dart';
 import 'gg_types.dart';
+import 'billiards_page.dart';
 import 'golf_page.dart';
 import 'hockey_page.dart';
 
@@ -17,7 +18,7 @@ enum _St { choose, host, joining, wait, error }
 /// لابی مشترک هاکی و مینی‌گلف: تک‌نفره با ربات، یا ۲ تا ۴ نفر با گوشی‌های اطراف (بدون اینترنت).
 class GgLobbyPage extends StatefulWidget {
   const GgLobbyPage({super.key, required this.game});
-  final String game; // 'hockey' | 'golf'
+  final String game; // 'hockey' | 'golf' | 'billiards'
 
   @override
   State<GgLobbyPage> createState() => _GgLobbyPageState();
@@ -40,6 +41,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
 
   static const List<String> _botNames = <String>['داریوش', 'میترا', 'کتایون', 'آرش', 'آناهیتا', 'مهرداد'];
   bool get _hockey => widget.game == 'hockey';
+  bool get _bl => widget.game == 'billiards';
 
   @override
   void initState() {
@@ -81,7 +83,10 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
     });
   }
 
-  Widget _gamePage(GgConfig cfg, GgNet? net, int me) => _hockey ? GgHockeyPage(cfg: cfg, net: net, me: me) : GgGolfPage(cfg: cfg, net: net, me: me);
+  Widget _gamePage(GgConfig cfg, GgNet? net, int me) {
+    if (_bl) return GgBilliardsPage(cfg: cfg, net: net, me: me);
+    return _hockey ? GgHockeyPage(cfg: cfg, net: net, me: me) : GgGolfPage(cfg: cfg, net: net, me: me);
+  }
 
   void _open(GgConfig cfg, GgNet? net, int me) {
     if (_opened || !mounted) return;
@@ -204,7 +209,9 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _chips('سختی ربات', const <String>['آسان', 'معمولی', 'سخت'], _level, (i) => setState(() => _level = i)),
-        if (_hockey)
+        if (_bl)
+          const SizedBox.shrink()
+        else if (_hockey)
           _chips('جان هر بازیکن', const <String>['۳', '۵', '۷'], _lives == 3 ? 0 : (_lives == 5 ? 1 : 2), (i) => setState(() => _lives = <int>[3, 5, 7][i]))
         else
           _chips('تعداد حفره', const <String>['۳', '۶', '۹'], _holes == 3 ? 0 : (_holes == 6 ? 1 : 2), (i) => setState(() => _holes = <int>[3, 6, 9][i])),
@@ -398,7 +405,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
         appBar: AppBar(
           backgroundColor: gBg,
           foregroundColor: Colors.white,
-          title: Text(_hockey ? '🏒 هاکی روی میز' : '⛳ مینی‌گلف', style: const TextStyle(fontWeight: FontWeight.w900)),
+          title: Text(_hockey ? '🏒 هاکی روی میز' : (_bl ? '🎱 بیلیارد' : '⛳ مینی‌گلف'), style: const TextStyle(fontWeight: FontWeight.w900)),
           actions: [
             IconButton(icon: const Icon(Icons.tune_rounded, color: gGold), tooltip: 'تنظیمات و فروشگاه', onPressed: () => showGgSettings(context, widget.game)),
           ],
