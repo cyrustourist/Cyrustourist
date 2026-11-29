@@ -21,7 +21,7 @@ class GgPlayer {
 class GgConfig {
   GgConfig({required this.game, required this.players, this.level = 1, this.lives = 5, this.holes = 9, this.solo = false});
 
-  final String game; // 'hockey' | 'golf'
+  final String game; // 'hockey' | 'golf' | 'billiards'
   final List<GgPlayer> players;
   final int level; // سختی ربات: 0 آسان، 1 معمولی، 2 سخت
   final int lives; // هاکی: جان هر بازیکن
