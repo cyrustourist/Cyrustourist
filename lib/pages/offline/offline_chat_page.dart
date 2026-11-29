@@ -72,11 +72,22 @@ class _OfflineChatPageState extends State<OfflineChatPage> {
     super.dispose();
   }
 
+  int _lastCount = 0;
+
   void _onChange() {
     if (!mounted) return;
+    final n = _msgs.length;
+    final grew = n > _lastCount;
+    _lastCount = n;
     setState(() {});
+    if (!grew) return; // تغییر حضور/اتصال نباید لیست را به پایین بپراند
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) _scroll.animateTo(_scroll.position.maxScrollExtent, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      if (!_scroll.hasClients) return;
+      final p = _scroll.position;
+      // اگر کاربر بالاتر رفته و پیام‌های قدیمی را می‌خواند، مزاحمش نشویم
+      if (p.maxScrollExtent - p.pixels < 400) {
+        _scroll.animateTo(p.maxScrollExtent, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+      }
     });
   }
 
@@ -308,15 +319,17 @@ class _OfflineChatPageState extends State<OfflineChatPage> {
         ),
       );
     }
-    if (_msgs.isEmpty) {
+    // یک‌بار فیلتر می‌شود؛ قبلاً در هر آیتم لیست دوباره ساخته می‌شد (۳۰۰ پیام × ۳۰۰ بار)
+    final msgs = _msgs;
+    if (msgs.isEmpty) {
       return Center(child: Text(_t('در جستجوی گوشی‌های اطراف…', 'Looking for nearby phones…'), style: const TextStyle(color: Colors.white54)));
     }
     return ListView.builder(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      itemCount: _msgs.length,
+      itemCount: msgs.length,
       itemBuilder: (_, i) {
-        final m = _msgs[i];
+        final m = msgs[i];
         final t = DateTime.fromMillisecondsSinceEpoch(m.ts);
         final hh = t.hour.toString().padLeft(2, '0');
         final mm = t.minute.toString().padLeft(2, '0');
@@ -342,7 +355,7 @@ class _OfflineChatPageState extends State<OfflineChatPage> {
                       padding: const EdgeInsets.symmetric(vertical: 4),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
-                        child: Image.file(File(m.imagePath!), width: 220, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 220, height: 80, child: Icon(Icons.broken_image_rounded, color: Colors.white38))),
+                        child: Image.file(File(m.imagePath!), width: 220, cacheWidth: 440, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 220, height: 80, child: Icon(Icons.broken_image_rounded, color: Colors.white38))),
                       ),
                     ),
                   ),
