@@ -30,6 +30,7 @@ class _GgSettings extends StatefulWidget {
 class _GgSettingsState extends State<_GgSettings> {
   final GgPrefs p = GgPrefs.instance;
   bool get _hockey => widget.game == 'hockey';
+  bool get _bl => widget.game == 'billiards';
 
   void _set(VoidCallback f) {
     setState(f);
@@ -95,7 +96,7 @@ class _GgSettingsState extends State<_GgSettings> {
   }
 
   Widget _themes(List<String> names, int cur, ValueChanged<int> on) {
-    final g = _hockey ? 'hk' : 'gf';
+    final g = _hockey ? 'hk' : (_bl ? 'bl' : 'gf');
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -172,7 +173,7 @@ class _GgSettingsState extends State<_GgSettings> {
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: Text(_hockey ? 'تنظیمات هاکی روی میز' : 'تنظیمات مینی‌گلف', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
+              Expanded(child: Text(_hockey ? 'تنظیمات هاکی روی میز' : (_bl ? 'تنظیمات بیلیارد' : 'تنظیمات مینی‌گلف'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
               Text('${wFa(GameEconomy.balance)} 🪙', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
             ],
           ),
@@ -187,6 +188,12 @@ class _GgSettingsState extends State<_GgSettings> {
             _seg(const <String>['کند', 'معمولی', 'تند'], p.hkSpeed, (i) => p.hkSpeed = i),
             _switch('دنباله‌ی نورانی توپ', p.hkTrail, (v) => p.hkTrail = v),
             _switch('افکت برخورد و گل', p.hkFx, (v) => p.hkFx = v),
+          ] else if (_bl) ...[
+            _h('رنگ پارچه‌ی میز'),
+            _themes(GgPrefs.blThemeNames, p.blTheme, (i) => p.blTheme = i),
+            _h('رنگ چوب بیلیارد'),
+            _colors(p.blCue, (i) => p.blCue = i),
+            _switch('خط هدف‌گیری', p.blAim, (v) => p.blAim = v),
           ] else ...[
             _h('تم زمین'),
             _themes(GgPrefs.gfThemeNames, p.gfTheme, (i) => p.gfTheme = i),
@@ -208,8 +215,10 @@ class _GgSettingsState extends State<_GgSettings> {
           const Text('کیفیت گرافیک (برای گوشی‌های ضعیف «کم» بگذارید)', style: TextStyle(color: gMuted, fontSize: 12)),
           const SizedBox(height: 6),
           _seg(const <String>['کم', 'بالا'], p.quality, (i) => p.quality = i),
-          _h('ارتقاها (فقط در حالت تک‌نفره با ربات اثر دارند)'),
-          if (_hockey) ...[_upgrade('hk_size'), _upgrade('hk_power')] else ...[_upgrade('gf_power'), _upgrade('gf_aim')],
+          if (!_bl) ...[
+            _h('ارتقاها (فقط در حالت تک‌نفره با ربات اثر دارند)'),
+            if (_hockey) ...[_upgrade('hk_size'), _upgrade('hk_power')] else ...[_upgrade('gf_power'), _upgrade('gf_aim')],
+          ],
           const SizedBox(height: 6),
           const Text('سکه را از برد در بازی‌ها، گردونه و معرفی دوستان می‌گیرید. در مسابقه‌ی چندنفره فقط ظاهر (رنگ و تم) اعمال می‌شود تا رقابت عادلانه بماند.', style: TextStyle(color: gMuted, fontSize: 11.5, height: 1.8)),
         ],
