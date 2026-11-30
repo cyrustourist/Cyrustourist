@@ -446,9 +446,9 @@ class _GamesHubPageState extends State<GamesHubPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final n in star ? const <int>[2, 3, 4, 6] : const <int>[2, 4])
+                for (final n in star ? const <int>[2, 3, 4, 5, 6] : const <int>[2, 4])
                   _modeTile(
-                    n == 2 ? Icons.looks_two_rounded : (n == 3 ? Icons.looks_3_rounded : (n == 4 ? Icons.looks_4_rounded : Icons.looks_6_rounded)),
+                    n == 2 ? Icons.looks_two_rounded : (n == 3 ? Icons.looks_3_rounded : (n == 4 ? Icons.looks_4_rounded : (n == 5 ? Icons.looks_5_rounded : Icons.looks_6_rounded))),
                     GameT.fa ? '$n نفره' : '$n players',
                     '',
                     () {
