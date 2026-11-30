@@ -14,6 +14,7 @@ import 'game_fx.dart';
 import 'game_widgets.dart';
 import 'game_texts.dart';
 import 'game_skins.dart';
+import 'game_sound_sheet.dart';
 
 /// بازی‌های تاسی: «مار و پله» و «منچ» (با ربات یا دو نفره روی یک گوشی).
 /// بدون اینترنت کار می‌کنند و نتیجه مثل بازی‌های آفلاین دیگر با [GameWallet.reportOffline] سکه می‌دهد.
@@ -55,8 +56,8 @@ const Map<String, Map<String, String>> _dtx = {
   'sl_note': {'fa': 'بدون اینترنت و بدون ورکر. همهٔ گوشی‌ها باید شبکهٔ آفلاین را روشن کنند و نزدیک هم باشند. تا ۶ نفر.', 'en': 'No internet needed. Everyone must turn on the offline network and stay close. Up to 6 players.'},
   'star_title': {'fa': 'منچ ستاره‌ای ۳ بعدی', 'en': '3D Star Ludo'},
   'star_rule': {
-    'fa': 'صفحهٔ ستاره‌ای تا ۶ نفره. با ۶ مهره از جایگاه رنگی بیرون می‌آید و روی خانهٔ رنگیِ نوک بازوی شما می‌نشیند. ساعتگرد دور ستاره بچرخید، مهرهٔ حریف را بزنید (خانه‌های ستاره‌دار و نوک بازوها امن‌اند) و هر ۴ مهره را از خط رنگی خودتان به مرکز برسانید. ۶، زدن مهره و رسیدن به مرکز یک بار دیگر تاس می‌دهد. با دکمهٔ 3D/2D نمای صفحه را عوض کنید.',
-    'en': 'Star board for up to 6 players. A six brings a piece out onto the coloured square at the tip of your arm. Travel clockwise around the star, capture opponents (star squares and arm tips are safe) and bring all 4 pieces up your coloured lane to the centre. A six, a capture or reaching the centre gives another roll. Use the 3D/2D button to change the view.'
+    'fa': 'صفحهٔ ستاره‌ای تا ۶ نفره. با ۶ مهره از جایگاه رنگی بیرون می‌آید و روی خانهٔ رنگیِ نوک بازوی شما می‌نشیند. ساعتگرد دور ستاره بچرخید، مهرهٔ حریف را بزنید (خانه‌های ستاره‌دار و نوک بازوها امن‌اند) و هر ۴ مهره را از خط رنگی خودتان به مرکز برسانید. ۶، زدن مهره و رسیدن به مرکز یک بار دیگر تاس می‌دهد. نمای ۳ بعدی/۲ بعدی و شکل مهره‌ها را از «تنظیمات» عوض کنید.',
+    'en': 'Star board for up to 6 players. A six brings a piece out onto the coloured square at the tip of your arm. Travel clockwise around the star, capture opponents (star squares and arm tips are safe) and bring all 4 pieces up your coloured lane to the centre. A six, a capture or reaching the centre gives another roll. Change the 3D/2D view and the pawn style from Settings.'
   },
   'ludo_rule': {
     'fa': 'با ۶ مهره از خانه بیرون می‌آید. مهرهٔ حریف را بزنید تا به خانه برگردد (خانه‌های ستاره‌دار و شروع امن‌اند). هر ۴ مهره را زودتر به مرکز برسانید. ۶، زدن مهره و رسیدن به مرکز یک بار دیگر تاس می‌دهد.',
@@ -2506,6 +2507,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
   bool resultReady = false;
   bool lost = false;
   bool view3d = true;
+  bool chatOpen = false;
   int _gen = 0;
   int _lastSnap = 0;
 
@@ -3177,24 +3179,25 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
           turn: turn,
           over: winner >= 0,
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 6),
         Text(_status(), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
         SizedBox(
           height: 20,
           child: Text(lost ? _dt('lu_lost') : (msgKey.isEmpty ? '' : _dt(msgKey)), style: const TextStyle(color: gSky, fontSize: 12.5, fontWeight: FontWeight.w700)),
         ),
-        const SizedBox(height: 4),
-        TweenAnimationBuilder<double>(
-          tween: Tween<double>(begin: 0.8, end: view3d ? 0.8 : 0.0),
-          duration: const Duration(milliseconds: 600),
-          curve: Curves.easeInOut,
-          builder: (ctx2, tilt, _) => _StarBoard(seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, tilt: tilt),
+        Expanded(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0.8, end: view3d ? 0.8 : 0.0),
+            duration: const Duration(milliseconds: 600),
+            curve: Curves.easeInOut,
+            builder: (ctx2, tilt, _) => _StarBoard(seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, tilt: tilt, roll: pickable.isEmpty ? 0 : die),
+          ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 6),
         if (winner < 0 && (ph == 'roll' || ph == 'pick') && _secsLeft() > 0) GameTimerBar(left: _secsLeft(), total: ph == 'pick' ? 30 : 25),
         const SizedBox(height: 8),
         _diceControls(die: shownDie, rolling: ph == 'rolling', enabled: canRoll, onRoll: _myRoll),
-        _chatBox(),
+        if (chatOpen) ConstrainedBox(constraints: const BoxConstraints(maxHeight: 210), child: SingleChildScrollView(child: _chatBox())),
         if (winner >= 0 && resultReady) ...<Widget>[
           _diceResultCard(
             title: _status(),
@@ -3244,20 +3247,23 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
           iconTheme: const IconThemeData(color: gGold),
           title: Text('${_dt('star_title')} · ${GameT.t('nearby_title')}', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 15)),
           actions: [
-            TextButton(
-              onPressed: () => setState(() => view3d = !view3d),
-              child: Text(view3d ? '3D' : '2D', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
-            ),
             gameFxAction(() => setState(() {})),
             IconButton(
-              tooltip: GameT.fa ? 'چت بازیکنان' : 'Player chat',
-              onPressed: () => setState(() => chatOn = !chatOn),
-              icon: Icon(chatOn ? Icons.chat_bubble_rounded : Icons.chat_bubble_outline_rounded, color: chatOn ? gGold : gMuted),
+              tooltip: GameT.fa ? 'تنظیمات' : 'Settings',
+              onPressed: () => _showStarSettings(
+                context,
+                view3d: view3d,
+                onView: (v) => setState(() => view3d = v),
+                onChat: () => setState(() => chatOpen = !chatOpen),
+              ),
+              icon: const Icon(Icons.settings_rounded, color: gGold),
             ),
           ],
         ),
         body: SafeArea(
-          child: LayoutBuilder(
+          child: stage == 'play'
+              ? Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: Padding(padding: const EdgeInsets.fromLTRB(6, 2, 6, 8), child: _playBody(560))))
+              : LayoutBuilder(
             builder: (ctx, cons) {
               final w = min(cons.maxWidth - 8, 640.0);
               return SingleChildScrollView(
@@ -3875,6 +3881,7 @@ Color _smix(Color a, Color b, double t) => Color.lerp(a, b, t) ?? a;
 
 List<int> _starSeats(int n) {
   if (n >= 6) return <int>[0, 1, 2, 3, 4, 5];
+  if (n == 5) return <int>[0, 1, 2, 4, 5];
   if (n == 4) return <int>[0, 1, 3, 4];
   if (n == 3) return <int>[0, 2, 4];
   return <int>[0, 3];
@@ -4128,7 +4135,9 @@ class _StarBoard extends StatefulWidget {
     required this.movable,
     required this.onTap,
     required this.tilt,
+    this.roll = 0,
   });
+  final int roll;
   final List<int> seats;
   final List<List<int>> toks;
   final int turn;
@@ -4150,10 +4159,19 @@ class _StarBoardState extends State<_StarBoard> with SingleTickerProviderStateMi
     super.initState();
     _ac = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
     _prev = _copy(widget.toks);
+    _starPawn.addListener(_onPawn);
+    _starPawnLoad().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _onPawn() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _starPawn.removeListener(_onPawn);
     _ac.dispose();
     super.dispose();
   }
@@ -4313,18 +4331,45 @@ class _StarBoardState extends State<_StarBoard> with SingleTickerProviderStateMi
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (ctx, cons) {
-        final proj = _SProj(widget.tilt, cons.maxWidth);
-        return SizedBox(
-          width: cons.maxWidth,
-          height: proj.height,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapUp: (d) => _tap(d.localPosition, proj),
-            child: AnimatedBuilder(
-              animation: _ac,
-              builder: (_, __) => CustomPaint(
-                size: Size(cons.maxWidth, proj.height),
-                painter: _StarPainter(proj: proj, seats: widget.seats, activeSeat: widget.seats[widget.turn], pawns: _pawns()),
+        var bw = cons.maxWidth;
+        var projV = _SProj(widget.tilt, bw);
+        if (cons.hasBoundedHeight && cons.maxHeight > 60 && projV.height > cons.maxHeight) {
+          final inner = projV.height - 2 * _SProj._pad;
+          final want = cons.maxHeight - 2 * _SProj._pad;
+          if (inner > 0 && want > 0) {
+            bw = (bw - 2 * _SProj._pad) * want / inner + 2 * _SProj._pad;
+            projV = _SProj(widget.tilt, bw);
+          }
+        }
+        final proj = projV;
+        final targets = <Offset>[];
+        if (widget.roll > 0) {
+          for (final i in widget.movable) {
+            final p = widget.toks[widget.turn][i];
+            final np = p == 0 ? 1 : p + widget.roll;
+            if (np <= _sFin) targets.add(_Star.cell(widget.seats, widget.turn, i, np));
+          }
+        }
+        return Center(
+          child: SizedBox(
+            width: bw,
+            height: proj.height,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (d) => _tap(d.localPosition, proj),
+              child: AnimatedBuilder(
+                animation: _ac,
+                builder: (_, __) => CustomPaint(
+                  size: Size(bw, proj.height),
+                  painter: _StarPainter(
+                    proj: proj,
+                    seats: widget.seats,
+                    activeSeat: widget.seats[widget.turn],
+                    pawns: _pawns(),
+                    style: _starPawn.value,
+                    targets: targets,
+                  ),
+                ),
               ),
             ),
           ),
@@ -4335,7 +4380,9 @@ class _StarBoardState extends State<_StarBoard> with SingleTickerProviderStateMi
 }
 
 class _StarPainter extends CustomPainter {
-  _StarPainter({required this.proj, required this.seats, required this.activeSeat, required this.pawns});
+  _StarPainter({required this.proj, required this.seats, required this.activeSeat, required this.pawns, this.style = 0, this.targets = const <Offset>[]});
+  final int style;
+  final List<Offset> targets;
   final _SProj proj;
   final List<int> seats;
   final int activeSeat;
@@ -4544,6 +4591,19 @@ class _StarPainter extends CustomPainter {
         ..color = const Color(0xffd9a441),
     );
 
+    // مقصد مهره‌های قابل حرکت
+    for (final t in targets) {
+      final r = _ell(t, 0.62);
+      canvas.drawOval(r, Paint()..color = gGold.withAlpha(60));
+      canvas.drawOval(
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = max(1.5, proj.k * 0.1)
+          ..color = gGold,
+      );
+    }
+
     // مهره‌ها: دورترها اول
     final sorted = List<_SPawn>.from(pawns)..sort((x, y) => proj.pt(x.pos).dy.compareTo(proj.pt(y.pos).dy));
     for (final p in sorted) {
@@ -4551,15 +4611,12 @@ class _StarPainter extends CustomPainter {
     }
   }
 
-  double _bw(double z) => 0.17 + 0.30 * exp(-pow(z / 0.55, 2).toDouble());
-
   void _drawPawn(Canvas canvas, _SPawn p) {
     final c = p.color;
     final hs = p.small ? 0.62 : 1.0;
     final sc = proj.scaleAt(p.pos);
     final sq = proj.squash(p.pos);
     final ground = proj.pt(p.pos);
-    final foot = proj.pt(p.pos, p.h);
 
     // سایه روی صفحه
     final shW = 1.05 * hs * sc;
@@ -4586,63 +4643,347 @@ class _StarPainter extends CustomPainter {
           ..color = gGold,
       );
     }
-
-    // پایه
-    final rx = 0.47 * hs * sc;
-    canvas.drawOval(Rect.fromCenter(center: foot, width: rx * 2, height: max(1.0, rx * 2 * sq)), Paint()..color = _smix(c, Colors.black, 0.4));
-
-    // بدنه
-    final left = <Offset>[];
-    final right = <Offset>[];
-    for (var j = 0; j <= 12; j++) {
-      final z = 0.95 * j / 12;
-      final cz = proj.pt(p.pos, p.h + z * hs);
-      final w = _bw(z) * hs * sc;
-      left.add(Offset(cz.dx - w, cz.dy));
-      right.add(Offset(cz.dx + w, cz.dy));
-    }
-    final body = Path()..moveTo(left.first.dx, left.first.dy);
-    for (final o in left.skip(1)) {
-      body.lineTo(o.dx, o.dy);
-    }
-    for (final o in right.reversed) {
-      body.lineTo(o.dx, o.dy);
-    }
-    body.close();
-    canvas.drawPath(
-      body,
-      Paint()
-        ..shader = LinearGradient(
-          colors: <Color>[_smix(c, Colors.white, 0.5), c, _smix(c, Colors.black, 0.45)],
-          stops: const <double>[0, 0.45, 1],
-        ).createShader(body.getBounds()),
-    );
-
-    // یقه
-    final collarC = proj.pt(p.pos, p.h + 0.95 * hs);
-    final cw = 0.62 * hs * sc;
-    canvas.drawOval(Rect.fromCenter(center: collarC, width: cw, height: max(1.0, cw * sq)), Paint()..color = _smix(c, Colors.white, 0.18));
-
-    // سر
-    final hc = proj.pt(p.pos, p.h + 1.2 * hs);
-    final hr = 0.34 * hs * sc;
-    final hrect = Rect.fromCircle(center: hc, radius: hr);
-    canvas.drawCircle(
-      hc,
-      hr,
-      Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.35, -0.4),
-          radius: 0.95,
-          colors: <Color>[_smix(c, Colors.white, 0.75), c, _smix(c, Colors.black, 0.5)],
-          stops: const <double>[0, 0.5, 1],
-        ).createShader(hrect),
-    );
-    canvas.drawCircle(hc + Offset(-hr * 0.35, -hr * 0.38), hr * 0.14, Paint()..color = const Color(0x99ffffff));
+    _paintPawnShape(canvas, style, c, (z) => proj.pt(p.pos, p.h + z * hs), sc, sq, hs);
   }
 
   @override
   bool shouldRepaint(covariant _StarPainter old) => true;
+}
+
+// ---------------------------------------------------------------- شکل مهره‌ها (مثل طرح مهره‌های شطرنج) + تنظیمات
+
+const int _kPawnCount = 7;
+const List<String> _kPawnFa = <String>['کلاسیک', 'پیاده', 'شاه', 'وزیر', 'فیل', 'رخ', 'گوی'];
+const List<String> _kPawnEn = <String>['Classic', 'Pawn', 'King', 'Queen', 'Bishop', 'Rook', 'Orb'];
+const List<double> _kPawnScale = <double>[1.0, 1.15, 0.8, 0.82, 0.8, 0.88, 1.0];
+
+const List<List<double>> _kProfPawn = <List<double>>[
+  <double>[0, 0.5], <double>[0.07, 0.5], <double>[0.13, 0.4], <double>[0.3, 0.2], <double>[0.5, 0.15], <double>[0.58, 0.3], <double>[0.68, 0.3], <double>[0.74, 0.15],
+];
+const List<List<double>> _kProfKing = <List<double>>[
+  <double>[0, 0.5], <double>[0.08, 0.5], <double>[0.16, 0.4], <double>[0.5, 0.24], <double>[0.88, 0.2], <double>[0.98, 0.34], <double>[1.08, 0.34], <double>[1.15, 0.22], <double>[1.3, 0.32],
+];
+const List<List<double>> _kProfQueen = <List<double>>[
+  <double>[0, 0.5], <double>[0.08, 0.5], <double>[0.16, 0.4], <double>[0.5, 0.22], <double>[0.85, 0.2], <double>[0.95, 0.34], <double>[1.05, 0.34], <double>[1.12, 0.24], <double>[1.3, 0.4],
+];
+const List<List<double>> _kProfBishop = <List<double>>[
+  <double>[0, 0.5], <double>[0.08, 0.5], <double>[0.16, 0.38], <double>[0.5, 0.2], <double>[0.78, 0.18], <double>[0.86, 0.3], <double>[0.94, 0.3], <double>[1.0, 0.2], <double>[1.15, 0.32], <double>[1.38, 0.28], <double>[1.56, 0.1],
+];
+const List<List<double>> _kProfRook = <List<double>>[
+  <double>[0, 0.5], <double>[0.08, 0.5], <double>[0.16, 0.4], <double>[0.35, 0.34], <double>[0.9, 0.3], <double>[0.98, 0.44], <double>[1.18, 0.44],
+];
+
+/// شمارهٔ شکل مهره (روی گوشی ذخیره می‌شود و هر دو صفحهٔ منچ ستاره‌ای از آن می‌خوانند)
+final ValueNotifier<int> _starPawn = ValueNotifier<int>(0);
+bool _starPawnLoaded = false;
+
+Future<void> _starPawnLoad() async {
+  if (_starPawnLoaded) return;
+  await SkinStore.load();
+  _starPawn.value = SkinStore.idx('star_pawn', _kPawnCount);
+  _starPawnLoaded = true;
+}
+
+double _bwClassic(double z) => 0.17 + 0.30 * exp(-pow(z / 0.55, 2).toDouble());
+
+double _profW(List<List<double>> prof, double z) {
+  for (var i = 1; i < prof.length; i++) {
+    if (z <= prof[i][0]) {
+      final z0 = prof[i - 1][0];
+      final z1 = prof[i][0];
+      final t = z1 <= z0 ? 1.0 : ((z - z0) / (z1 - z0)).clamp(0.0, 1.0);
+      return prof[i - 1][1] + (prof[i][1] - prof[i - 1][1]) * t;
+    }
+  }
+  return prof.last[1];
+}
+
+void _ball(Canvas canvas, Offset c, double r, Color col) {
+  if (r <= 0.3) return;
+  final rect = Rect.fromCircle(center: c, radius: r);
+  canvas.drawCircle(
+    c,
+    r,
+    Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(-0.35, -0.4),
+        radius: 0.95,
+        colors: <Color>[_smix(col, Colors.white, 0.75), col, _smix(col, Colors.black, 0.5)],
+        stops: const <double>[0, 0.5, 1],
+      ).createShader(rect),
+  );
+  canvas.drawCircle(c + Offset(-r * 0.35, -r * 0.38), r * 0.14, Paint()..color = const Color(0x99ffffff));
+}
+
+/// بدنهٔ دوّار (مثل مهره‌های شطرنج): پروفایل (ارتفاع، نیم‌عرض)
+void _lathe(Canvas canvas, List<List<double>> prof, Color c, Offset Function(double) zp, double u) {
+  final zs = <double>{for (final p in prof) p[0]};
+  final zMax = prof.last[0];
+  for (var j = 1; j < 16; j++) {
+    zs.add(zMax * j / 16);
+  }
+  final list = zs.toList()..sort();
+  final left = <Offset>[];
+  final right = <Offset>[];
+  for (final z in list) {
+    final w = _profW(prof, z) * u;
+    final p = zp(z);
+    left.add(Offset(p.dx - w, p.dy));
+    right.add(Offset(p.dx + w, p.dy));
+  }
+  final body = Path()..moveTo(left.first.dx, left.first.dy);
+  for (final o in left.skip(1)) {
+    body.lineTo(o.dx, o.dy);
+  }
+  for (final o in right.reversed) {
+    body.lineTo(o.dx, o.dy);
+  }
+  body.close();
+  canvas.drawPath(
+    body,
+    Paint()
+      ..shader = LinearGradient(
+        colors: <Color>[_smix(c, Colors.white, 0.5), c, _smix(c, Colors.black, 0.45)],
+        stops: const <double>[0, 0.45, 1],
+      ).createShader(body.getBounds()),
+  );
+}
+
+void _cap(Canvas canvas, List<List<double>> prof, Color c, Offset Function(double) zp, double u, double sq) {
+  final z = prof.last[0];
+  final tw = _profW(prof, z) * u;
+  canvas.drawOval(Rect.fromCenter(center: zp(z), width: tw * 2, height: max(1.0, tw * 2 * sq)), Paint()..color = _smix(c, Colors.white, 0.3));
+}
+
+void _bar(Canvas canvas, Rect r, Color c) {
+  canvas.drawRect(r, Paint()..color = _smix(c, Colors.white, 0.2));
+  canvas.drawRect(
+    r,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.8
+      ..color = _smix(c, Colors.black, 0.5),
+  );
+}
+
+/// رسم یک مهره در فضای صفحه. zpt: نقطهٔ صفحه برای ارتفاع z، sc: اندازهٔ واحد، sq: فشردگی بیضی (دید از بالا = ۱)
+void _paintPawnShape(Canvas canvas, int style, Color c, Offset Function(double z) zpt, double sc, double sq, double hs) {
+  final st = (style < 0 || style >= _kPawnCount) ? 0 : style;
+  final ps = _kPawnScale[st];
+  final u = sc * hs * ps;
+  Offset zp(double z) => zpt(z * ps);
+  final foot = zpt(0);
+
+  // پایه
+  final w0 = st == 0 ? 0.47 : (st == 6 ? 0.38 : 0.5);
+  final rx = w0 * u;
+  canvas.drawOval(Rect.fromCenter(center: foot, width: rx * 2, height: max(1.0, rx * 2 * sq)), Paint()..color = _smix(c, Colors.black, 0.4));
+
+  switch (st) {
+    case 0:
+      {
+        final left = <Offset>[];
+        final right = <Offset>[];
+        for (var j = 0; j <= 12; j++) {
+          final z = 0.95 * j / 12;
+          final cz = zpt(z);
+          final w = _bwClassic(z) * hs * sc;
+          left.add(Offset(cz.dx - w, cz.dy));
+          right.add(Offset(cz.dx + w, cz.dy));
+        }
+        final body = Path()..moveTo(left.first.dx, left.first.dy);
+        for (final o in left.skip(1)) {
+          body.lineTo(o.dx, o.dy);
+        }
+        for (final o in right.reversed) {
+          body.lineTo(o.dx, o.dy);
+        }
+        body.close();
+        canvas.drawPath(
+          body,
+          Paint()
+            ..shader = LinearGradient(
+              colors: <Color>[_smix(c, Colors.white, 0.5), c, _smix(c, Colors.black, 0.45)],
+              stops: const <double>[0, 0.45, 1],
+            ).createShader(body.getBounds()),
+        );
+        final collarC = zpt(0.95);
+        final cw = 0.62 * hs * sc;
+        canvas.drawOval(Rect.fromCenter(center: collarC, width: cw, height: max(1.0, cw * sq)), Paint()..color = _smix(c, Colors.white, 0.18));
+        _ball(canvas, zpt(1.2), 0.34 * hs * sc, c);
+        break;
+      }
+    case 1:
+      _lathe(canvas, _kProfPawn, c, zp, u);
+      _ball(canvas, zp(0.98), 0.3 * u, c);
+      break;
+    case 2:
+      _lathe(canvas, _kProfKing, c, zp, u);
+      _cap(canvas, _kProfKing, c, zp, u, sq);
+      _bar(canvas, Rect.fromLTRB(zp(1.55).dx - 0.07 * u, zp(1.76).dy, zp(1.55).dx + 0.07 * u, zp(1.34).dy), c);
+      _bar(canvas, Rect.fromLTRB(zp(1.56).dx - 0.22 * u, zp(1.62).dy, zp(1.56).dx + 0.22 * u, zp(1.52).dy), c);
+      break;
+    case 3:
+      _lathe(canvas, _kProfQueen, c, zp, u);
+      _cap(canvas, _kProfQueen, c, zp, u, sq);
+      for (var k = -2; k <= 2; k++) {
+        final p = zp(1.38 + (k.abs() == 1 ? 0.05 : (k == 0 ? 0.1 : 0.0)));
+        _ball(canvas, Offset(p.dx + k * 0.17 * u, p.dy), 0.09 * u, c);
+      }
+      break;
+    case 4:
+      _lathe(canvas, _kProfBishop, c, zp, u);
+      _ball(canvas, zp(1.66), 0.1 * u, c);
+      canvas.drawLine(
+        Offset(zp(1.28).dx + 0.12 * u, zp(1.28).dy),
+        Offset(zp(1.48).dx - 0.02 * u, zp(1.48).dy),
+        Paint()
+          ..color = _smix(c, Colors.black, 0.6)
+          ..strokeWidth = max(1.0, 0.07 * u)
+          ..strokeCap = StrokeCap.round,
+      );
+      break;
+    case 5:
+      _lathe(canvas, _kProfRook, c, zp, u);
+      _cap(canvas, _kProfRook, c, zp, u, sq);
+      for (var k = -1; k <= 1; k++) {
+        final x = zp(1.18).dx + k * 0.3 * u;
+        _bar(canvas, Rect.fromLTRB(x - 0.1 * u, zp(1.4).dy, x + 0.1 * u, zp(1.18).dy), c);
+      }
+      break;
+    default:
+      _ball(canvas, zp(0.46), 0.46 * u, c);
+  }
+}
+
+class _PawnPreviewPainter extends CustomPainter {
+  _PawnPreviewPainter(this.style, this.color);
+  final int style;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sc = size.height / 2.1;
+    final base = Offset(size.width / 2, size.height * 0.9);
+    _paintPawnShape(canvas, style, color, (z) => Offset(base.dx, base.dy - z * sc * 0.92), sc, 0.38, 1.0);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PawnPreviewPainter old) => old.style != style || old.color != color;
+}
+
+/// تنظیمات منچ ستاره‌ای: نما، شکل مهره‌ها، صدا، تاس، چت و راهنما
+Future<void> _showStarSettings(
+  BuildContext context, {
+  required bool view3d,
+  required void Function(bool v) onView,
+  VoidCallback? onChat,
+}) async {
+  await _starPawnLoad();
+  if (!context.mounted) return;
+  var v3 = view3d;
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: gPanel,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (sheetCtx) => Directionality(
+      textDirection: gDir,
+      child: StatefulBuilder(
+        builder: (ctx, setS) {
+          Widget label(String t) => Padding(
+                padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
+                child: Text(t, style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 15)),
+              );
+          Widget action(IconData ic, String t, VoidCallback f) => ListTile(
+                dense: true,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                leading: Icon(ic, color: gGold),
+                title: Text(t, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                trailing: const Icon(Icons.chevron_left_rounded, color: gMuted),
+                onTap: f,
+              );
+          Widget viewChip(String t, bool is3) => ChoiceChip(
+                label: Text(t, style: TextStyle(color: v3 == is3 ? gBg : Colors.white, fontWeight: FontWeight.w900)),
+                selected: v3 == is3,
+                selectedColor: gGold,
+                backgroundColor: gBg,
+                side: const BorderSide(color: gLine),
+                onSelected: (_) {
+                  v3 = is3;
+                  onView(is3);
+                  setS(() {});
+                },
+              );
+          return ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.9),
+            child: SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(child: Text(GameT.fa ? 'تنظیمات منچ' : 'Ludo settings', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
+                    label(GameT.fa ? 'نمای صفحه' : 'Board view'),
+                    Row(
+                      children: [
+                        viewChip(GameT.fa ? '۳ بعدی' : '3D', true),
+                        const SizedBox(width: 8),
+                        viewChip(GameT.fa ? '۲ بعدی' : '2D', false),
+                      ],
+                    ),
+                    label(GameT.fa ? 'شکل مهره‌ها' : 'Pawn style'),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        for (var i = 0; i < _kPawnCount; i++)
+                          GestureDetector(
+                            onTap: () {
+                              _starPawn.value = i;
+                              SkinStore.set('star_pawn', i);
+                              setS(() {});
+                            },
+                            child: Container(
+                              width: 76,
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              decoration: BoxDecoration(
+                                color: gBg,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: _starPawn.value == i ? gTeal : gLine, width: _starPawn.value == i ? 2.2 : 1),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(width: 54, height: 64, child: CustomPaint(painter: _PawnPreviewPainter(i, _sColors[0]))),
+                                  const SizedBox(height: 4),
+                                  Text(GameT.fa ? _kPawnFa[i] : _kPawnEn[i], style: TextStyle(color: _starPawn.value == i ? gTeal : Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    action(Icons.volume_up_rounded, GameT.fa ? 'صدا و لرزش' : 'Sound & vibration', () => showGameSoundSheet(ctx)),
+                    action(Icons.palette_rounded, GameT.fa ? 'انتخاب تاس' : 'Choose dice', () => showDicePicker(ctx)),
+                    if (onChat != null)
+                      action(Icons.chat_bubble_rounded, GameT.fa ? 'چت با حریف' : 'Chat', () {
+                        Navigator.of(sheetCtx).pop();
+                        onChat();
+                      }),
+                    label(GameT.fa ? 'راهنمای بازی' : 'How to play'),
+                    Text(_dt('star_rule'), style: const TextStyle(color: gMuted, fontSize: 12.5, height: 1.8)),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
 }
 
 Widget _starChips({
@@ -4652,7 +4993,7 @@ Widget _starChips({
   required int turn,
   required bool over,
 }) {
-  final per = (seats.length == 3 || seats.length == 6) ? 3 : 2;
+  final per = (seats.length == 2 || seats.length == 4) ? 2 : 3;
   final rows = <Widget>[];
   for (var s = 0; s < seats.length; s += per) {
     final row = <Widget>[];
@@ -4884,6 +5225,33 @@ class _StarLudoPageState extends State<StarLudoPage> {
     return GameT.t('turn_of', <String, String>{'n': n[turn]});
   }
 
+  void _openChat() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: gPanel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (c) => Directionality(
+        textDirection: gDir,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(12, 4, 12, 12 + MediaQuery.of(c).viewInsets.bottom),
+            child: BotChatBox(botName: GameT.t('robot')),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openSettings() {
+    _showStarSettings(
+      context,
+      view3d: view3d,
+      onView: (v) => setState(() => view3d = v),
+      onChat: isBot ? _openChat : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final n = names;
@@ -4898,63 +5266,58 @@ class _StarLudoPageState extends State<StarLudoPage> {
           iconTheme: const IconThemeData(color: gGold),
           title: Text(_dt('star_title'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
           actions: [
-            TextButton(
-              onPressed: () => setState(() => view3d = !view3d),
-              child: Text(view3d ? '3D' : '2D', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
-            ),
             gameFxAction(() => setState(() {})),
+            IconButton(
+              tooltip: GameT.fa ? 'تنظیمات' : 'Settings',
+              onPressed: _openSettings,
+              icon: const Icon(Icons.settings_rounded, color: gGold),
+            ),
           ],
         ),
         body: SafeArea(
-          child: LayoutBuilder(
-            builder: (ctx, cons) {
-              final w = min(cons.maxWidth - 8, 640.0);
-              return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 20),
-                child: Center(
-                  child: SizedBox(
-                    width: w,
-                    child: Column(
-                      children: [
-                        _starChips(seats: seats, names: n, home: <int>[for (var k = 0; k < seats.length; k++) _home(k)], turn: turn, over: finished),
-                        const SizedBox(height: 10),
-                        Text(_statusText(), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
-                        SizedBox(
-                          height: 20,
-                          child: Text(msg, style: const TextStyle(color: gSky, fontSize: 12.5, fontWeight: FontWeight.w700)),
-                        ),
-                        const SizedBox(height: 4),
-                        TweenAnimationBuilder<double>(
-                          tween: Tween<double>(begin: 0.8, end: view3d ? 0.8 : 0.0),
-                          duration: const Duration(milliseconds: 600),
-                          curve: Curves.easeInOut,
-                          builder: (ctx2, tilt, _) => _StarBoard(
-                            seats: seats,
-                            toks: toks,
-                            turn: turn,
-                            movable: awaiting ? movable : const <int>[],
-                            onTap: _onTokenTap,
-                            tilt: tilt,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        _diceControls(die: die, rolling: rolling, enabled: humanTurn && !busy && !awaiting, onRoll: _roll),
-                        if (isBot) BotChatBox(botName: GameT.t('robot')),
-                        if (finished && resultReady)
-                          _diceResultCard(
-                            title: _statusText(),
-                            gained: gained,
-                            onAgain: _restart,
-                            onBack: () => Navigator.of(context).pop(),
-                          ),
-                        const SizedBox(height: 14),
-                        Text(_dt('star_rule'), textAlign: TextAlign.center, style: const TextStyle(color: gMuted, fontSize: 11.5, height: 1.7)),
-                      ],
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(6, 2, 6, 8),
+                child: Column(
+                  children: [
+                    _starChips(seats: seats, names: n, home: <int>[for (var k = 0; k < seats.length; k++) _home(k)], turn: turn, over: finished),
+                    const SizedBox(height: 6),
+                    Text(_statusText(), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
+                    SizedBox(
+                      height: 20,
+                      child: Text(msg, style: const TextStyle(color: gSky, fontSize: 12.5, fontWeight: FontWeight.w700)),
                     ),
-                  ),
+                    Expanded(
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(begin: 0.8, end: view3d ? 0.8 : 0.0),
+                        duration: const Duration(milliseconds: 600),
+                        curve: Curves.easeInOut,
+                        builder: (ctx2, tilt, _) => _StarBoard(
+                          seats: seats,
+                          toks: toks,
+                          turn: turn,
+                          movable: awaiting ? movable : const <int>[],
+                          onTap: _onTokenTap,
+                          tilt: tilt,
+                          roll: awaiting ? pendingRoll : 0,
+                        ),
+                      ),
+                    ),
+                    if (finished && resultReady)
+                      _diceResultCard(
+                        title: _statusText(),
+                        gained: gained,
+                        onAgain: _restart,
+                        onBack: () => Navigator.of(context).pop(),
+                      ),
+                    const SizedBox(height: 6),
+                    _diceControls(die: die, rolling: rolling, enabled: humanTurn && !busy && !awaiting, onRoll: _roll),
+                  ],
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ),
       ),
