@@ -9,7 +9,7 @@ import 'game_economy.dart';
 import 'game_texts.dart';
 import 'game_wheel.dart';
 
-/// کلمه‌گردی: بازی کلمه‌سازی با چرخ حروف و جدول متقاطع، ۲۵ مرحله با تم‌های گردشگری ایران (کاملاً آفلاین).
+/// کلمه‌گردی: بازی کلمه‌سازی با چرخ حروف و جدول متقاطع، ۱۰۰ مرحله با صحنه‌های گردشگری ایران، کلمات اضافی و ستاره (کاملاً آفلاین).
 /// صفحهٔ بازی: assets/games/word_trip.html
 /// سکه: جایزهٔ هر مرحله به کیف پول سکهٔ برنامه (GameEconomy / WheelStore) اضافه می‌شود و راهنما از همان کم می‌کند.
 class WordTripPage extends StatefulWidget {
