@@ -25,8 +25,10 @@ jobs:
       #   Cyrustourist32.ir.apk  => ۳۲ بیتی (android-arm)   — گوشی‌های قدیمی / نصب از سایت
       APK64_NAME: Cyrustourist.ir.apk
       APK32_NAME: Cyrustourist32.ir.apk
-      # ۳۲ بیتی هم کنار ۶۴ بیتی ساخته می‌شود. برای خاموش کردنش (بیلد سریع‌تر): "false"
-      BUILD_32: "false"
+      # کلید روشن/خاموش هر خروجی ("true" یا "false"). حداقل یکی باید روشن باشد.
+      # الان: هر دو خروجی (۶۴ بیتی و ۳۲ بیتی) ساخته می‌شود.
+      BUILD_64: "true"
+      BUILD_32: "true"
 
     steps:
       - name: Checkout
@@ -404,7 +406,14 @@ jobs:
           grep '^version:' pubspec.yaml
 
           # فرمت: پلتفرم|نام فایل خروجی|پوشه‌ی نمادهای دیباگ
-          BUILD_ITEMS=("android-arm64|$APK64_NAME|arm64")
+          if [ "$BUILD_64" != "true" ] && [ "$BUILD_32" != "true" ]; then
+            echo "ERROR: BUILD_64 and BUILD_32 are both off — nothing to build."
+            exit 1
+          fi
+          BUILD_ITEMS=()
+          if [ "$BUILD_64" = "true" ]; then
+            BUILD_ITEMS+=("android-arm64|$APK64_NAME|arm64")
+          fi
           if [ "$BUILD_32" = "true" ]; then
             BUILD_ITEMS+=("android-arm|$APK32_NAME|arm")
           fi
@@ -481,7 +490,8 @@ jobs:
 
           test -n "$APKSIGNER"
 
-          SIGN_NAMES=("$APK64_NAME")
+          SIGN_NAMES=()
+          if [ "$BUILD_64" = "true" ]; then SIGN_NAMES+=("$APK64_NAME"); fi
           if [ "$BUILD_32" = "true" ]; then SIGN_NAMES+=("$APK32_NAME"); fi
 
           for NAME in "${SIGN_NAMES[@]}"; do
@@ -505,7 +515,10 @@ jobs:
 
           test -n "$AAPT2"
 
-          ABI_ITEMS=("$APK64_NAME|arm64-v8a|armeabi-v7a")
+          ABI_ITEMS=()
+          if [ "$BUILD_64" = "true" ]; then
+            ABI_ITEMS+=("$APK64_NAME|arm64-v8a|armeabi-v7a")
+          fi
           if [ "$BUILD_32" = "true" ]; then
             ABI_ITEMS+=("$APK32_NAME|armeabi-v7a|arm64-v8a")
           fi
@@ -556,7 +569,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          PREP_NAMES=("$APK64_NAME")
+          PREP_NAMES=()
+          if [ "$BUILD_64" = "true" ]; then PREP_NAMES+=("$APK64_NAME"); fi
           if [ "$BUILD_32" = "true" ]; then PREP_NAMES+=("$APK32_NAME"); fi
 
           for NAME in "${PREP_NAMES[@]}"; do
@@ -575,11 +589,13 @@ jobs:
           TAG="v${{ steps.bump.outputs.new_version }}"
           APK="$RUNNER_TEMP/apk-out/$APK64_NAME"
           APK32="$RUNNER_TEMP/apk-out/$APK32_NAME"
+          # فایل اصلی (برای لینک و تست دانلود): ۶۴ بیتی اگر روشن باشد، وگرنه ۳۲ بیتی
+          if [ "$BUILD_64" = "true" ]; then PRIMARY_NAME="$APK64_NAME"; else PRIMARY_NAME="$APK32_NAME"; fi
 
           echo "Creating GitHub Release..."
           echo "Repository: ${{ github.repository }}"
           echo "Tag: $TAG"
-          echo "APK: $APK"
+          echo "Primary APK: $PRIMARY_NAME"
 
           # اگر Release با همین تگ از اجرای قبلی (مثلاً Re-run) مانده باشد، پاکش می‌کنیم
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
@@ -592,7 +608,8 @@ jobs:
 
           NOTES="Automated build from commit ${{ github.sha }}"$'\n\n'"$(cat "$RUNNER_TEMP/apk-out/signing-fingerprints.txt")"
 
-          RELEASE_FILES=("$APK")
+          RELEASE_FILES=()
+          if [ "$BUILD_64" = "true" ]; then RELEASE_FILES+=("$APK"); fi
           if [ "$BUILD_32" = "true" ]; then RELEASE_FILES+=("$APK32"); fi
 
           gh release create "$TAG" \
@@ -618,14 +635,14 @@ jobs:
 
           APK_URL="$(
             echo "$RELEASE_JSON" \
-              | jq -r '
+              | jq -r --arg n "$PRIMARY_NAME" '
                 .assets[]
-                | select(.name == "Cyrustourist.ir.apk")
+                | select(.name == $n)
                 | .browser_download_url
               '
           )"
 
-          if [ "$BUILD_32" = "true" ]; then
+          if [ "$BUILD_64" = "true" ] && [ "$BUILD_32" = "true" ]; then
             APK32_URL="$(
               echo "$RELEASE_JSON" \
                 | jq -r --arg n "$APK32_NAME" '
@@ -654,18 +671,18 @@ jobs:
 
           APK_STATE="$(
             echo "$RELEASE_JSON" \
-              | jq -r '
+              | jq -r --arg n "$PRIMARY_NAME" '
                 .assets[]
-                | select(.name == "Cyrustourist.ir.apk")
+                | select(.name == $n)
                 | .state
               '
           )"
 
           APK_SIZE="$(
             echo "$RELEASE_JSON" \
-              | jq -r '
+              | jq -r --arg n "$PRIMARY_NAME" '
                 .assets[]
-                | select(.name == "Cyrustourist.ir.apk")
+                | select(.name == $n)
                 | .size
               '
           )"
@@ -718,6 +735,8 @@ jobs:
         run: |
           set -uo pipefail
 
+          if [ "$BUILD_64" = "true" ]; then PRIMARY_NAME="$APK64_NAME"; else PRIMARY_NAME="$APK32_NAME"; fi
+
           echo "Testing APK download..."
           echo "Tag: $TAG"
           echo "Asset URL (for reference): $APK_URL"
@@ -740,18 +759,18 @@ jobs:
           for ATTEMPT in $(seq 1 "$MAX_ATTEMPTS"); do
             echo "Attempt $ATTEMPT of $MAX_ATTEMPTS: gh release download..."
 
-            rm -f "$DOWNLOAD_DIR/Cyrustourist.ir.apk"
+            rm -f "$DOWNLOAD_DIR/$PRIMARY_NAME"
 
             if OUTPUT="$(
               gh release download "$TAG" \
                 --repo "${{ github.repository }}" \
-                --pattern "Cyrustourist.ir.apk" \
+                --pattern "$PRIMARY_NAME" \
                 --dir "$DOWNLOAD_DIR" \
                 --clobber \
                 2>&1
             )"; then
-              if [ -s "$DOWNLOAD_DIR/Cyrustourist.ir.apk" ]; then
-                DOWNLOADED_SIZE="$(stat -c%s "$DOWNLOAD_DIR/Cyrustourist.ir.apk")"
+              if [ -s "$DOWNLOAD_DIR/$PRIMARY_NAME" ]; then
+                DOWNLOADED_SIZE="$(stat -c%s "$DOWNLOAD_DIR/$PRIMARY_NAME")"
                 echo "Download succeeded. File size: $DOWNLOADED_SIZE bytes"
                 SUCCESS=1
                 break
@@ -805,6 +824,7 @@ jobs:
           set -euo pipefail
 
           TAG="v${VERSION}"
+          if [ "$BUILD_64" = "true" ]; then PRIMARY_NAME="$APK64_NAME"; else PRIMARY_NAME="$APK32_NAME"; fi
 
           echo "Checking GitHub Release..."
 
@@ -816,16 +836,7 @@ jobs:
 
           gh api \
             "/repos/${{ github.repository }}/releases/tags/${TAG}" \
-            --jq '
-              .assets[]
-              | select(.name == "Cyrustourist.ir.apk")
-              | {
-                  name: .name,
-                  size: .size,
-                  state: .state,
-                  browser_download_url: .browser_download_url
-                }
-            '
+            --jq ".assets[] | select(.name == \"${PRIMARY_NAME}\") | {name: .name, size: .size, state: .state, browser_download_url: .browser_download_url}"
 
           echo ""
           echo "Release and APK verification successful."
@@ -843,8 +854,16 @@ jobs:
         run: |
           set -euo pipefail
 
+          if [ "$BUILD_64" = "true" ]; then
+            PRIMARY_NAME="$APK64_NAME"
+            PRIMARY_LABEL="۶۴ بیتی"
+          else
+            PRIMARY_NAME="$APK32_NAME"
+            PRIMARY_LABEL="۳۲ بیتی"
+          fi
+
           APK32_LINE=""
-          if [ "$BUILD_32" = "true" ]; then
+          if [ "$BUILD_64" = "true" ] && [ "$BUILD_32" = "true" ]; then
             APK32_LINE="👉 **[⬇️ دانلود ۳۲ بیتی (برای سایت) — Cyrustourist32.ir.apk](${APK32_URL})** (${APK32_SIZE} bytes)"
           fi
 
@@ -856,7 +875,7 @@ jobs:
           **نسخه:** ${VERSION}
 
           **نام فایل:**
-          \`Cyrustourist.ir.apk\`
+          \`${PRIMARY_NAME}\`
 
           **حجم APK:** ${APK_SIZE} bytes
 
@@ -866,7 +885,7 @@ jobs:
 
           ### ⭐ دانلود مستقیم
 
-          👉 **[⬇️ دانلود ۶۴ بیتی — Cyrustourist.ir.apk](${APK_URL})** (${APK_SIZE} bytes)
+          👉 **[⬇️ دانلود ${PRIMARY_LABEL} — ${PRIMARY_NAME}](${APK_URL})** (${APK_SIZE} bytes)
 
           ${APK32_LINE}
 
@@ -884,7 +903,7 @@ jobs:
           - ✅ APK با Keystore سایروس امضا شد
           - ✅ امضای APK تأیید شد
           - ✅ Release ساخته شد
-          - ✅ فایل \`Cyrustourist.ir.apk\` آپلود شد
+          - ✅ فایل \`${PRIMARY_NAME}\` آپلود شد
           - ✅ Asset در GitHub پیدا شد
           - ✅ وضعیت Asset برابر \`uploaded\` است
           - ✅ حجم فایل تأیید شد
