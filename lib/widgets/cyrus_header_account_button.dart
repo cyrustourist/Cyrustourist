@@ -6,6 +6,7 @@ import '../pages/profile/my_profile_page.dart';
 import '../pages/residence_register_page.dart';
 import '../services/notification_service.dart';
 import '../services/user_profile_service.dart';
+import 'toolbox/cyrus_smart_toolbox.dart';
 
 /// دکمه حساب کاربری در هدر سایروس توریست.
 ///
@@ -188,6 +189,14 @@ class CyrusHeaderAccountButton extends StatelessWidget {
                 );
               }
               break;
+
+            case 'toolbox':
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => CyrusSmartToolbox(languageCode: _language),
+                ),
+              );
+              break;
           }
         },
         color: const Color(0xff0b1d2a),
@@ -349,6 +358,28 @@ class CyrusHeaderAccountButton extends StatelessWidget {
             ),
           ),
           ],
+
+          const PopupMenuDivider(),
+
+          PopupMenuItem<String>(
+            value: 'toolbox',
+            child: _HeaderAccountMenuItem(
+              icon: Icons.build_rounded,
+              iconColor: const Color(0xff8fd8a8),
+              title: _tr(
+                'جعبه ابزار',
+                'Toolbox',
+                'صندوق الأدوات',
+                'Araç Kutusu',
+                'Набор инструментов',
+                'Boîte à outils',
+                'Werkzeugkasten',
+                'Caja de herramientas',
+                '工具箱',
+                'Cassetta degli attrezzi',
+              ),
+            ),
+          ),
         ],
         child: _HeaderAccountButton(
           key: ValueKey(refreshToken),
