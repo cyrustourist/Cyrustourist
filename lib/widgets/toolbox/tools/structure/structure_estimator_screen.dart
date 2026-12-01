@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1229,10 +1231,20 @@ class _StructureEstimatorScreenState extends State<StructureEstimatorScreen> {
 
 // ---------------------------------------------------------------- گزارش و اشتراک‌گذاری
 
-class _ReportPage extends StatelessWidget {
+class _ReportPage extends StatefulWidget {
   const _ReportPage({required this.title, required this.text});
   final String title;
   final String text;
+
+  @override
+  State<_ReportPage> createState() => _ReportPageState();
+}
+
+class _ReportPageState extends State<_ReportPage> {
+  bool _busy = false;
+
+  String get title => widget.title;
+  String get text => widget.text;
 
   Future<void> _open(BuildContext ctx, String url) async {
     try {
@@ -1254,6 +1266,28 @@ class _ReportPage extends StatelessWidget {
     }
   }
 
+  Future<void> _sharePdf(BuildContext ctx) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    showToolSnack(ctx, 'در حال ساخت PDF…');
+    try {
+      final bytes = await _ReportPdf(title, text, _stamp()).build();
+      final dir = await getApplicationDocumentsDirectory();
+      final folder = Directory('${dir.path}/cyrus_reports');
+      if (!await folder.exists()) await folder.create(recursive: true);
+      final f = File('${folder.path}/cyrus_report_${DateTime.now().millisecondsSinceEpoch}.pdf');
+      await f.writeAsBytes(bytes, flush: true);
+      await Share.shareXFiles(
+        <XFile>[XFile(f.path, mimeType: 'application/pdf')],
+        text: title,
+      );
+    } catch (_) {
+      if (ctx.mounted) showToolSnack(ctx, 'ساخت یا ارسال PDF انجام نشد');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final short = text.length > 3500 ? '${text.substring(0, 3500)}…' : text;
@@ -1266,6 +1300,29 @@ class _ReportPage extends StatelessWidget {
               padding: const EdgeInsets.all(14),
               child: _card(
                 child: SelectableText(text, style: const TextStyle(color: Colors.white, height: 1.7, fontSize: 13)),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+            child: SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: kToolGold,
+                  foregroundColor: const Color(0xff16242c),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ),
+                onPressed: _busy ? null : () => _sharePdf(context),
+                icon: _busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xff16242c)),
+                      )
+                    : const Icon(Icons.picture_as_pdf_rounded),
+                label: const Text('دریافت PDF (ذخیره / واتساپ / تلگرام)', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
             ),
           ),
@@ -1286,7 +1343,7 @@ class _ReportPage extends StatelessWidget {
                 ),
                 ActionChip(
                   avatar: const Icon(Icons.share_rounded, size: 18),
-                  label: const Text('اشتراک'),
+                  label: const Text('اشتراک متن'),
                   onPressed: () => Share.share(text),
                 ),
                 ActionChip(
@@ -1301,7 +1358,7 @@ class _ReportPage extends StatelessWidget {
                 ),
                 ActionChip(
                   avatar: const Icon(Icons.save_alt_rounded, size: 18),
-                  label: const Text('ذخیره / ارسال فایل'),
+                  label: const Text('فایل متنی'),
                   onPressed: () => _shareFile(context),
                 ),
               ],
@@ -1310,6 +1367,399 @@ class _ReportPage extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+// ---------------------------------------------------------------- ساخت PDF (A4، فارسی، راست‌به‌چپ)
+//
+// متن با موتور متن خود فلاتر چیده می‌شود (حروف فارسی درست به هم می‌چسبند)،
+// هر صفحه به تصویر تبدیل می‌شود و در یک فایل PDF استاندارد قرار می‌گیرد.
+// هیچ بستهٔ جدیدی لازم نیست.
+
+class _PdfBlock {
+  _PdfBlock(this.h, this.draw, {this.keepWithNext = false});
+  final double h;
+  final void Function(Canvas c, double y) draw;
+  final bool keepWithNext;
+}
+
+class _Chip {
+  _Chip(this.tp, this.dxRight, this.dy, this.w, this.h);
+  final TextPainter tp;
+  final double dxRight;
+  final double dy;
+  final double w;
+  final double h;
+}
+
+class _ReportPdf {
+  _ReportPdf(this.title, this.text, this.stamp);
+  final String title;
+  final String text;
+  final String stamp;
+
+  static const double pw = 1240;
+  static const double ph = 1754;
+  static const double pm = 64;
+  static const double cw = pw - 2 * pm;
+  static const double firstTop = 400;
+  static const double nextTop = 190;
+  static const double bottomLimit = ph - 120;
+
+  static const Color ink = Color(0xff10202c);
+  static const Color muted = Color(0xff62717d);
+  static const Color navy = Color(0xff0b2230);
+  static const Color navy2 = Color(0xff173747);
+  static const Color gold = Color(0xffe0ac2c);
+  static const Color paper = Color(0xfffbfaf6);
+  static const Color hair = Color(0xffe3e0d6);
+
+  Color get accent {
+    if (title.contains('فلزی')) return const Color(0xff2f7fd1);
+    if (title.contains('بتنی')) return const Color(0xffe07a2f);
+    return const Color(0xffc9961a);
+  }
+
+  TextPainter _tp(String t, double size, Color c,
+      {bool bold = false, double? w, double? maxW, TextAlign align = TextAlign.start, double h = 1.55}) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: t,
+        style: TextStyle(color: c, fontSize: size, fontWeight: bold ? FontWeight.w700 : FontWeight.w400, height: h),
+      ),
+      textDirection: TextDirection.rtl,
+      textAlign: align,
+    );
+    if (w != null) {
+      tp.layout(minWidth: w, maxWidth: w);
+    } else {
+      tp.layout(maxWidth: maxW ?? double.infinity);
+    }
+    return tp;
+  }
+
+  void _rrect(Canvas c, Rect r, double rad, {Color? fill, Color? stroke, double sw = 2}) {
+    final rr = RRect.fromRectAndRadius(r, Radius.circular(rad));
+    if (fill != null) c.drawRRect(rr, Paint()..color = fill);
+    if (stroke != null) {
+      c.drawRRect(rr, Paint()..color = stroke..style = PaintingStyle.stroke..strokeWidth = sw);
+    }
+  }
+
+  // ------------------------------------------------ بلوک‌ها
+
+  List<_PdfBlock> _blocks() {
+    final lines = text.split('\n');
+    final blocks = <_PdfBlock>[];
+    var i = 1;
+    final info = <List<String>>[];
+    while (i < lines.length && lines[i].trim().isNotEmpty) {
+      for (final part in lines[i].split(' | ')) {
+        final k = part.indexOf(':');
+        if (k > 0) {
+          info.add(<String>[part.substring(0, k).trim(), part.substring(k + 1).trim()]);
+        } else {
+          info.add(<String>['', part.trim()]);
+        }
+      }
+      i++;
+    }
+    if (info.isNotEmpty) blocks.add(_infoBlock(info));
+
+    for (; i < lines.length; i++) {
+      final raw = lines[i].replaceAll('\r', '');
+      final l = raw.trimRight();
+      final t = l.trim();
+      if (t.isEmpty) {
+        blocks.add(_PdfBlock(16, (c, y) {}));
+      } else if (t.startsWith('— ') && t.endsWith(' —')) {
+        blocks.add(_heading(t.substring(2, t.length - 2)));
+      } else if (t.contains('⚠')) {
+        blocks.add(_warning(t.replaceAll('• ', '').replaceAll('⚠', 'تذکر:')));
+      } else if (t.startsWith('ردیف‌های ناقص') || t.startsWith('قیمت‌ها در تنظیمات') || t.startsWith('طرح اختلاط تعریف نشده')) {
+        blocks.add(_warning(t));
+      } else if (t.startsWith('•')) {
+        final parts = t.substring(1).trim().split(' | ');
+        blocks.add(_rowCard(parts.first, parts.skip(1).toList()));
+      } else if (raw.startsWith(' ')) {
+        blocks.add(_plain(t, 24, muted, indent: 40));
+      } else if (t.contains(' | ')) {
+        final parts = t.split(' | ');
+        blocks.add(_rowCard(parts.first, parts.skip(1).toList()));
+      } else if (t.contains(': ')) {
+        final k = t.indexOf(': ');
+        blocks.add(_kv(t.substring(0, k), t.substring(k + 2)));
+      } else if (RegExp(r'^\d+\)').hasMatch(t)) {
+        blocks.add(_plain(t, 28, ink, bold: true, top: 10));
+      } else {
+        blocks.add(_plain(t, 25, muted, center: true, top: 8));
+      }
+    }
+    return blocks;
+  }
+
+  _PdfBlock _infoBlock(List<List<String>> info) {
+    const gap = 16.0;
+    const cellW = (cw - gap) / 2;
+    final rows = <List<List<TextPainter>>>[];
+    final rowH = <double>[];
+    for (var k = 0; k < info.length; k += 2) {
+      final cells = <List<TextPainter>>[];
+      var mh = 0.0;
+      for (var j = k; j < math.min(k + 2, info.length); j++) {
+        final lab = _tp(info[j][0], 20, muted, w: cellW - 36);
+        final val = _tp(info[j][1], 25, ink, bold: true, w: cellW - 36);
+        cells.add(<TextPainter>[lab, val]);
+        final h = (info[j][0].isEmpty ? 0 : lab.height) + val.height + 26;
+        if (h > mh) mh = h;
+      }
+      rows.add(cells);
+      rowH.add(mh);
+    }
+    final total = rowH.fold<double>(0, (a, b) => a + b) + gap * (rows.length - 1) + 24;
+    return _PdfBlock(total, (c, y) {
+      var yy = y;
+      for (var r = 0; r < rows.length; r++) {
+        for (var q = 0; q < rows[r].length; q++) {
+          final left = q == 0 ? pm + cellW + gap : pm;
+          final rect = Rect.fromLTWH(left, yy, cellW, rowH[r]);
+          _rrect(c, rect, 16, fill: Colors.white, stroke: hair);
+          _rrect(c, Rect.fromLTWH(left + cellW - 8, yy + 14, 5, rowH[r] - 28), 3, fill: accent);
+          var ty = yy + 13;
+          final lab = rows[r][q][0];
+          final val = rows[r][q][1];
+          if (info[r * 2 + q][0].isNotEmpty) {
+            lab.paint(c, Offset(left + 12, ty));
+            ty += lab.height;
+          }
+          val.paint(c, Offset(left + 12, ty));
+        }
+        yy += rowH[r] + gap;
+      }
+    });
+  }
+
+  _PdfBlock _heading(String t) {
+    final tp = _tp(t, 33, ink, bold: true, maxW: cw - 60);
+    return _PdfBlock(100, (c, y) {
+      final top = y + 34;
+      _rrect(c, Rect.fromLTWH(pm + cw - 12, top, 12, 46), 6, fill: accent);
+      tp.paint(c, Offset(pm + cw - 28 - tp.width, top + (46 - tp.height) / 2));
+      c.drawLine(Offset(pm, top + 56), Offset(pm + cw, top + 56), Paint()..color = hair..strokeWidth = 3);
+    }, keepWithNext: true);
+  }
+
+  _PdfBlock _warning(String t) {
+    final tp = _tp(t, 23, const Color(0xff5a4300), w: cw - 56, h: 1.6);
+    final h = tp.height + 36;
+    return _PdfBlock(h + 16, (c, y) {
+      final r = Rect.fromLTWH(pm, y + 4, cw, h);
+      _rrect(c, r, 16, fill: const Color(0xfffff4d6), stroke: const Color(0xffe8c15a));
+      _rrect(c, Rect.fromLTWH(pm + cw - 8, y + 18, 5, h - 28), 3, fill: const Color(0xffe0a020));
+      tp.paint(c, Offset(pm + 22, y + 22));
+    });
+  }
+
+  _PdfBlock _plain(String t, double size, Color col,
+      {bool bold = false, bool center = false, double indent = 0, double top = 4}) {
+    final tp = _tp(t, size, col, bold: bold, w: cw - indent, align: center ? TextAlign.center : TextAlign.start);
+    return _PdfBlock(tp.height + top + 6, (c, y) {
+      tp.paint(c, Offset(pm, y + top));
+    });
+  }
+
+  _PdfBlock _kv(String label, String value) {
+    final big = label.startsWith('جمع کل');
+    final lt = _tp(label, big ? 31 : 25, big ? gold : muted, bold: big, maxW: cw * 0.52);
+    final vt = _tp(value, big ? 36 : 26, big ? Colors.white : ink, bold: true, maxW: cw * 0.44);
+    final h = math.max(lt.height, vt.height) + (big ? 44 : 26);
+    return _PdfBlock(h + (big ? 18 : 0), (c, y) {
+      if (big) {
+        final r = Rect.fromLTWH(pm, y + 8, cw, h);
+        _rrect(c, r, 20, fill: navy);
+        _rrect(c, Rect.fromLTWH(pm + cw - 10, y + 8, 10, h), 5, fill: gold);
+        lt.paint(c, Offset(pm + cw - 34 - lt.width, y + 8 + (h - lt.height) / 2));
+        vt.paint(c, Offset(pm + 30, y + 8 + (h - vt.height) / 2));
+      } else {
+        lt.paint(c, Offset(pm + cw - lt.width, y + (h - lt.height) / 2));
+        vt.paint(c, Offset(pm, y + (h - vt.height) / 2));
+        c.drawLine(Offset(pm, y + h), Offset(pm + cw, y + h), Paint()..color = hair..strokeWidth = 2);
+      }
+    });
+  }
+
+  _PdfBlock _rowCard(String title, List<String> chips) {
+    const pad = 24.0;
+    const innerW = cw - 2 * pad - 12;
+    final tt = _tp(title, 27, ink, bold: true, w: innerW);
+    final list = <_Chip>[];
+    var x = 0.0;
+    var row = 0;
+    double chipH = 0;
+    for (final ch in chips) {
+      final tp = _tp(ch, 21, ink, maxW: innerW - 30);
+      final w = tp.width + 30;
+      chipH = tp.height + 14;
+      if (x > 0 && x + w > innerW) {
+        x = 0;
+        row++;
+      }
+      list.add(_Chip(tp, x, row * (chipH + 12).toDouble(), w, chipH));
+      x += w + 12;
+    }
+    final chipsH = list.isEmpty ? 0.0 : (row + 1) * chipH + row * 12;
+    final h = pad + tt.height + (list.isEmpty ? 0 : 14 + chipsH) + pad - 4;
+    return _PdfBlock(h + 16, (c, y) {
+      final r = Rect.fromLTWH(pm, y + 4, cw, h);
+      _rrect(c, r, 18, fill: Colors.white, stroke: hair);
+      _rrect(c, Rect.fromLTWH(pm + cw - 9, y + 18, 5, h - 28), 3, fill: accent);
+      tt.paint(c, Offset(pm + pad, y + 4 + pad - 4));
+      final base = y + 4 + pad - 4 + tt.height + 14;
+      for (final ch in list) {
+        final left = pm + cw - pad - 12 - ch.dxRight - ch.w;
+        final rr = Rect.fromLTWH(left, base + ch.dy, ch.w, ch.h);
+        _rrect(c, rr, ch.h / 2, fill: accent.withValues(alpha: 0.10));
+        ch.tp.paint(c, Offset(left + 15, base + ch.dy + 7));
+      }
+    });
+  }
+
+  // ------------------------------------------------ قاب صفحه
+
+  void _frame(Canvas c, int index, int total) {
+    c.drawRect(const Rect.fromLTWH(0, 0, pw, ph), Paint()..color = paper);
+    final first = index == 0;
+    final band = first ? 330.0 : 150.0;
+    final shader = const LinearGradient(
+      begin: Alignment.topRight,
+      end: Alignment.bottomLeft,
+      colors: <Color>[navy, navy2],
+    ).createShader(Rect.fromLTWH(0, 0, pw, band));
+    c.drawRect(Rect.fromLTWH(0, 0, pw, band), Paint()..shader = shader);
+    c.drawRect(Rect.fromLTWH(0, band, pw, 10), Paint()..color = accent);
+    c.drawRect(Rect.fromLTWH(pw * 0.62, band, pw * 0.38, 10), Paint()..color = gold);
+
+    // نشان ساختمان
+    final cx = pm + 52;
+    final cy = band / 2;
+    c.drawCircle(Offset(cx, cy), first ? 58 : 38, Paint()..color = gold);
+    final s = first ? 1.0 : 0.66;
+    final bp = Paint()..color = navy;
+    c.drawRect(Rect.fromLTWH(cx - 26 * s, cy - 14 * s, 20 * s, 40 * s), bp);
+    c.drawRect(Rect.fromLTWH(cx - 2 * s, cy - 30 * s, 24 * s, 56 * s), bp);
+    final wp = Paint()..color = gold;
+    for (var r = 0; r < 4; r++) {
+      c.drawRect(Rect.fromLTWH(cx + 4 * s, cy - 24 * s + r * 12 * s, 6 * s, 6 * s), wp);
+      c.drawRect(Rect.fromLTWH(cx + 13 * s, cy - 24 * s + r * 12 * s, 6 * s, 6 * s), wp);
+    }
+
+    final tt = _tp(title, first ? 62 : 40, gold, bold: true, maxW: pw - 2 * pm - 170);
+    if (first) {
+      final sub = _tp('برآورد مقادیر مصالح · جعبه ابزار سایروس', 27, Colors.white70, maxW: pw - 2 * pm - 170);
+      final dt = _tp(stamp, 24, Colors.white, maxW: pw - 2 * pm - 170);
+      final blockH = tt.height + sub.height + dt.height + 14;
+      var y = (band - blockH) / 2;
+      tt.paint(c, Offset(pw - pm - tt.width, y));
+      y += tt.height + 6;
+      sub.paint(c, Offset(pw - pm - sub.width, y));
+      y += sub.height + 8;
+      dt.paint(c, Offset(pw - pm - dt.width, y));
+    } else {
+      tt.paint(c, Offset(pw - pm - tt.width, (band - tt.height) / 2));
+    }
+
+    // پایین صفحه
+    c.drawLine(const Offset(pm, ph - 96), const Offset(pw - pm, ph - 96), Paint()..color = hair..strokeWidth = 2);
+    final pn = _tp('صفحه ${index + 1} از $total', 22, muted, maxW: 400);
+    pn.paint(c, const Offset(pm, ph - 80));
+    final ft = _tp('تهیه‌شده با ابزارهای حرفه‌ای سایروس · برآورد مصالح، نه طراحی سازه', 21, muted, maxW: 760);
+    ft.paint(c, Offset(pw - pm - ft.width, ph - 80));
+  }
+
+  // ------------------------------------------------ ساخت فایل
+
+  Future<Uint8List> build() async {
+    final blocks = _blocks();
+    final pages = <List<_PdfBlock>>[<_PdfBlock>[]];
+    var y = firstTop;
+    for (var i = 0; i < blocks.length; i++) {
+      final b = blocks[i];
+      var need = b.h;
+      if (b.keepWithNext && i + 1 < blocks.length) need += blocks[i + 1].h;
+      if (pages.last.isNotEmpty && y + need > bottomLimit) {
+        pages.add(<_PdfBlock>[]);
+        y = nextTop;
+      }
+      if (pages.last.isEmpty && b.h <= 20 && pages.length > 1) continue; // فاصلهٔ بالای صفحه
+      pages.last.add(b);
+      y += b.h;
+    }
+
+    final rgbPages = <Uint8List>[];
+    for (var p = 0; p < pages.length; p++) {
+      final rec = ui.PictureRecorder();
+      final canvas = Canvas(rec, const Rect.fromLTWH(0, 0, pw, ph));
+      _frame(canvas, p, pages.length);
+      var yy = p == 0 ? firstTop : nextTop;
+      for (final b in pages[p]) {
+        b.draw(canvas, yy);
+        yy += b.h;
+      }
+      final img = await rec.endRecording().toImage(pw.toInt(), ph.toInt());
+      final bd = await img.toByteData(format: ui.ImageByteFormat.rawRgba);
+      img.dispose();
+      final rgba = bd!.buffer.asUint8List();
+      final rgb = Uint8List((rgba.length ~/ 4) * 3);
+      var o = 0;
+      for (var k = 0; k < rgba.length; k += 4) {
+        rgb[o++] = rgba[k];
+        rgb[o++] = rgba[k + 1];
+        rgb[o++] = rgba[k + 2];
+      }
+      rgbPages.add(rgb);
+      await Future<void>.delayed(Duration.zero);
+    }
+    return _assemblePdf(rgbPages, pw.toInt(), ph.toInt());
+  }
+
+  Uint8List _assemblePdf(List<Uint8List> rgbPages, int w, int h) {
+    final out = BytesBuilder();
+    final n = 2 + rgbPages.length * 3;
+    final offsets = List<int>.filled(n + 1, 0);
+    void put(String s) => out.add(latin1.encode(s));
+
+    put('%PDF-1.4\n');
+    offsets[1] = out.length;
+    put('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+    offsets[2] = out.length;
+    final kids = <String>[for (var i = 0; i < rgbPages.length; i++) '${3 + i * 3} 0 R'].join(' ');
+    put('2 0 obj\n<< /Type /Pages /Kids [$kids] /Count ${rgbPages.length} >>\nendobj\n');
+
+    for (var i = 0; i < rgbPages.length; i++) {
+      final pid = 3 + i * 3;
+      final cid = pid + 1;
+      final iid = pid + 2;
+      offsets[pid] = out.length;
+      put('$pid 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] '
+          '/Resources << /XObject << /Im0 $iid 0 R >> >> /Contents $cid 0 R >>\nendobj\n');
+      const content = 'q\n595.28 0 0 841.89 0 0 cm\n/Im0 Do\nQ\n';
+      offsets[cid] = out.length;
+      put('$cid 0 obj\n<< /Length ${content.length} >>\nstream\n$content' 'endstream\nendobj\n');
+      final z = ZLibCodec(level: 6).encode(rgbPages[i]);
+      offsets[iid] = out.length;
+      put('$iid 0 obj\n<< /Type /XObject /Subtype /Image /Width $w /Height $h '
+          '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode /Length ${z.length} >>\nstream\n');
+      out.add(z);
+      put('\nendstream\nendobj\n');
+    }
+
+    final xref = out.length;
+    put('xref\n0 ${n + 1}\n0000000000 65535 f \n');
+    for (var i = 1; i <= n; i++) {
+      put('${offsets[i].toString().padLeft(10, '0')} 00000 n \n');
+    }
+    put('trailer\n<< /Size ${n + 1} /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n');
+    return out.toBytes();
   }
 }
 
@@ -2189,7 +2639,7 @@ class _GuidePage extends StatelessWidget {
     ],
     <String>[
       'اشتراک‌گذاری',
-      'در صفحهٔ گزارش: کپی خلاصه، اشتراک، واتساپ، تلگرام و ارسال یا ذخیرهٔ فایل. خروجی فعلی متن و فایل متنی است، نه PDF.',
+      'در صفحهٔ گزارش: دکمهٔ «دریافت PDF» یک گزارش A4 طراحی‌شده می‌سازد و از منوی اشتراک سیستم می‌توانید آن را در دستگاه ذخیره یا در واتساپ و تلگرام بفرستید. کپی خلاصه، اشتراک متن و فایل متنی هم موجود است.',
     ],
     <String>[
       'حالت ساده و حرفه‌ای',
