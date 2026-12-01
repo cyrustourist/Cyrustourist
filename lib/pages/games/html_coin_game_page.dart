@@ -55,9 +55,23 @@ class HtmlCoinGamePage extends StatefulWidget {
 class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
   late final WebViewController _c;
 
+  /// بیلیارد تمام‌صفحه اجرا می‌شود (بدون نوار عنوان و نوارهای سیستم) تا میز بزرگ‌تر دیده شود.
+  bool get _full => widget.asset.endsWith('/pool.html');
+
+  /// جهت صفحه از داخل بازی: ۰ = خودکار، ۱ = عمودی، ۲ = افقی
+  void _orient(int mode) {
+    if (!_full) return;
+    SystemChrome.setPreferredOrientations(switch (mode) {
+      1 => <DeviceOrientation>[DeviceOrientation.portraitUp],
+      2 => <DeviceOrientation>[DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight],
+      _ => <DeviceOrientation>[],
+    });
+  }
+
   @override
   void initState() {
     super.initState();
+    if (_full) SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     GameEconomy.load();
     _c = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -70,6 +84,11 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
 
   @override
   void dispose() {
+    if (_full) {
+      // برگرداندن برنامه به حالت عادی
+      SystemChrome.setPreferredOrientations(<DeviceOrientation>[]);
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    }
     widget.net?.close();
     super.dispose();
   }
@@ -164,6 +183,9 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
         case 'vib':
           HapticFeedback.lightImpact();
           break;
+        case 'orient':
+          _orient(n);
+          break;
         case 'exit':
           Navigator.of(context).maybePop();
           break;
@@ -178,7 +200,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: widget.bg,
-      appBar: AppBar(
+      appBar: _full ? null : AppBar(
         backgroundColor: widget.barColor,
         foregroundColor: Colors.white,
         title: Text(GameT.fa ? widget.titleFa : widget.titleEn),
