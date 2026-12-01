@@ -9,6 +9,7 @@ import 'tools/flashlight_screen.dart';
 import 'tools/emergency_screen.dart';
 import 'tools/unit_converter_screen.dart';
 import 'tools/trip_calculator_screen.dart';
+import 'tools/pro_calculator_screen.dart';
 import 'tools/essential_services_screen.dart';
 import 'tools/packing_checklist_screen.dart';
 import 'tools/trip_notes_screen.dart';
@@ -504,6 +505,15 @@ class CyrusSmartToolbox extends StatelessWidget {
   List<CyrusToolItem> _travelToolItems() {
     return [
       CyrusToolItem(
+        id: 'pro_calculator',
+        icon: Icons.calculate_outlined,
+        title: _tr('ماشین حساب حرفه‌ای'),
+        subtitle: _tr(
+          'علمی، درصد، حافظه و تاریخچهٔ محاسبات',
+        ),
+        iconColor: const Color(0xffffd76a),
+      ),
+      CyrusToolItem(
         id: 'unit_converter',
         icon: Icons.straighten_rounded,
         title: _tr('تبدیل واحدها'),
@@ -683,6 +693,12 @@ class CyrusSmartToolbox extends StatelessWidget {
       case 'emergency':
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const EmergencyScreen()),
+        );
+        return;
+
+      case 'pro_calculator':
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const ProCalculatorScreen()),
         );
         return;
 
@@ -1155,6 +1171,30 @@ class CyrusSmartToolbox extends StatelessWidget {
         'es': 'Convierte distancia, peso, temperatura y otras unidades',
         'zh': '转换距离、重量、温度等常用单位',
         'it': 'Converti distanza, peso, temperatura e altre unità utili',
+      },
+      'ماشین حساب حرفه‌ای': {
+        'fa': 'ماشین حساب حرفه‌ای',
+        'en': 'Pro Calculator',
+        'ar': 'آلة حاسبة احترافية',
+        'tr': 'Profesyonel Hesap Makinesi',
+        'ru': 'Профессиональный калькулятор',
+        'fr': 'Calculatrice professionnelle',
+        'de': 'Profi-Taschenrechner',
+        'es': 'Calculadora profesional',
+        'zh': '专业计算器',
+        'it': 'Calcolatrice professionale',
+      },
+      'علمی، درصد، حافظه و تاریخچهٔ محاسبات': {
+        'fa': 'علمی، درصد، حافظه و تاریخچهٔ محاسبات',
+        'en': 'Scientific, percent, memory and history',
+        'ar': 'علمية، نسبة مئوية، ذاكرة وسجل العمليات',
+        'tr': 'Bilimsel, yüzde, hafıza ve geçmiş',
+        'ru': 'Научный, проценты, память и история',
+        'fr': 'Scientifique, pourcentage, mémoire et historique',
+        'de': 'Wissenschaftlich, Prozent, Speicher und Verlauf',
+        'es': 'Científica, porcentaje, memoria e historial',
+        'zh': '科学计算、百分比、记忆与历史记录',
+        'it': 'Scientifica, percentuale, memoria e cronologia',
       },
       'محاسبه‌گر سفر': {
         'fa': 'محاسبه‌گر سفر',
