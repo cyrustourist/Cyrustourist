@@ -10,6 +10,7 @@ import 'tools/emergency_screen.dart';
 import 'tools/unit_converter_screen.dart';
 import 'tools/trip_calculator_screen.dart';
 import 'tools/pro_calculator_screen.dart';
+import 'tools/steel_calculator_screen.dart';
 import 'tools/essential_services_screen.dart';
 import 'tools/packing_checklist_screen.dart';
 import 'tools/trip_notes_screen.dart';
@@ -514,6 +515,15 @@ class CyrusSmartToolbox extends StatelessWidget {
         iconColor: const Color(0xffffd76a),
       ),
       CyrusToolItem(
+        id: 'steel_calculator',
+        icon: Icons.construction_rounded,
+        title: _tr('محاسبهٔ وزن و قیمت آهن‌آلات'),
+        subtitle: _tr(
+          'میلگرد، تیرآهن، ورق، قوطی و... همراه با صورت وضعیت خرید',
+        ),
+        iconColor: const Color(0xffffa56a),
+      ),
+      CyrusToolItem(
         id: 'unit_converter',
         icon: Icons.straighten_rounded,
         title: _tr('تبدیل واحدها'),
@@ -699,6 +709,12 @@ class CyrusSmartToolbox extends StatelessWidget {
       case 'pro_calculator':
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const ProCalculatorScreen()),
+        );
+        return;
+
+      case 'steel_calculator':
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const SteelCalculatorScreen()),
         );
         return;
 
@@ -1171,6 +1187,30 @@ class CyrusSmartToolbox extends StatelessWidget {
         'es': 'Convierte distancia, peso, temperatura y otras unidades',
         'zh': '转换距离、重量、温度等常用单位',
         'it': 'Converti distanza, peso, temperatura e altre unità utili',
+      },
+      'محاسبهٔ وزن و قیمت آهن‌آلات': {
+        'fa': 'محاسبهٔ وزن و قیمت آهن‌آلات',
+        'en': 'Steel Weight & Price Calculator',
+        'ar': 'حاسبة وزن وسعر الحديد',
+        'tr': 'Çelik Ağırlık ve Fiyat Hesaplayıcı',
+        'ru': 'Калькулятор веса и цены металлопроката',
+        'fr': 'Calculateur de poids et prix de l’acier',
+        'de': 'Stahlgewicht- und Preisrechner',
+        'es': 'Calculadora de peso y precio de acero',
+        'zh': '钢材重量与价格计算器',
+        'it': 'Calcolatore peso e prezzo acciaio',
+      },
+      'میلگرد، تیرآهن، ورق، قوطی و... همراه با صورت وضعیت خرید': {
+        'fa': 'میلگرد، تیرآهن، ورق، قوطی و... همراه با صورت وضعیت خرید',
+        'en': 'Rebar, beams, plates, tubes and more, with a purchase statement',
+        'ar': 'حديد التسليح والعوارض والصفائح والأنابيب مع كشف المشتريات',
+        'tr': 'Donatı, profil, sac, boru ve daha fazlası; satın alma tablosuyla',
+        'ru': 'Арматура, балки, листы, трубы и др. со сметой закупки',
+        'fr': 'Rond à béton, poutres, tôles, tubes… avec état d’achat',
+        'de': 'Bewehrung, Träger, Bleche, Rohre u. a. mit Einkaufsaufstellung',
+        'es': 'Varilla, vigas, chapas, tubos y más, con estado de compra',
+        'zh': '钢筋、工字钢、钢板、方管等，含采购清单',
+        'it': 'Tondino, travi, lamiere, tubi e altro, con prospetto acquisti',
       },
       'ماشین حساب حرفه‌ای': {
         'fa': 'ماشین حساب حرفه‌ای',
