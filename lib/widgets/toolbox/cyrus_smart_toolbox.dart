@@ -11,6 +11,7 @@ import 'tools/unit_converter_screen.dart';
 import 'tools/trip_calculator_screen.dart';
 import 'tools/pro_calculator_screen.dart';
 import 'tools/steel_calculator_screen.dart';
+import 'tools/structure/structure_estimator_screen.dart';
 import 'tools/essential_services_screen.dart';
 import 'tools/packing_checklist_screen.dart';
 import 'tools/trip_notes_screen.dart';
@@ -524,6 +525,15 @@ class CyrusSmartToolbox extends StatelessWidget {
         iconColor: const Color(0xffffa56a),
       ),
       CyrusToolItem(
+        id: 'structure_estimator',
+        icon: Icons.apartment_rounded,
+        title: _tr('بررسی سازه فلزی و بتنی'),
+        subtitle: _tr(
+          'برآورد وزن، حجم بتن، میلگرد، قالب و قیمت همراه با گزارش',
+        ),
+        iconColor: const Color(0xff6fb7ff),
+      ),
+      CyrusToolItem(
         id: 'unit_converter',
         icon: Icons.straighten_rounded,
         title: _tr('تبدیل واحدها'),
@@ -715,6 +725,12 @@ class CyrusSmartToolbox extends StatelessWidget {
       case 'steel_calculator':
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const SteelCalculatorScreen()),
+        );
+        return;
+
+      case 'structure_estimator':
+        Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const StructureEstimatorScreen()),
         );
         return;
 
@@ -1187,6 +1203,14 @@ class CyrusSmartToolbox extends StatelessWidget {
         'es': 'Convierte distancia, peso, temperatura y otras unidades',
         'zh': '转换距离、重量、温度等常用单位',
         'it': 'Converti distanza, peso, temperatura e altre unità utili',
+      },
+      'بررسی سازه فلزی و بتنی': {
+        'fa': 'بررسی سازه فلزی و بتنی',
+        'en': 'Steel & Concrete Structure Estimator',
+      },
+      'برآورد وزن، حجم بتن، میلگرد، قالب و قیمت همراه با گزارش': {
+        'fa': 'برآورد وزن، حجم بتن، میلگرد، قالب و قیمت همراه با گزارش',
+        'en': 'Estimate steel weight, concrete volume, rebar, formwork and cost with reports',
       },
       'محاسبهٔ وزن و قیمت آهن‌آلات': {
         'fa': 'محاسبهٔ وزن و قیمت آهن‌آلات',
