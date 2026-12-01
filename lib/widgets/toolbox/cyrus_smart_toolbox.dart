@@ -116,7 +116,7 @@ class CyrusSmartToolbox extends StatelessWidget {
 
               _buildSection(
                 context: context,
-                title: _tr('ابزارهای سفر'),
+                title: _tr('ابزارهای حرفه‌ای'),
                 icon: Icons.build_rounded,
                 children: _travelToolItems(),
               ),
@@ -877,17 +877,17 @@ class CyrusSmartToolbox extends StatelessWidget {
         'zh': '紧急与必备',
         'it': 'Emergenza ed essenziali',
       },
-      'ابزارهای سفر': {
-        'fa': 'ابزارهای سفر',
-        'en': 'Travel Tools',
-        'ar': 'أدوات السفر',
-        'tr': 'Seyahat Araçları',
-        'ru': 'Инструменты для путешествий',
-        'fr': 'Outils de voyage',
-        'de': 'Reisewerkzeuge',
-        'es': 'Herramientas de viaje',
-        'zh': '旅行工具',
-        'it': 'Strumenti di viaggio',
+      'ابزارهای حرفه‌ای': {
+        'fa': 'ابزارهای حرفه‌ای',
+        'en': 'Professional Tools',
+        'ar': 'الأدوات الاحترافية',
+        'tr': 'Profesyonel Araçlar',
+        'ru': 'Профессиональные инструменты',
+        'fr': 'Outils professionnels',
+        'de': 'Profi-Werkzeuge',
+        'es': 'Herramientas profesionales',
+        'zh': '专业工具',
+        'it': 'Strumenti professionali',
       },
       'ابزارهای آنلاین': {
         'fa': 'ابزارهای آنلاین',
