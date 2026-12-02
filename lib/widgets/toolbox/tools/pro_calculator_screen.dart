@@ -1,355 +1,23 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'calc/calc_engine.dart';
+import 'calc/calc_panels.dart';
+import 'calc/calc_ui.dart';
 import 'tool_ui.dart';
 
 /// ===============================================================
-/// ماشین حساب حرفه‌ای — جعبه ابزار سایروس توریست
+/// ماشین حساب مهندسی پیشرفته — جعبه ابزار سایروس توریست
 ///
-/// • بدون هیچ پکیج اضافه (پارسر اختصاصی) → حجم بسیار کم
-/// • علمی: sin cos tan (و معکوس‌ها)، ln، log، √، ³√، توان، فاکتوریل، π، e
-/// • درجه/رادیان، درصد هوشمند (200+10% = 220)، پرانتز خودکار
-/// • حافظه (MC MR M+ M−)، Ans، تاریخچهٔ ماندگار، کپی نتیجه
+/// • بدون هیچ پکیج اضافه (موتور اختصاصی در پوشه‌ی calc)
+/// • علمی: مثلثاتی و هیپربولیک (و معکوس‌ها)، ln، log، توان، ریشه، فاکتوریل
+/// • اعداد مختلط (i)، nCr، nPr، ب.م.م، ک.م.م، mod، کسر، نمایش SCI و ENG
+/// • معادلات تا درجه ۴ و دستگاه ۲ تا ۴ مجهول، ماتریس و بردار
+/// • مبناهای ۲/۸/۱۰/۱۶ و عملیات بیتی، مشتق و انتگرال، آمار و رگرسیون
+/// • تبدیل واحد، ثابت‌های فیزیکی، حافظه، Ans و تاریخچه‌ی ماندگار
+/// • دکمه‌های سه‌بعدی، چیدمان عمودی و افقی
 /// ===============================================================
-
-class _CalcError implements Exception {
-  const _CalcError(this.syntax);
-
-  /// true = عبارت ناقص/نادرست، false = خطای ریاضی (تقسیم بر صفر و ...)
-  final bool syntax;
-}
-
-class _Val {
-  const _Val(this.v, [this.pct = false]);
-
-  final double v;
-  final bool pct;
-}
-
-class _CalcParser {
-  _CalcParser(this.src, {required this.deg, required this.ans}) {
-    _tokenize();
-  }
-
-  final String src;
-  final bool deg;
-  final double ans;
-  final List<String> _t = <String>[];
-  int _i = 0;
-
-  static bool _isDigit(String c) {
-    final u = c.codeUnitAt(0);
-    return u >= 48 && u <= 57;
-  }
-
-  static bool _isLetter(String c) {
-    final u = c.toLowerCase().codeUnitAt(0);
-    return u >= 97 && u <= 122;
-  }
-
-  static bool _isNum(String t) => _isDigit(t[0]) || t[0] == '.';
-
-  void _tokenize() {
-    const ops = '+-×÷^!%()π√';
-    var i = 0;
-    while (i < src.length) {
-      final c = src[i];
-      if (c == ' ') {
-        i++;
-        continue;
-      }
-      if (_isDigit(c) || c == '.') {
-        var j = i;
-        var dots = 0;
-        while (j < src.length && (_isDigit(src[j]) || src[j] == '.')) {
-          if (src[j] == '.') dots++;
-          j++;
-        }
-        if (dots > 1) throw const _CalcError(true);
-        _t.add(src.substring(i, j));
-        i = j;
-        continue;
-      }
-      if (_isLetter(c)) {
-        var j = i;
-        while (j < src.length && _isLetter(src[j])) {
-          j++;
-        }
-        _t.add(src.substring(i, j).toLowerCase());
-        i = j;
-        continue;
-      }
-      if (c == '−') {
-        _t.add('-');
-      } else if (c == '*') {
-        _t.add('×');
-      } else if (c == '/') {
-        _t.add('÷');
-      } else if (ops.contains(c)) {
-        _t.add(c);
-      } else {
-        throw const _CalcError(true);
-      }
-      i++;
-    }
-  }
-
-  String? get _peek => _i < _t.length ? _t[_i] : null;
-
-  String? _next() => _i < _t.length ? _t[_i++] : null;
-
-  double parse() {
-    if (_t.isEmpty) throw const _CalcError(true);
-    final r = _expr();
-    if (_i != _t.length) throw const _CalcError(true);
-    if (r.v.isNaN || r.v.isInfinite) throw const _CalcError(false);
-    return r.v;
-  }
-
-  _Val _expr() {
-    var l = _term();
-    while (_peek == '+' || _peek == '-') {
-      final op = _next();
-      final r = _term();
-      // درصد هوشمند: a + b% = a + a×b/100
-      final rv = r.pct ? l.v * r.v : r.v;
-      l = _Val(op == '+' ? l.v + rv : l.v - rv);
-    }
-    return l;
-  }
-
-  bool _startsPrimary(String? p) {
-    if (p == null) return false;
-    return _isNum(p) || p == '(' || p == 'π' || p == '√' || _isLetter(p[0]);
-  }
-
-  _Val _term() {
-    var l = _unary();
-    while (true) {
-      final p = _peek;
-      if (p == '×' || p == '÷') {
-        _i++;
-        final r = _unary();
-        if (p == '÷') {
-          if (r.v == 0) throw const _CalcError(false);
-          l = _Val(l.v / r.v);
-        } else {
-          l = _Val(l.v * r.v);
-        }
-      } else if (_startsPrimary(p)) {
-        // ضرب ضمنی: 2π ، 3(4+1) ، 2sin(30)
-        final r = _unary();
-        l = _Val(l.v * r.v);
-      } else {
-        break;
-      }
-    }
-    return l;
-  }
-
-  _Val _unary() {
-    final p = _peek;
-    if (p == '-') {
-      _i++;
-      return _Val(-_unary().v);
-    }
-    if (p == '+') {
-      _i++;
-      return _unary();
-    }
-    return _power();
-  }
-
-  _Val _power() {
-    final base = _postfix();
-    if (_peek == '^') {
-      _i++;
-      final ex = _unary();
-      final p = math.pow(base.v, ex.v).toDouble();
-      if (p.isNaN || p.isInfinite) throw const _CalcError(false);
-      return _Val(p);
-    }
-    return base;
-  }
-
-  _Val _postfix() {
-    var v = _primary();
-    while (_peek == '!' || _peek == '%') {
-      if (_next() == '!') {
-        v = _Val(_fact(v.v));
-      } else {
-        v = _Val(v.v / 100, true);
-      }
-    }
-    return v;
-  }
-
-  double _fact(double x) {
-    if (x < 0 || x != x.roundToDouble() || x > 170) {
-      throw const _CalcError(false);
-    }
-    var r = 1.0;
-    final n = x.toInt();
-    for (var k = 2; k <= n; k++) {
-      r *= k;
-    }
-    return r;
-  }
-
-  double _arg() {
-    if (_peek == '(') {
-      _i++;
-      final v = _expr();
-      if (_peek == ')') {
-        _i++;
-      } else {
-        throw const _CalcError(true);
-      }
-      return v.v;
-    }
-    return _postfix().v;
-  }
-
-  static const Set<String> _funcs = <String>{
-    'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'ln', 'log', //
-    'sqrt', 'cbrt', 'abs', 'exp',
-  };
-
-  _Val _primary() {
-    final t = _next();
-    if (t == null) throw const _CalcError(true);
-    if (_isNum(t)) {
-      var s = t;
-      if (s.startsWith('.')) s = '0$s';
-      if (s.endsWith('.')) s = '${s}0';
-      final d = double.tryParse(s);
-      if (d == null) throw const _CalcError(true);
-      return _Val(d);
-    }
-    if (t == '(') {
-      final v = _expr();
-      if (_peek == ')') {
-        _i++;
-      } else {
-        throw const _CalcError(true);
-      }
-      return _Val(v.v);
-    }
-    if (t == 'π' || t == 'pi') return const _Val(math.pi);
-    if (t == 'e') return const _Val(math.e);
-    if (t == 'ans') return _Val(ans);
-    if (t == '√') return _Val(_apply('sqrt', _arg()));
-    if (_funcs.contains(t)) return _Val(_apply(t, _arg()));
-    throw const _CalcError(true);
-  }
-
-  static double _tiny(double v) => v.abs() < 1e-12 ? 0.0 : v;
-
-  double _apply(String n, double x) {
-    double d2r(double v) => deg ? v * math.pi / 180 : v;
-    double r2d(double v) => deg ? v * 180 / math.pi : v;
-    switch (n) {
-      case 'sin':
-        return _tiny(math.sin(d2r(x)));
-      case 'cos':
-        return _tiny(math.cos(d2r(x)));
-      case 'tan':
-        final d = deg ? x : x * 180 / math.pi;
-        final k = (d - 90) / 180;
-        if ((k - k.roundToDouble()).abs() < 1e-12) {
-          throw const _CalcError(false);
-        }
-        return _tiny(math.tan(d2r(x)));
-      case 'asin':
-        if (x < -1 || x > 1) throw const _CalcError(false);
-        return r2d(math.asin(x));
-      case 'acos':
-        if (x < -1 || x > 1) throw const _CalcError(false);
-        return r2d(math.acos(x));
-      case 'atan':
-        return r2d(math.atan(x));
-      case 'ln':
-        if (x <= 0) throw const _CalcError(false);
-        return math.log(x);
-      case 'log':
-        if (x <= 0) throw const _CalcError(false);
-        return math.log(x) / math.ln10;
-      case 'sqrt':
-        if (x < 0) throw const _CalcError(false);
-        return math.sqrt(x);
-      case 'cbrt':
-        final r = math.pow(x.abs(), 1 / 3).toDouble();
-        final rr = r.roundToDouble();
-        final fixed = (rr * rr * rr - x.abs()).abs() < 1e-9 ? rr : r;
-        return x < 0 ? -fixed : fixed;
-      case 'abs':
-        return x.abs();
-      case 'exp':
-        final e = math.exp(x);
-        if (e.isInfinite) throw const _CalcError(false);
-        return e;
-    }
-    throw const _CalcError(true);
-  }
-}
-
-// ---------------------------------------------------------------- قالب‌بندی عدد
-
-double _round12(double v) => double.parse(v.toStringAsPrecision(12));
-
-String _trimZeros(String s) {
-  if (!s.contains('.')) return s;
-  var r = s;
-  while (r.endsWith('0')) {
-    r = r.substring(0, r.length - 1);
-  }
-  if (r.endsWith('.')) r = r.substring(0, r.length - 1);
-  return r;
-}
-
-/// نمایشی (با جداکنندهٔ هزارگان)
-String _fmt(double v, {bool group = true}) {
-  if (v.isNaN || v.isInfinite) return 'خطا';
-  final r = _round12(v);
-  if (r == 0) return '0';
-  final a = r.abs();
-  if (a >= 1e15 || a < 1e-9) {
-    final parts = r.toStringAsExponential(8).split('e');
-    final exp = parts[1].startsWith('+') ? parts[1].substring(1) : parts[1];
-    return '${_trimZeros(parts[0])}e$exp';
-  }
-  var s = r.toString();
-  if (s.contains('e')) s = r.toStringAsFixed(12);
-  s = _trimZeros(s);
-  if (!group) return s;
-  final parts = s.split('.');
-  parts[0] = parts[0].replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
-  return parts.join('.');
-}
-
-/// ساده (برای درج در عبارت؛ بدون نماد علمی)
-String _plain(double v) {
-  final r = _round12(v);
-  if (r == 0) return '0';
-  var s = r.toString();
-  if (!s.contains('e')) return _trimZeros(s);
-  final a = r.abs();
-  if (a >= 1) return r.toStringAsFixed(0);
-  final digits = (12 - (math.log(a) / math.ln10).floor() - 1).clamp(1, 20).toInt();
-  return _trimZeros(r.toStringAsFixed(digits));
-}
-
-// ---------------------------------------------------------------- صفحه
-
-const Color _kNum = Color(0xff122b3b);
-const Color _kOp = Color(0xff1d3a4a);
-const Color _kFn = Color(0xff0d2230);
-const Color _kTeal = Color(0xff73e0a0);
-const Color _kViolet = Color(0xffb9a7ff);
-const Color _kRed = Color(0xffff8585);
 
 class ProCalculatorScreen extends StatefulWidget {
   const ProCalculatorScreen({super.key});
@@ -361,17 +29,42 @@ class ProCalculatorScreen extends StatefulWidget {
 class _ProCalculatorScreenState extends State<ProCalculatorScreen> {
   static const String _kHistKey = 'pro_calc_history';
   static const String _kMemKey = 'pro_calc_mem';
+  static const String _kMemImKey = 'pro_calc_mem_im';
+  static const String _kDegKey = 'pro_calc_deg';
+  static const String _kFmtKey = 'pro_calc_fmt';
+  static const String _kPolarKey = 'pro_calc_polar';
+
+  static const List<String> _fmtNames = <String>['AUTO', 'SCI', 'ENG'];
+  static const List<String> _modeNames = <String>[
+    'ماشین‌حساب', 'معادله', 'ماتریس', 'مبنا', 'مشتق و انتگرال', 'آمار', 'واحدها', 'ثابت‌ها', //
+  ];
+  static const List<IconData> _modeIcons = <IconData>[
+    Icons.calculate,
+    Icons.superscript,
+    Icons.grid_on,
+    Icons.memory,
+    Icons.show_chart,
+    Icons.bar_chart,
+    Icons.swap_horiz,
+    Icons.science,
+  ];
 
   String _expr = '';
   String _pv = '0';
+  String? _frac;
   bool _justEvaluated = false;
   bool _isError = false;
-  double _ans = 0;
-  double _mem = 0;
+  Cx _ans = Cx.zero;
+  Cx _mem = Cx.zero;
   bool _hasMem = false;
   bool _deg = true;
   bool _sci = true;
   bool _inv = false;
+  bool _polar = false;
+  int _fmt = 0;
+  int _page = 0;
+  int _mode = 0;
+  bool _land = false;
   List<String> _history = <String>[];
 
   @override
@@ -385,13 +78,20 @@ class _ProCalculatorScreenState extends State<ProCalculatorScreen> {
       final p = await SharedPreferences.getInstance();
       final h = p.getStringList(_kHistKey);
       final m = p.getDouble(_kMemKey);
+      final mi = p.getDouble(_kMemImKey);
+      final d = p.getBool(_kDegKey);
+      final f = p.getInt(_kFmtKey);
+      final pl = p.getBool(_kPolarKey);
       if (!mounted) return;
       setState(() {
         if (h != null) _history = h;
         if (m != null) {
-          _mem = m;
+          _mem = Cx(m, mi ?? 0.0);
           _hasMem = true;
         }
+        if (d != null) _deg = d;
+        if (f != null && f >= 0 && f < 3) _fmt = f;
+        if (pl != null) _polar = pl;
       });
     } catch (_) {}
   }
@@ -407,39 +107,53 @@ class _ProCalculatorScreenState extends State<ProCalculatorScreen> {
     try {
       final p = await SharedPreferences.getInstance();
       if (_hasMem) {
-        await p.setDouble(_kMemKey, _mem);
+        await p.setDouble(_kMemKey, _mem.re);
+        await p.setDouble(_kMemImKey, _mem.im);
       } else {
         await p.remove(_kMemKey);
+        await p.remove(_kMemImKey);
       }
+    } catch (_) {}
+  }
+
+  Future<void> _saveSettings() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setBool(_kDegKey, _deg);
+      await p.setInt(_kFmtKey, _fmt);
+      await p.setBool(_kPolarKey, _polar);
     } catch (_) {}
   }
 
   // ------------------------------------------------------------ محاسبه
 
-  String _closed(String e) {
-    var open = 0;
-    for (final c in e.split('')) {
-      if (c == '(') open++;
-      if (c == ')') open--;
-    }
-    return open > 0 ? e + (')' * open) : e;
-  }
+  String _show(Cx v, {bool group = true}) => fmtCx(v, mode: _fmt, polar: _polar, deg: _deg, group: group);
 
-  double _eval(String e) => _CalcParser(_closed(e), deg: _deg, ans: _ans).parse();
+  Cx _eval(String e) => CalcParser(closeParens(e), deg: _deg, ans: _ans).parse();
 
   void _recompute() {
-    if (_justEvaluated) return; // نتیجهٔ ثبت‌شده با '=' دوباره محاسبه نمی‌شود
+    if (_justEvaluated) {
+      if (!_isError) {
+        _pv = _show(_ans);
+        _frac = _ans.isReal ? toFraction(_ans.re) : null;
+      }
+      return;
+    }
     if (_expr.isEmpty) {
       _pv = '0';
+      _frac = null;
       _isError = false;
       return;
     }
     try {
-      _pv = _fmt(_eval(_expr));
+      final r = _eval(_expr);
+      _pv = _show(r);
+      _frac = r.isReal ? toFraction(r.re) : null;
       _isError = false;
-    } on _CalcError catch (e) {
+    } on CalcError catch (e) {
       if (!e.syntax) {
         _pv = 'خطا';
+        _frac = null;
         _isError = true;
       }
       // عبارت ناقص → آخرین پیش‌نمایش معتبر می‌ماند
@@ -489,7 +203,7 @@ class _ProCalculatorScreenState extends State<ProCalculatorScreen> {
   void _operator(String op) {
     if (_justEvaluated) {
       if (_isError) return;
-      _expr = _plain(_ans);
+      _expr = plainCx(_ans);
       _justEvaluated = false;
     }
     if (_expr.isEmpty) {
@@ -497,7 +211,7 @@ class _ProCalculatorScreenState extends State<ProCalculatorScreen> {
       return;
     }
     final last = _expr[_expr.length - 1];
-    if (last == '(') {
+    if (last == '(' || last == ',') {
       if (op == '-') _expr += op;
       return;
     }
@@ -516,12 +230,12 @@ class _ProCalculatorScreenState extends State<ProCalculatorScreen> {
 
   void _postfixKey(String s) {
     if (_justEvaluated && !_isError) {
-      _expr = _plain(_ans);
+      _expr = plainCx(_ans);
       _justEvaluated = false;
     }
     if (_expr.isEmpty) return;
     final last = _expr[_expr.length - 1];
-    if (_ops.contains(last) || last == '(') return;
+    if (_ops.contains(last) || last == '(' || last == ',') return;
     _expr += s;
   }
 
@@ -529,7 +243,7 @@ class _ProCalculatorScreenState extends State<ProCalculatorScreen> {
     _justEvaluated = false;
     _isError = false;
     if (_expr.isEmpty) return;
-    final m = RegExp(r'(asin|acos|atan|sin|cos|tan|ln|log|sqrt|cbrt|abs|exp|√)\($').firstMatch(_expr);
+    final m = RegExp(r'([a-z]+|√)\($').firstMatch(_expr);
     if (m != null) {
       _expr = _expr.substring(0, m.start);
     } else if (_expr.endsWith('ans')) {
@@ -549,7 +263,7 @@ class _ProCalculatorScreenState extends State<ProCalculatorScreen> {
     if (_expr.startsWith('-(') && _expr.endsWith(')')) {
       _expr = _expr.substring(2, _expr.length - 1);
     } else {
-      _expr = '-(${_closed(_expr)})';
+      _expr = '-(${closeParens(_expr)})';
     }
   }
 
@@ -557,28 +271,28 @@ class _ProCalculatorScreenState extends State<ProCalculatorScreen> {
     if (_expr.isEmpty || _justEvaluated) return;
     try {
       final r = _eval(_expr);
-      final text = _fmt(r);
-      _history.insert(0, '${_closed(_expr)}\t$text');
+      final text = _show(r);
+      _history.insert(0, '${closeParens(_expr)}\t$text');
       if (_history.length > 60) _history = _history.sublist(0, 60);
       _ans = r;
       _pv = text;
       _isError = false;
       _justEvaluated = true;
       _saveHistory();
-    } on _CalcError {
+    } on CalcError {
       _pv = 'خطا';
       _isError = true;
       _justEvaluated = true;
     }
   }
 
-  double _currentValue() {
-    if (_justEvaluated) return _isError ? 0 : _ans;
-    if (_expr.isEmpty) return 0;
+  Cx _currentValue() {
+    if (_justEvaluated) return _isError ? Cx.zero : _ans;
+    if (_expr.isEmpty) return Cx.zero;
     try {
       return _eval(_expr);
-    } on _CalcError {
-      return 0;
+    } on CalcError {
+      return Cx.zero;
     }
   }
 
@@ -613,27 +327,31 @@ class _ProCalculatorScreenState extends State<ProCalculatorScreen> {
           return;
         case 'MC':
           _hasMem = false;
-          _mem = 0;
+          _mem = Cx.zero;
           _saveMem();
           return;
         case 'MR':
-          if (_hasMem) _append(_plain(_mem));
+          if (_hasMem) _append(plainCx(_mem));
           return;
         case 'M+':
-          _mem = (_hasMem ? _mem : 0) + _currentValue();
+          _mem = (_hasMem ? _mem : Cx.zero) + _currentValue();
           _hasMem = true;
           _saveMem();
           return;
         case 'M−':
-          _mem = (_hasMem ? _mem : 0) - _currentValue();
+          _mem = (_hasMem ? _mem : Cx.zero) - _currentValue();
           _hasMem = true;
           _saveMem();
           return;
         case 'DEG':
           _deg = !_deg;
+          _saveSettings();
           return;
         case 'INV':
           _inv = !_inv;
+          return;
+        case 'PAGE':
+          _page = (_page + 1) % 3;
           return;
       }
       if (k == '.' || (k.length == 1 && RegExp(r'[0-9]').hasMatch(k))) {
@@ -644,12 +362,39 @@ class _ProCalculatorScreenState extends State<ProCalculatorScreen> {
     });
   }
 
+  void _cycleFmt() {
+    HapticFeedback.selectionClick();
+    _apply(() {
+      _fmt = (_fmt + 1) % 3;
+      _saveSettings();
+    });
+  }
+
+  void _togglePolar() {
+    HapticFeedback.selectionClick();
+    _apply(() {
+      _polar = !_polar;
+      _saveSettings();
+    });
+  }
+
+  void _insertConstant(String t) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _startFresh();
+      if (_expr.isNotEmpty && RegExp(r'([0-9.)πei]|ans)$').hasMatch(_expr)) _expr += '×';
+      _expr += t;
+      _mode = 0;
+      _recompute();
+    });
+  }
+
   // ------------------------------------------------------------ کپی و تاریخچه
 
   void _copyResult() {
     if (_isError) return;
     final v = _justEvaluated ? _ans : _currentValue();
-    Clipboard.setData(ClipboardData(text: _fmt(v, group: false)));
+    Clipboard.setData(ClipboardData(text: fmtCx(v, group: false)));
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -696,8 +441,8 @@ class _ProCalculatorScreenState extends State<ProCalculatorScreen> {
                                   _saveHistory();
                                   setS(() {});
                                 },
-                                icon: const Icon(Icons.delete_outline_rounded, color: _kRed, size: 20),
-                                label: const Text('پاک کردن', style: TextStyle(color: _kRed)),
+                                icon: const Icon(Icons.delete_outline_rounded, color: kRed, size: 20),
+                                label: const Text('پاک کردن', style: TextStyle(color: kRed)),
                               ),
                           ],
                         ),
@@ -725,6 +470,7 @@ class _ProCalculatorScreenState extends State<ProCalculatorScreen> {
                                     _expr = e;
                                     _justEvaluated = false;
                                     _isError = false;
+                                    _mode = 0;
                                   });
                                 },
                                 onLongPress: () {
@@ -762,176 +508,338 @@ class _ProCalculatorScreenState extends State<ProCalculatorScreen> {
     );
   }
 
-  // ------------------------------------------------------------ ساختار
+  // ------------------------------------------------------------ نمایشگر
 
-  Widget _btn(
-    String label, {
-    String? send,
-    Color bg = _kNum,
-    Color fg = Colors.white,
-    double size = 22,
-    FontWeight weight = FontWeight.w600,
-  }) {
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.all(2.5),
-        child: Material(
-          color: bg,
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => _key(send ?? label),
-            child: Center(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(label, style: TextStyle(color: fg, fontSize: size, fontWeight: weight)),
-                ),
-              ),
-            ),
-          ),
+  Widget _badge(String t, Color c, VoidCallback? onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        margin: const EdgeInsets.only(right: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: c.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: c.withValues(alpha: 0.5)),
         ),
+        child: Text(t, style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w800)),
       ),
     );
   }
 
-  Widget _row(List<Widget> kids) => Expanded(child: Row(children: kids));
-
-  Widget _fn(String label, {String? send}) => _btn(label, send: send, bg: _kFn, fg: _kTeal, size: 16);
-
   Widget _display() {
-    final bigColor = _isError ? _kRed : (_justEvaluated ? kToolGold : Colors.white);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-      decoration: toolCardDecoration(radius: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Row(
-            children: [
-              _badge(_deg ? 'DEG' : 'RAD', _kViolet),
-              const SizedBox(width: 6),
-              if (_hasMem) _badge('M', _kTeal),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final h = c.maxHeight;
+        final big = (h * 0.34).clamp(22.0, 42.0).toDouble();
+        final compact = h < 92;
+        return Container(
+          padding: EdgeInsets.fromLTRB(14, compact ? 4 : 8, 14, compact ? 4 : 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xff10303f), Color(0xff08171f)],
+            ),
+            border: Border.all(color: kToolGold.withValues(alpha: 0.35), width: 1.2),
+            boxShadow: const [
+              BoxShadow(color: Color(0xaa000000), blurRadius: 16, offset: Offset(0, 8)),
+              BoxShadow(color: Color(0x22ffd76a), blurRadius: 18),
             ],
           ),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                reverse: true,
-                child: Text(
-                  _expr.isEmpty ? ' ' : _expr,
-                  maxLines: 1,
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 22),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.center,
+                        colors: [Color(0x18ffffff), Color(0x00ffffff)],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-          GestureDetector(
-            onLongPress: _copyResult,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text(
-                _justEvaluated ? '= $_pv' : _pv,
-                maxLines: 1,
-                style: TextStyle(color: bigColor, fontSize: 40, fontWeight: FontWeight.w800),
+              Positioned.fill(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Row(
+                      children: [
+                        _badge(_deg ? 'DEG' : 'RAD', kToolGold, () => _key('DEG')),
+                        _badge(_fmtNames[_fmt], kTeal, _cycleFmt),
+                        _badge(_polar ? 'r∠θ' : 'a+bi', kViolet, _togglePolar),
+                        if (_hasMem) _badge('M', kViolet, null),
+                        if (_inv) _badge('INV', kRed, null),
+                      ],
+                    ),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.bottomRight,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          reverse: true,
+                          child: Text(
+                            _expr.isEmpty ? ' ' : _expr,
+                            maxLines: 1,
+                            style: const TextStyle(color: Colors.white70, fontSize: 19),
+                          ),
+                        ),
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: _copyResult,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          _pv,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: _isError ? kRed : kToolGold,
+                            fontSize: big,
+                            fontWeight: FontWeight.w900,
+                            shadows: const [Shadow(color: Color(0x66ffd76a), blurRadius: 10)],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (_frac != null && !compact)
+                      Text(
+                        '≈ $_frac',
+                        style: const TextStyle(color: kTeal, fontSize: 13, fontWeight: FontWeight.w700),
+                      ),
+                  ],
+                ),
               ),
-            ),
+            ],
           ),
+        );
+      },
+    );
+  }
+
+  // ------------------------------------------------------------ کلیدها
+
+  Widget _k(
+    String label, {
+    String? send,
+    Color color = kKeyNum,
+    Color fg = Colors.white,
+    double size = 21,
+    bool bold = false,
+    bool active = false,
+  }) {
+    return Expanded(
+      child: Key3D(
+        label: label,
+        color: color,
+        fg: fg,
+        size: size,
+        bold: bold,
+        active: active,
+        depth: _land ? 3.5 : 5,
+        onTap: () => _key(send ?? label),
+      ),
+    );
+  }
+
+  Widget _fn(String label, {String? send}) => _k(label, send: send, color: kKeyFn, fg: kTeal, size: 15, bold: true);
+
+  Widget _row(List<Widget> kids) => Expanded(child: Row(children: kids));
+
+  Widget _memRow() {
+    return _row([
+      _k('MC', color: kKeyMem, fg: kViolet, size: 15, bold: true),
+      _k('MR', color: kKeyMem, fg: kViolet, size: 15, bold: true),
+      _k('M+', color: kKeyMem, fg: kViolet, size: 15, bold: true),
+      _k('M−', color: kKeyMem, fg: kViolet, size: 15, bold: true),
+      _k(_deg ? 'DEG' : 'RAD', send: 'DEG', color: kKeyMem, fg: kToolGold, size: 15, bold: true),
+      _k('${_page + 1}/3', send: 'PAGE', color: kKeyMem, fg: kToolGold, size: 14, bold: true),
+    ]);
+  }
+
+  List<Widget> _sciRows() {
+    final inv = _inv;
+    final invKey = _k('INV', color: inv ? kKeyGold : kKeyFn, fg: inv ? kToolBg : kToolGold, size: 15, bold: true, active: inv);
+    if (_page == 0) {
+      return [
+        _row([
+          _fn(inv ? 'sin⁻¹' : 'sin', send: inv ? 'asin(' : 'sin('),
+          _fn(inv ? 'cos⁻¹' : 'cos', send: inv ? 'acos(' : 'cos('),
+          _fn(inv ? 'tan⁻¹' : 'tan', send: inv ? 'atan(' : 'tan('),
+          _fn(inv ? 'eˣ' : 'ln', send: inv ? 'exp(' : 'ln('),
+          _fn(inv ? '10ˣ' : 'log', send: inv ? '10^' : 'log('),
+        ]),
+        _row([
+          _fn(inv ? '³√' : '√', send: inv ? 'cbrt(' : '√('),
+          _fn(inv ? 'x³' : 'x²', send: inv ? '^3' : '^2'),
+          inv ? _fn('|x|', send: 'abs(') : _fn('xʸ', send: '^'),
+          _fn('n!', send: '!'),
+          _fn('Ans', send: 'ans'),
+        ]),
+        _row([invKey, _fn('π'), _fn('e'), _fn('('), _fn(')'), _fn(',')]),
+      ];
+    }
+    if (_page == 1) {
+      return [
+        _row([
+          _fn(inv ? 'sinh⁻¹' : 'sinh', send: inv ? 'asinh(' : 'sinh('),
+          _fn(inv ? 'cosh⁻¹' : 'cosh', send: inv ? 'acosh(' : 'cosh('),
+          _fn(inv ? 'tanh⁻¹' : 'tanh', send: inv ? 'atanh(' : 'tanh('),
+          _fn('abs', send: 'abs('),
+          _fn('exp', send: 'exp('),
+        ]),
+        _row([
+          _fn('nCr', send: 'ncr('),
+          _fn('nPr', send: 'npr('),
+          _fn('gcd', send: 'gcd('),
+          _fn('lcm', send: 'lcm('),
+          _fn('mod', send: 'mod('),
+        ]),
+        _row([invKey, _fn('i'), _fn('EXP', send: 'E'), _fn('('), _fn(')'), _fn(',')]),
+      ];
+    }
+    return [
+      _row([
+        _fn('Re', send: 're('),
+        _fn('Im', send: 'im('),
+        _fn('arg', send: 'arg('),
+        _fn('conj', send: 'conj('),
+        _fn('⌊x⌋', send: 'floor('),
+      ]),
+      _row([
+        _fn('⌈x⌉', send: 'ceil('),
+        _fn('round', send: 'round('),
+        _fn('atan2', send: 'atan2('),
+        _fn('logb', send: 'logb('),
+        _fn('x⁻¹', send: '^(-1)'),
+      ]),
+      _row([invKey, _fn('i'), _fn('EXP', send: 'E'), _fn('('), _fn(')'), _fn(',')]),
+    ];
+  }
+
+  List<Widget> _padRows() {
+    return [
+      _row([
+        _k('AC', color: kKeyAc, fg: kRed, bold: true),
+        _k('⌫', color: kKeyOp, fg: kToolGold),
+        _k('%', color: kKeyOp, fg: kToolGold),
+        _k('÷', color: kKeyOp, fg: kToolGold, size: 26),
+      ]),
+      _row([_k('7'), _k('8'), _k('9'), _k('×', color: kKeyOp, fg: kToolGold, size: 26)]),
+      _row([_k('4'), _k('5'), _k('6'), _k('−', send: '-', color: kKeyOp, fg: kToolGold, size: 26)]),
+      _row([_k('1'), _k('2'), _k('3'), _k('+', color: kKeyOp, fg: kToolGold, size: 26)]),
+      _row([
+        _k('±', color: kKeyNum, fg: kToolGold),
+        _k('0'),
+        _k('.'),
+        _k('=', color: kKeyGold, fg: kToolBg, size: 28, bold: true),
+      ]),
+    ];
+  }
+
+  Widget _calcView() {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
+        child: _land
+            ? Row(
+                children: [
+                  Expanded(
+                    flex: 6,
+                    child: Column(
+                      children: [
+                        Expanded(flex: 2, child: _display()),
+                        const SizedBox(height: 4),
+                        _memRow(),
+                        ..._sciRows(),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 4, child: Column(children: _padRows())),
+                ],
+              )
+            : Column(
+                children: [
+                  Expanded(flex: 3, child: _display()),
+                  const SizedBox(height: 6),
+                  _memRow(),
+                  if (_sci) ..._sciRows(),
+                  ..._padRows(),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _modeBar() {
+    return SizedBox(
+      height: 50,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        children: [
+          for (var i = 0; i < _modeNames.length; i++)
+            Pill3D(
+              label: _modeNames[i],
+              icon: _modeIcons[i],
+              selected: i == _mode,
+              onTap: () {
+                HapticFeedback.selectionClick();
+                FocusManager.instance.primaryFocus?.unfocus();
+                setState(() => _mode = i);
+              },
+            ),
         ],
       ),
     );
   }
 
-  Widget _badge(String t, Color c) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
-      decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: c.withValues(alpha: 0.5)),
-      ),
-      child: Text(t, style: TextStyle(color: c, fontSize: 11, fontWeight: FontWeight.w800)),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final inv = _inv;
+    _land = MediaQuery.of(context).orientation == Orientation.landscape;
     return ToolScaffold(
-      title: 'ماشین حساب حرفه‌ای',
+      title: 'ماشین حساب مهندسی پیشرفته',
       actions: [
         IconButton(
           tooltip: 'تاریخچه',
           icon: const Icon(Icons.history_rounded),
           onPressed: _openHistory,
         ),
-        IconButton(
-          tooltip: _sci ? 'حالت ساده' : 'حالت علمی',
-          icon: Icon(_sci ? Icons.unfold_less_rounded : Icons.functions_rounded),
-          onPressed: () => setState(() => _sci = !_sci),
-        ),
-      ],
-      body: Directionality(
-        textDirection: TextDirection.ltr,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-          child: Column(
-            children: [
-              Expanded(flex: 3, child: _display()),
-              const SizedBox(height: 6),
-              _row([
-                _btn('MC', bg: _kFn, fg: _kViolet, size: 15),
-                _btn('MR', bg: _kFn, fg: _kViolet, size: 15),
-                _btn('M+', bg: _kFn, fg: _kViolet, size: 15),
-                _btn('M−', bg: _kFn, fg: _kViolet, size: 15),
-                _btn(_deg ? 'DEG' : 'RAD', send: 'DEG', bg: _kFn, fg: kToolGold, size: 15, weight: FontWeight.w800),
-              ]),
-              if (_sci) ...[
-                _row([
-                  _fn(inv ? 'sin⁻¹' : 'sin', send: inv ? 'asin(' : 'sin('),
-                  _fn(inv ? 'cos⁻¹' : 'cos', send: inv ? 'acos(' : 'cos('),
-                  _fn(inv ? 'tan⁻¹' : 'tan', send: inv ? 'atan(' : 'tan('),
-                  _fn(inv ? 'eˣ' : 'ln', send: inv ? 'exp(' : 'ln('),
-                  _fn(inv ? '10ˣ' : 'log', send: inv ? '10^' : 'log('),
-                ]),
-                _row([
-                  _fn(inv ? '³√' : '√', send: inv ? 'cbrt(' : '√('),
-                  _fn(inv ? 'x³' : 'x²', send: inv ? '^3' : '^2'),
-                  inv ? _fn('|x|', send: 'abs(') : _fn('xʸ', send: '^'),
-                  _fn('n!', send: '!'),
-                  _fn('Ans', send: 'ans'),
-                ]),
-                _row([
-                  _btn('INV', bg: inv ? kToolGold : _kFn, fg: inv ? kToolBg : kToolGold, size: 15, weight: FontWeight.w800),
-                  _fn('π'),
-                  _fn('e'),
-                  _fn('('),
-                  _fn(')'),
-                ]),
-              ],
-              _row([
-                _btn('AC', bg: _kOp, fg: _kRed, weight: FontWeight.w800),
-                _btn('⌫', bg: _kOp, fg: kToolGold),
-                _btn('%', bg: _kOp, fg: kToolGold),
-                _btn('÷', bg: _kOp, fg: kToolGold, size: 26),
-              ]),
-              _row([_btn('7'), _btn('8'), _btn('9'), _btn('×', bg: _kOp, fg: kToolGold, size: 26)]),
-              _row([_btn('4'), _btn('5'), _btn('6'), _btn('−', send: '-', bg: _kOp, fg: kToolGold, size: 26)]),
-              _row([_btn('1'), _btn('2'), _btn('3'), _btn('+', bg: _kOp, fg: kToolGold, size: 26)]),
-              _row([
-                _btn('±', bg: _kNum, fg: kToolGold),
-                _btn('0'),
-                _btn('.'),
-                _btn('=', bg: kToolGold, fg: kToolBg, size: 28, weight: FontWeight.w900),
-              ]),
-            ],
+        if (_mode == 0 && !_land)
+          IconButton(
+            tooltip: _sci ? 'حالت ساده' : 'حالت علمی',
+            icon: Icon(_sci ? Icons.unfold_less_rounded : Icons.functions_rounded),
+            onPressed: () => setState(() => _sci = !_sci),
           ),
-        ),
+      ],
+      body: Column(
+        children: [
+          _modeBar(),
+          Expanded(
+            child: IndexedStack(
+              index: _mode,
+              sizing: StackFit.expand,
+              children: [
+                _calcView(),
+                const EquationPanel(),
+                const MatrixPanel(),
+                const BasePanel(),
+                const CalculusPanel(),
+                const StatsPanel(),
+                const UnitsPanel(),
+                ConstantsPanel(onInsert: _insertConstant),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
