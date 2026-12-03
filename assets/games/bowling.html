@@ -53,6 +53,23 @@ table.sc td,table.sc th{border:1px solid rgba(255,255,255,.15);padding:3px 2px;m
 table.sc th{background:rgba(255,255,255,.08)}
 @media (orientation:landscape) and (max-height:520px){.card{padding:12px;width:min(92vw,520px)}.card h2{font-size:17px;margin-bottom:6px}.btn{padding:9px 14px;font-size:14px}.logo{font-size:28px}.sub{margin-bottom:6px}}
 
+/* هدر لیگی مشترک */
+.lgb{flex:1;min-width:0;display:flex;align-items:stretch;background:linear-gradient(180deg,rgba(26,34,70,.88),rgba(9,13,30,.84));border:1px solid rgba(255,255,255,.15);border-radius:16px;box-shadow:0 6px 22px rgba(0,0,0,.45);backdrop-filter:blur(10px);position:relative;min-height:62px;direction:ltr}
+.lgb:before{content:"";position:absolute;left:14px;right:14px;top:-1px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--ac),#fff,var(--ac2))}
+.lgs{flex:1 1 0;min-width:0;padding:7px 10px;display:flex;flex-direction:column;justify-content:center;gap:4px;direction:rtl;font-size:11px;color:var(--mu)}
+.lgs .lgt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--tx);font-weight:700}
+.lgs b{font-size:14px;color:var(--gold);font-variant-numeric:tabular-nums}
+.lgs.r{align-items:flex-end;flex:none;gap:5px;padding:6px 8px}
+.lgc{flex:none;min-width:88px;padding:4px 12px;text-align:center;background:rgba(0,0,0,.34);border-inline:1px solid rgba(255,255,255,.13);display:flex;flex-direction:column;justify-content:center;direction:rtl}
+.lgc .k{font-size:10px;color:var(--mu);letter-spacing:.04em}
+.lgc .v{font-size:30px;line-height:1.05;font-weight:900;color:var(--gold);text-shadow:0 0 14px rgba(255,210,74,.55);font-variant-numeric:tabular-nums}
+.lgc .k2{font-size:10px;color:var(--mu)}.lgc .k2 span{color:#fff}
+.fs{display:flex;gap:3px;direction:ltr}.fs i{flex:1;max-width:16px;height:5px;border-radius:3px;background:rgba(255,255,255,.18)}
+.fs i.d{background:var(--ac)}.fs i.c{background:var(--gold);box-shadow:0 0 7px var(--gold)}
+.lgr{display:flex;gap:6px;direction:ltr}
+.ib.sm{width:32px;height:32px;border-radius:10px;font-size:14px}
+.cchip{font-size:12px;color:#fff;background:rgba(255,255,255,.09);border-radius:9px;padding:2px 8px;direction:ltr;white-space:nowrap}.cchip b{font-size:13px}
+
 :root{--ac:#35d0ff;--ac2:#ff4fd8}
 #meter{position:fixed;left:0;right:0;bottom:calc(34px + env(safe-area-inset-bottom));display:none;align-items:flex-end;justify-content:center;gap:12px;z-index:7;padding:0 12px;direction:ltr}
 #meter .sl{background:var(--gl);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:6px 10px;font-size:12px;display:flex;flex-direction:column;gap:2px;width:34vw;max-width:170px;direction:rtl}
@@ -60,17 +77,17 @@ table.sc th{background:rgba(255,255,255,.08)}
 #pbar{width:20px;height:90px;border-radius:10px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);position:relative;overflow:hidden;flex:none}
 #pbar i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(0deg,#3f8,#ff4,#f44)}
 #pbtn{width:84px;height:84px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#ffe98a,#ff8f1f);font:inherit;font-weight:900;color:#3a1500;font-size:14px;box-shadow:0 6px 24px rgba(255,150,30,.5);flex:none}
-#pinsHud{position:fixed;left:12px;top:calc(112px + env(safe-area-inset-top));display:none;flex-direction:column;align-items:center;gap:3px;z-index:6;pointer-events:none}
+#pinsHud{position:fixed;left:12px;top:calc(96px + env(safe-area-inset-top));display:none;flex-direction:column;align-items:center;gap:3px;z-index:6;pointer-events:none}
 #pinsHud div{display:flex;gap:3px}#pinsHud b{width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 0 5px #fff}#pinsHud b.d{background:rgba(255,255,255,.15);box-shadow:none}
 .hud .l{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 #rCard{overflow-x:auto;touch-action:pan-x}
 </style></head><body>
 <canvas id="cv"></canvas><div id="wm">CYRUS TOURIST</div>
-<div class="hud" id="hud" style="display:none">
- <div class="l"><div class="pill"><span data-t="frame"></span> <b id="hFr"></b> · <span data-t="ball"></span> <b id="hBl"></b></div><div class="pill" style="font-size:11px"><span data-t="best"></span> <b id="hBest" style="font-size:13px"></b></div></div>
- <div class="pill" style="text-align:center"><div style="font-size:11px;color:var(--mu)" id="hScL"></div><b id="hSc" style="font-size:24px">0</b></div>
- <div class="l" style="align-items:flex-end"><div style="display:flex;gap:6px"><button class="ib" id="hCard">▦</button><button class="ib" id="hPause">❚❚</button></div><div class="pill" style="font-size:12px">🪙 <b class="coinbal" style="font-size:14px">0</b></div></div>
-</div>
+<div class="hud" id="hud" style="display:none"><div class="lgb">
+ <div class="lgs"><div class="lgt"><span data-t="frame"></span> <b id="hFr"></b></div><div class="fs" id="fStrip"></div><div><span data-t="ball"></span> <b id="hBl"></b> · <span data-t="best"></span> <b id="hBest"></b></div></div>
+ <div class="lgc"><div class="k" id="hScL"></div><div class="v" id="hSc">0</div></div>
+ <div class="lgs r"><div class="lgr"><button class="ib sm" id="hCard">▦</button><button class="ib sm" id="hPause">❚❚</button></div><div class="cchip">🪙 <b class="coinbal">0</b></div></div>
+</div></div>
 <div id="pinsHud"></div>
 <div id="meter"><div class="sl"><span data-t="aim"></span><input type="range" id="aimR" min="-100" max="100" value="0"></div><div id="pbar"><i></i></div><button id="pbtn" data-t="throw"></button><div class="sl"><span data-t="spin"></span><input type="range" id="spinR" min="-100" max="100" value="0"></div></div>
 <div class="banner" id="bn"></div><div id="toast"></div>
@@ -850,7 +867,7 @@ function showMeter(){const m=$('#meter');m.style.display='flex';$('#pbtn').textC
 $('#pbtn').onclick=()=>{if(GS.st!=='aim')return;CXA.init();if(!GS.pw){GS.pw=true;GS.pm=0;GS.pdir=1;$('#pbtn').textContent=t('power')+' !'}else{GS.pw=false;GS.power=GS.pm;doThrow(5.5+GS.pm*5.5,GS.aimA,GS.spin)}};
 $('#aimR').oninput=e=>{GS.aimA=+e.target.value/100*.06};$('#spinR').oninput=e=>{GS.spin=+e.target.value/100*1.2};
 /* ---------- HUD ---------- */
-function refreshHud(){const F=maxFrames();$('#hFr').textContent=fmt(Math.min(GS.fr+1,F))+'/'+fmt(F);$('#hBl').textContent=fmt(GS.ball+1);
+function refreshHud(){const F=maxFrames();$('#fStrip').innerHTML=Array.from({length:F},(_,i)=>'<i class="'+(i<GS.fr?'d':i==GS.fr?'c':'')+'"></i>').join('');$('#hFr').textContent=fmt(Math.min(GS.fr+1,F))+'/'+fmt(F);$('#hBl').textContent=fmt(GS.ball+1);
  const lv=GS.mode==='career'&&LEVELS[GS.lvl].t==='pins';$('#hSc').textContent=fmt(lv?GS.stats.clr:totalScore(GS.rolls,F));$('#hScL').textContent=lv?t('cleared').replace('!',''):t('score');Coins.ui();$('#hBest').textContent=fmt(SV.best[GS.diff]||0)}
 function updatePins(){const el=$('#pinsHud');const rows=[[6,7,8,9],[3,4,5],[1,2],[0]];el.innerHTML=rows.map(r=>'<div>'+r.map(i=>'<b class="'+(GS.mask[i]?'':'d')+'"></b>').join('')+'</div>').join('')}
 function cardHtml(rolls,F){const c=calc(rolls,F);let h='<table class="sc"><tr>';for(let i=0;i<F;i++)h+='<th'+(F===i+1&&F===10?' colspan="3"':' colspan="2"')+'>'+fmt(i+1)+'</th>';h+='</tr><tr>';
