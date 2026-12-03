@@ -1372,6 +1372,9 @@ class _LudoSeatCard extends StatefulWidget {
     required this.active,
     required this.timeLeft,
     required this.timeTotal,
+    required this.yard,
+    required this.over,
+    required this.alert,
   });
   final String name;
   final Color color;
@@ -1379,24 +1382,31 @@ class _LudoSeatCard extends StatefulWidget {
   final bool active;
   final int timeLeft;
   final int timeTotal;
+  final int yard; // مهره‌های داخل خانهٔ شروع؛ اگر وسط بازی زیاد شود یعنی مهره‌ای خورده شده
+  final bool over;
+  final bool alert; // نوبتِ همین گوشی/کاربرِ انسانی است
 
   @override
   State<_LudoSeatCard> createState() => _LudoSeatCardState();
 }
 
-class _LudoSeatCardState extends State<_LudoSeatCard> with SingleTickerProviderStateMixin {
+class _LudoSeatCardState extends State<_LudoSeatCard> with TickerProviderStateMixin {
   late final AnimationController _c;
+  late final AnimationController _s;
 
   @override
   void initState() {
     super.initState();
     _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
+    _s = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
     if (widget.active) _c.repeat(reverse: true);
   }
 
   @override
   void didUpdateWidget(covariant _LudoSeatCard old) {
     super.didUpdateWidget(old);
+    if (widget.alert && !old.alert) GameFx.move(); // نوبت خودت شد: صدا و لرزش کوتاه
+    if (widget.yard > old.yard && !old.over && !widget.over) _s.forward(from: 0); // مهره‌ات خورد: کارت می‌لرزد
     if (widget.active && !_c.isAnimating) {
       _c.repeat(reverse: true);
     } else if (!widget.active && _c.isAnimating) {
@@ -1408,6 +1418,7 @@ class _LudoSeatCardState extends State<_LudoSeatCard> with SingleTickerProviderS
   @override
   void dispose() {
     _c.dispose();
+    _s.dispose();
     super.dispose();
   }
 
@@ -1419,15 +1430,19 @@ class _LudoSeatCardState extends State<_LudoSeatCard> with SingleTickerProviderS
     final low = timed && f < 0.3;
     final init = w.name.isEmpty ? '?' : String.fromCharCode(w.name.runes.first);
     return AnimatedBuilder(
-      animation: _c,
+      animation: Listenable.merge(<Listenable>[_c, _s]),
       builder: (_, __) {
         final t = _c.value;
-        return Container(
+        final hit = _s.isAnimating;
+        final sh = hit ? sin(_s.value * pi * 7) * 7 * (1 - _s.value) : 0.0;
+        return Transform.translate(
+          offset: Offset(sh, 0),
+          child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
             color: Color.lerp(gPanel, w.color.withAlpha(110), w.active ? t : 0.0),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: w.active ? Color.lerp(w.color, gGold, t)! : gLine, width: w.active ? 2.6 : 1),
+            border: Border.all(color: hit ? const Color(0xffff4d5a) : (w.active ? Color.lerp(w.color, gGold, t)! : gLine), width: (w.active || hit) ? 2.6 : 1),
             boxShadow: w.active ? <BoxShadow>[BoxShadow(color: w.color.withAlpha((80 + 120 * t).round()), blurRadius: 8 + 10 * t)] : const <BoxShadow>[],
           ),
           child: Row(
@@ -1482,6 +1497,7 @@ class _LudoSeatCardState extends State<_LudoSeatCard> with SingleTickerProviderS
               ),
             ],
           ),
+          ),
         );
       },
     );
@@ -1500,6 +1516,8 @@ Widget _ludoArena({
   required Widget board,
   int timeLeft = 0,
   int timeTotal = 25,
+  List<int> yard = const <int>[],
+  bool mine = false,
 }) {
   Widget slot(int seat) {
     final k = seats.indexOf(seat);
@@ -1512,6 +1530,9 @@ Widget _ludoArena({
         active: !over && turn == k,
         timeLeft: timeLeft,
         timeTotal: timeTotal,
+        yard: k < yard.length ? yard[k] : 0,
+        over: over,
+        alert: mine && !over && turn == k,
       ),
     );
   }
@@ -1925,6 +1946,8 @@ class _LudoPageState extends State<LudoPage> {
                               home: <int>[for (var k = 0; k < seats.length; k++) _home(k)],
                               turn: turn,
                               over: finished,
+                              yard: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 0).length],
+                              mine: humanTurn,
                               board: _buildLudoBoard(
                                 w: w,
                                 seats: seats,
@@ -2906,6 +2929,8 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
           over: winner >= 0,
           timeLeft: (winner < 0 && (ph == 'roll' || ph == 'pick')) ? _secsLeft() : 0,
           timeTotal: ph == 'pick' ? 30 : 25,
+          yard: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 0).length],
+          mine: turn == me,
           board: _buildLudoBoard(w: w, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0),
         ),
         const SizedBox(height: 10),
