@@ -897,6 +897,8 @@ class _GamesHubPageState extends State<GamesHubPage> {
                     _gameCard('🧪', GameT.fa ? 'سورت رنگ' : 'Color Sort', () => _push(const HtmlCoinGamePage(asset: 'assets/games/watersort.html', titleFa: 'سورت رنگ', titleEn: 'Color Sort', prefKey: 'ws', bg: Color(0xFF050818), barColor: Color(0xFF12186A), dailyCap: 150))),
                     _gameCard('😎', GameT.fa ? 'حدس ایموجی' : 'Emoji Guess', () => _push(const HtmlCoinGamePage(asset: 'assets/games/emoji.html', titleFa: 'حدس ایموجی', titleEn: 'Emoji Guess', prefKey: 'em', bg: Color(0xFF8A5A1E), barColor: Color(0xFFE8545E), dailyCap: 150))),
                     _gameCard('🎱', GameT.fa ? 'بیلیارد سایروس' : 'Cyrus Pool', () => _push(const HtmlCoinGamePage(asset: 'assets/games/pool.html', titleFa: 'بیلیارد سایروس', titleEn: 'Cyrus Pool', prefKey: 'pl', bg: Color(0xFF07101F), barColor: Color(0xFF12256A), dailyCap: 200))),
+                    _gameCard('🎳', GameT.fa ? 'بولینگ سه‌بعدی' : '3D Bowling', () => _push(const HtmlCoinGamePage(asset: 'assets/games/bowling.html', titleFa: 'بولینگ سه‌بعدی', titleEn: '3D Bowling', prefKey: 'bw', bg: Color(0xFF070B1A), barColor: Color(0xFF12256A), dailyCap: 250))),
+                    _gameCard('🏹', GameT.fa ? 'کمان‌اندازی سه‌بعدی' : '3D Archery', () => _push(const HtmlCoinGamePage(asset: 'assets/games/archery.html', titleFa: 'کمان‌اندازی سه‌بعدی', titleEn: '3D Archery', prefKey: 'ar', bg: Color(0xFF0B1A12), barColor: Color(0xFF14532D), dailyCap: 250))),
                   ],
                 ),
                 const SizedBox(height: 14),
