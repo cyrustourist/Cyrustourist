@@ -82,6 +82,36 @@ table.sc th{background:rgba(255,255,255,.08)}
 .hud .l{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 #rCard{overflow-x:auto;touch-action:pan-x}
 </style></head><body>
+<style id="tvcss">
+#tvw{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle at 50% 42%,#1c3f9a 0,#0a1440 45%,#02040f 100%);direction:ltr;font-family:Tahoma,Arial,sans-serif;animation:tvin .45s ease-out}
+#tvw .rays{position:absolute;left:50%;top:42%;width:220vmax;height:220vmax;margin:-110vmax;background:repeating-conic-gradient(rgba(255,215,90,.13) 0 7deg,transparent 7deg 18deg);border-radius:50%;animation:tvr 14s linear infinite}
+#tvw .stage{position:relative;width:min(56vw,50vh);height:min(56vw,50vh);perspective:900px;animation:tvz 1.1s cubic-bezier(.2,1.4,.4,1)}
+#tvw .coin{position:absolute;inset:0;transform-style:preserve-3d;animation:tvs 2.4s linear infinite}
+#tvw .d{position:absolute;inset:0;border-radius:50%;background:linear-gradient(135deg,#8a5a08,#e9b93c)}
+#tvw .f{position:absolute;inset:0;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:radial-gradient(circle at 35% 28%,#fff6c8,#f4c64a 42%,#a86f0c 100%);box-shadow:inset 0 0 0 5px #fff3b0,inset 0 0 0 11px #9a6a10,0 0 50px #ffcf4a99;color:#3a2400;font-weight:900;text-align:center}
+#tvw .f i{font-style:normal;font-size:min(17vw,15vh);line-height:1.1}
+#tvw .f span{font-size:min(5.6vw,5vh);letter-spacing:.14em}
+#tvw .orb{position:absolute;inset:-14%;border-radius:50%;border:3px solid transparent;border-top-color:#7fe3ff;border-bottom-color:#ffd23f;animation:tvo 1.8s linear infinite}
+#tvw .orb.b{inset:-24%;animation:tvo2 2.6s linear infinite;opacity:.6}
+#tvw .bar{position:relative;margin-top:11vh;width:min(92vw,620px);text-align:center;direction:rtl;animation:tvb .8s .5s both}
+#tvw .bar b{display:block;padding:11px 16px;font-size:min(6vw,30px);color:#fff;background:linear-gradient(90deg,transparent,#c8102e 18%,#e0203e 82%,transparent);overflow:hidden;position:relative}
+#tvw .bar b:after{content:"";position:absolute;top:0;bottom:0;width:60px;background:linear-gradient(90deg,transparent,#fff9,transparent);animation:tvl 1.7s linear infinite}
+#tvw .bar small{display:block;padding:6px;font-size:15px;color:#ffe9a0;background:linear-gradient(90deg,transparent,#000b 20%,#000b 80%,transparent)}
+#tvw .c{position:absolute;top:-20px;width:9px;height:15px;animation:tvc linear infinite}
+@keyframes tvin{from{opacity:0}}@keyframes tvr{to{transform:rotate(360deg)}}@keyframes tvs{to{transform:rotateY(360deg)}}
+@keyframes tvz{from{transform:scale(.1)}}@keyframes tvo{to{transform:rotateX(72deg) rotateZ(360deg)}}@keyframes tvo2{from{transform:rotateY(70deg) rotateZ(360deg)}to{transform:rotateY(70deg) rotateZ(0)}}
+#tvw .orb{transform:rotateX(72deg)}@keyframes tvo{from{transform:rotateX(72deg) rotateZ(0)}to{transform:rotateX(72deg) rotateZ(360deg)}}
+@keyframes tvb{from{opacity:0;transform:translateX(-60vw)}}@keyframes tvl{from{left:-20%}to{left:120%}}@keyframes tvc{to{transform:translateY(110vh) rotate(720deg)}}
+</style>
+<script>
+/* جشن برد: نشان چرخان سه‌بعدی CYRUS TOURIST به سبک پخش تلویزیونی (با لمس رد می‌شود) */
+function tvWin(title,sub){return new Promise(done=>{const old=document.getElementById('tvw');if(old)old.remove();const e=document.createElement('div');e.id='tvw';
+ const face=(ic,tx,rot,z)=>`<div class=f style="transform:rotateY(${rot}deg) translateZ(${z}px)"><i>${ic}</i><span>${tx}</span></div>`;
+ let h='<div class=rays></div>';const col=['#ffd23f','#ff4d6d','#4ad8ff','#6dff8a','#fff'];for(let i=0;i<60;i++)h+=`<i class=c style="left:${Math.random()*100}%;background:${col[i%5]};animation-duration:${2+Math.random()*2.5}s;animation-delay:${-Math.random()*4}s"></i>`;
+ h+='<div class=stage><div class=orb></div><div class="orb b"></div><div class=coin>';for(let z=-8;z<=8;z+=2)h+=`<div class=d style="transform:translateZ(${z}px)"></div>`;
+ h+=face('🏆','CYRUS',0,10)+face('⭐','TOURIST',180,10)+'</div></div><div class=bar><b></b><small></small></div>';e.innerHTML=h;e.querySelector('.bar b').textContent=title;e.querySelector('.bar small').textContent=sub||'CYRUS TOURIST';
+ let ok=false;const end=()=>{if(ok)return;ok=true;e.remove();done()};setTimeout(()=>e.onclick=end,600);setTimeout(end,5200);document.body.appendChild(e)})}
+</script>
 <canvas id="cv"></canvas><div id="wm">CYRUS TOURIST</div>
 <div class="hud" id="hud" style="display:none"><div class="lgb">
  <div class="lgs"><div class="lgt"><span data-t="frame"></span> <b id="hFr"></b></div><div class="fs" id="fStrip"></div><div><span data-t="ball"></span> <b id="hBl"></b> · <span data-t="best"></span> <b id="hBest"></b></div></div>
@@ -890,7 +920,7 @@ async function finishMatch(){GS.st='over';GS.camMode='end';const F=maxFrames();c
  $('#rStat').textContent=t('strikes')+': '+fmt(S.s)+'   ·   '+t('spares')+': '+fmt(S.sp);
  const nxt=$('#rNext');nxt.style.display=(GS.mode==='career'&&ok&&GS.lvl<LEVELS.length-1)?'block':'none';
  CXA.tone(392,.18,'triangle',.2);CXA.tone(523,.18,'triangle',.2,0,.15);CXA.tone(659,.4,'triangle',.2,0,.3);
- await wait(900);open('mResult');refreshHud()}
+ await wait(900);if(ok)await tvWin('🏆 '+title,fmt(score)+' · CYRUS TOURIST');open('mResult');refreshHud()}
 const stars_=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 /* ---------- شروع مسابقه ---------- */
 async function startMatch(mode,diff,lvl){CXA.init();closeAll();GS.mode=mode;GS.lvl=lvl||0;GS.diff=mode==='career'?LEVELS[lvl].d:diff;
