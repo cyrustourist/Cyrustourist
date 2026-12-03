@@ -380,6 +380,317 @@ Widget _diceControls({
   );
 }
 
+// ================================================================= تاسِ وسطِ صفحه + نیم‌هلالِ مهره‌ها
+
+/// وضعیت چهار مهره برای نیم‌هلال: ۰ = در خانه (هنوز وارد نشده)، ۱ = در مسیر، ۲ = رسیده به مقصد.
+List<int> _pawnStates(List<int> row, int fin) => <int>[for (final p in row) p == 0 ? 0 : (p >= fin ? 2 : 1)];
+
+/// تاسِ میانهٔ تخته: فقط با لمسِ خودِ تاس می‌اندازید. دورِ تاس یک نیم‌هلالِ طلاییِ چهار مهره‌ای (مهره‌های بازیکنِ نوبت) است.
+class _CenterDie extends StatefulWidget {
+  const _CenterDie({
+    required this.size,
+    required this.die,
+    required this.rolling,
+    required this.enabled,
+    required this.onRoll,
+    required this.color,
+    required this.pawns,
+  });
+  final double size;
+  final int die;
+  final bool rolling;
+  final bool enabled;
+  final VoidCallback onRoll;
+  final Color color;
+  final List<int> pawns;
+
+  @override
+  State<_CenterDie> createState() => _CenterDieState();
+}
+
+class _CenterDieState extends State<_CenterDie> with TickerProviderStateMixin {
+  late final AnimationController _pulse;
+  late final AnimationController _spin;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat(reverse: true);
+    _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 560));
+    if (widget.rolling) _spin.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CenterDie old) {
+    super.didUpdateWidget(old);
+    if (widget.rolling && !_spin.isAnimating) {
+      _spin.repeat();
+    } else if (!widget.rolling && _spin.isAnimating) {
+      _spin.stop();
+      _spin.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.size;
+    final dieS = s * 0.42;
+    return SizedBox(
+      width: s,
+      height: s,
+      child: IgnorePointer(
+        ignoring: !widget.enabled,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onRoll,
+          child: AnimatedBuilder(
+            animation: Listenable.merge(<Listenable>[_pulse, _spin]),
+            builder: (_, __) {
+              final glow = widget.enabled ? 0.35 + 0.65 * _pulse.value : 0.0;
+              return Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned.fill(child: CustomPaint(painter: _CrescentPainter(color: widget.color, pawns: widget.pawns, glow: glow))),
+                  Transform.translate(
+                    offset: Offset(0, s * 0.045),
+                    child: Transform.rotate(
+                      angle: widget.rolling ? sin(_spin.value * 2 * pi) * 0.45 : 0,
+                      child: AnimatedScale(
+                        scale: widget.rolling ? 1.14 : 1.0,
+                        duration: const Duration(milliseconds: 120),
+                        child: Container(
+                          width: dieS,
+                          height: dieS,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(dieS * 0.22),
+                            boxShadow: <BoxShadow>[
+                              const BoxShadow(color: Color(0x88000000), blurRadius: 6, offset: Offset(0, 2)),
+                              if (widget.enabled) BoxShadow(color: const Color(0xffffd23f).withAlpha((200 * glow).round()), blurRadius: dieS * 0.55, spreadRadius: dieS * 0.05),
+                            ],
+                          ),
+                          child: ValueListenableBuilder<String>(
+                            valueListenable: DiceSkins.current,
+                            builder: (_, __, ___) => CustomPaint(painter: _DiePainter(widget.die)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// نیم‌هلالِ بالای تاس: یک کمانِ تیره با لبهٔ طلایی و چهار مهره (پر = در خانه، حلقه = در مسیر، طلایی = رسیده).
+class _CrescentPainter extends CustomPainter {
+  const _CrescentPainter({required this.color, required this.pawns, required this.glow});
+  final Color color;
+  final List<int> pawns;
+  final double glow;
+
+  static Color _mx(Color a, Color b, double t) => Color.lerp(a, b, t) ?? a;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final c = Offset(s / 2, s / 2 + s * 0.045);
+    final radius = s * 0.385;
+    final band = s * 0.19;
+    final start = pi + 0.30;
+    final sweep = pi - 0.60;
+    final rect = Rect.fromCircle(center: c, radius: radius);
+
+    // درخشش وقتی نوبتِ انداختن است
+    if (glow > 0) {
+      canvas.drawArc(
+        rect,
+        start,
+        sweep,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = band
+          ..color = const Color(0xffffd23f).withAlpha((120 * glow).round())
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, band * 0.55),
+      );
+    }
+    // بدنهٔ هلال
+    canvas.drawArc(
+      rect,
+      start,
+      sweep,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = band
+        ..color = const Color(0xcc1a1209),
+    );
+    canvas.drawArc(
+      rect,
+      start,
+      sweep,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = band * 0.72
+        ..color = _mx(color, Colors.black, 0.55).withAlpha(210),
+    );
+    // لبهٔ طلاییِ داخل و بیرون
+    final rim = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = max(0.8, band * 0.07)
+      ..color = const Color(0xfff0c36a);
+    canvas.drawArc(Rect.fromCircle(center: c, radius: radius + band * 0.5), start, sweep, false, rim);
+    canvas.drawArc(Rect.fromCircle(center: c, radius: radius - band * 0.5), start, sweep, false, rim);
+
+    // چهار مهره روی کمان
+    final r = band * 0.40;
+    for (var k = 0; k < 4; k++) {
+      final a = start + sweep * (k + 0.5) / 4;
+      final o = c + Offset(cos(a), sin(a)) * radius;
+      final st = k < pawns.length ? pawns[k] : 0;
+      final disc = Rect.fromCircle(center: o, radius: r);
+      if (st == 0) {
+        canvas.drawCircle(o + Offset(0, r * 0.18), r, Paint()..color = const Color(0x66000000));
+        canvas.drawCircle(
+          o,
+          r,
+          Paint()
+            ..shader = RadialGradient(
+              center: const Alignment(-0.35, -0.4),
+              colors: <Color>[_mx(color, Colors.white, 0.6), color, _mx(color, Colors.black, 0.38)],
+              stops: const <double>[0, 0.55, 1],
+            ).createShader(disc),
+        );
+        canvas.drawCircle(
+          o,
+          r,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = max(0.8, r * 0.14)
+            ..color = _mx(color, Colors.black, 0.5),
+        );
+      } else if (st == 1) {
+        canvas.drawCircle(o, r, Paint()..color = color.withAlpha(45));
+        canvas.drawCircle(
+          o,
+          r * 0.86,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = max(1.0, r * 0.26)
+            ..color = color.withAlpha(230),
+        );
+      } else {
+        canvas.drawCircle(o, r, Paint()..color = const Color(0xfff0c36a));
+        canvas.drawCircle(o, r * 0.34, Paint()..color = const Color(0xfffff3cf));
+        canvas.drawCircle(
+          o,
+          r,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = max(0.8, r * 0.14)
+            ..color = const Color(0xffa8761f),
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CrescentPainter old) => true;
+}
+
+/// تنظیمات منچ ۴ نفره (یک آیکون برای همه): طرح صفحه، انتخاب تاس، صدا، چت و راهنما.
+Future<void> _showLudoSettings(BuildContext context, {VoidCallback? onBoard, VoidCallback? onChat}) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: gPanel,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (sheetCtx) => Directionality(
+      textDirection: gDir,
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(child: Text(GameT.fa ? 'تنظیمات منچ' : 'Ludo settings', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
+              const SizedBox(height: 8),
+              _SheetAction(
+                icon: Icons.casino_rounded,
+                title: GameT.fa ? 'انتخاب تاس' : 'Choose dice',
+                onTap: () => showDicePicker(sheetCtx),
+              ),
+              if (onBoard != null)
+                _SheetAction(
+                  icon: Icons.grid_view_rounded,
+                  title: GameT.fa ? 'طرح صفحه' : 'Board style',
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    onBoard();
+                  },
+                ),
+              _SheetAction(
+                icon: Icons.volume_up_rounded,
+                title: GameT.fa ? 'صدا و لرزش' : 'Sound & vibration',
+                onTap: () => showGameSoundSheet(sheetCtx),
+              ),
+              if (onChat != null)
+                _SheetAction(
+                  icon: Icons.chat_bubble_rounded,
+                  title: GameT.fa ? 'چت با حریف' : 'Chat',
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    onChat();
+                  },
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
+                child: Text(GameT.fa ? 'راهنمای بازی' : 'How to play', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 15)),
+              ),
+              Text(_dt('ludo_rule'), style: const TextStyle(color: gMuted, fontSize: 12.5, height: 1.8)),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _SheetAction extends StatelessWidget {
+  const _SheetAction({super.key, required this.icon, required this.title, required this.onTap});
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+        leading: Icon(icon, color: gGold),
+        title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+        trailing: const Icon(Icons.chevron_left_rounded, color: gMuted),
+        onTap: onTap,
+      );
+}
+
+
 Widget _tokenDot(Color color, double d, {bool glow = false}) {
   return Container(
     width: d,
@@ -1086,6 +1397,10 @@ Widget _buildLudoBoard({
   required int turn,
   required List<int> movable,
   required void Function(int pl, int i) onTap,
+  int? die,
+  bool rolling = false,
+  bool canRoll = false,
+  VoidCallback? onRoll,
 }) {
   final u = w / 15;
   final count = seats.length * 4;
@@ -1138,6 +1453,25 @@ Widget _buildLudoBoard({
             onTap: () => onTap(pl, i),
             child: Center(child: _pawn(_ludoSeatColors[seats[pl]], d, glow: canTap)),
           ),
+        ),
+      ),
+    );
+  }
+  if (die != null) {
+    children.add(
+      Positioned(
+        left: 6 * u,
+        top: 6 * u,
+        width: 3 * u,
+        height: 3 * u,
+        child: _CenterDie(
+          size: 3 * u,
+          die: die,
+          rolling: rolling,
+          enabled: canRoll && onRoll != null,
+          onRoll: onRoll ?? () {},
+          color: _ludoSeatColors[seats[turn]],
+          pawns: _pawnStates(toks[turn], 57),
         ),
       ),
     );
@@ -1198,6 +1532,32 @@ class _LudoPageState extends State<LudoPage> {
   }
 
   int _home(int pl) => toks[pl].where((p) => p == 57).length;
+
+  void _openChat() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: gPanel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (c) => Directionality(
+        textDirection: gDir,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(12, 4, 12, 12 + MediaQuery.of(c).viewInsets.bottom),
+            child: BotChatBox(botName: GameT.t('robot')),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openSettings() {
+    _showLudoSettings(
+      context,
+      onBoard: () => showSkinSheet(context, game: 'ludo', title: 'طرح صفحه منچ', names: <String>[for (final k in kLudoSkins) k.name], prices: <int>[for (final k in kLudoSkins) k.price], preview: ludoPreview, onChanged: () => setState(() {})),
+      onChat: isBot ? _openChat : null,
+    );
+  }
 
   void _restart() {
     _gen++;
@@ -1383,46 +1743,68 @@ class _LudoPageState extends State<LudoPage> {
           centerTitle: true,
           iconTheme: const IconThemeData(color: gGold),
           title: Text(GameT.t('ludo'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
-          actions: [skinAction(() => showSkinSheet(context, game: 'ludo', title: 'طرح صفحه منچ', names: <String>[for (final k in kLudoSkins) k.name], prices: <int>[for (final k in kLudoSkins) k.price], preview: ludoPreview, onChanged: () => setState(() {}))), gameFxAction(() => setState(() {}))],
+          actions: [
+            gameFxAction(() => setState(() {})),
+            if (isBot)
+              IconButton(
+                tooltip: GameT.fa ? 'چت' : 'Chat',
+                onPressed: _openChat,
+                icon: const Icon(Icons.chat_bubble_rounded, color: gGold),
+              ),
+            IconButton(
+              tooltip: GameT.fa ? 'تنظیمات' : 'Settings',
+              onPressed: _openSettings,
+              icon: const Icon(Icons.settings_rounded, color: gGold),
+            ),
+          ],
         ),
         body: SafeArea(
-          child: LayoutBuilder(
-            builder: (ctx, cons) {
-              final w = min(cons.maxWidth - 8, 640.0);
-              return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(4, 4, 4, 20),
-                child: Center(
-                  child: SizedBox(
-                    width: w,
-                    child: Column(
-                      children: [
-                        _ludoChips(seats: seats, names: n, home: <int>[for (var k = 0; k < seats.length; k++) _home(k)], turn: turn, over: finished),
-                        const SizedBox(height: 10),
-                        Text(_statusText(), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
-                        SizedBox(
-                          height: 20,
-                          child: Text(msg, style: const TextStyle(color: gSky, fontSize: 12.5, fontWeight: FontWeight.w700)),
-                        ),
-                        const SizedBox(height: 4),
-                        _buildLudoBoard(w: w, seats: seats, toks: toks, turn: turn, movable: awaiting ? movable : const <int>[], onTap: _onTokenTap),
-                        const SizedBox(height: 14),
-                        _diceControls(die: die, rolling: rolling, enabled: humanTurn && !busy && !awaiting, onRoll: _roll),
-                        if (isBot) BotChatBox(botName: GameT.t('robot')),
-                        if (finished && resultReady)
-                          _diceResultCard(
-                            title: _statusText(),
-                            gained: gained,
-                            onAgain: _restart,
-                            onBack: () => Navigator.of(context).pop(),
-                          ),
-                        const SizedBox(height: 14),
-                        Text(_dt('ludo_rule'), textAlign: TextAlign.center, style: const TextStyle(color: gMuted, fontSize: 11.5, height: 1.7)),
-                      ],
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 640),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+                child: Column(
+                  children: [
+                    _ludoChips(seats: seats, names: n, home: <int>[for (var k = 0; k < seats.length; k++) _home(k)], turn: turn, over: finished),
+                    const SizedBox(height: 6),
+                    Text(_statusText(), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
+                    SizedBox(
+                      height: 20,
+                      child: Text(msg, style: const TextStyle(color: gSky, fontSize: 12.5, fontWeight: FontWeight.w700)),
                     ),
-                  ),
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (ctx, cons) {
+                          final w = max(120.0, min(cons.maxWidth, cons.maxHeight));
+                          return Center(
+                            child: _buildLudoBoard(
+                              w: w,
+                              seats: seats,
+                              toks: toks,
+                              turn: turn,
+                              movable: awaiting ? movable : const <int>[],
+                              onTap: _onTokenTap,
+                              die: die,
+                              rolling: rolling,
+                              canRoll: humanTurn && !busy && !awaiting,
+                              onRoll: _roll,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    if (finished && resultReady)
+                      _diceResultCard(
+                        title: _statusText(),
+                        gained: gained,
+                        onAgain: _restart,
+                        onBack: () => Navigator.of(context).pop(),
+                      ),
+                  ],
                 ),
-              );
-            },
+              ),
+            ),
           ),
         ),
       ),
@@ -2374,11 +2756,9 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
           child: Text(lost ? _dt('lu_lost') : (msgKey.isEmpty ? '' : _dt(msgKey)), style: const TextStyle(color: gSky, fontSize: 12.5, fontWeight: FontWeight.w700)),
         ),
         const SizedBox(height: 4),
-        _buildLudoBoard(w: w, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick),
+        _buildLudoBoard(w: w, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll),
         const SizedBox(height: 14),
         if (winner < 0 && (ph == 'roll' || ph == 'pick') && _secsLeft() > 0) GameTimerBar(left: _secsLeft(), total: ph == 'pick' ? 30 : 25),
-        const SizedBox(height: 8),
-        _diceControls(die: shownDie, rolling: ph == 'rolling', enabled: canRoll, onRoll: _myRoll),
         _chatBox(),
         if (winner >= 0 && resultReady) ...<Widget>[
           _diceResultCard(
@@ -2430,6 +2810,11 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
           title: Text('${GameT.t('ludo')} · ${GameT.t('nearby_title')}', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
           actions: [
             gameFxAction(() => setState(() {})),
+            IconButton(
+              tooltip: GameT.fa ? 'تنظیمات' : 'Settings',
+              onPressed: () => _showLudoSettings(context),
+              icon: const Icon(Icons.settings_rounded, color: gGold),
+            ),
             IconButton(
               tooltip: GameT.fa ? 'چت بازیکنان' : 'Player chat',
               onPressed: () => setState(() => chatOn = !chatOn),
@@ -3190,13 +3575,11 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
             tween: Tween<double>(begin: 0.8, end: view3d ? 0.8 : 0.0),
             duration: const Duration(milliseconds: 600),
             curve: Curves.easeInOut,
-            builder: (ctx2, tilt, _) => _StarBoard(seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, tilt: tilt, roll: pickable.isEmpty ? 0 : die),
+            builder: (ctx2, tilt, _) => _StarBoard(seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, tilt: tilt, roll: pickable.isEmpty ? 0 : die, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll),
           ),
         ),
         const SizedBox(height: 6),
         if (winner < 0 && (ph == 'roll' || ph == 'pick') && _secsLeft() > 0) GameTimerBar(left: _secsLeft(), total: ph == 'pick' ? 30 : 25),
-        const SizedBox(height: 8),
-        _diceControls(die: shownDie, rolling: ph == 'rolling', enabled: canRoll, onRoll: _myRoll),
         if (chatOpen) ConstrainedBox(constraints: const BoxConstraints(maxHeight: 210), child: SingleChildScrollView(child: _chatBox())),
         if (winner >= 0 && resultReady) ...<Widget>[
           _diceResultCard(
@@ -4136,8 +4519,16 @@ class _StarBoard extends StatefulWidget {
     required this.onTap,
     required this.tilt,
     this.roll = 0,
+    this.die,
+    this.rolling = false,
+    this.canRoll = false,
+    this.onRoll,
   });
   final int roll;
+  final int? die;
+  final bool rolling;
+  final bool canRoll;
+  final VoidCallback? onRoll;
   final List<int> seats;
   final List<List<int>> toks;
   final int turn;
@@ -4350,11 +4741,9 @@ class _StarBoardState extends State<_StarBoard> with SingleTickerProviderStateMi
             if (np <= _sFin) targets.add(_Star.cell(widget.seats, widget.turn, i, np));
           }
         }
-        return Center(
-          child: SizedBox(
-            width: bw,
-            height: proj.height,
-            child: GestureDetector(
+        final hubC = proj.pt(Offset.zero, 0.35);
+        final hubS = 3.9 * proj.scaleAt(Offset.zero);
+        final board = GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTapUp: (d) => _tap(d.localPosition, proj),
               child: AnimatedBuilder(
@@ -4371,6 +4760,31 @@ class _StarBoardState extends State<_StarBoard> with SingleTickerProviderStateMi
                   ),
                 ),
               ),
+            );
+        return Center(
+          child: SizedBox(
+            width: bw,
+            height: proj.height,
+            child: Stack(
+              children: [
+                Positioned.fill(child: board),
+                if (widget.die != null)
+                  Positioned(
+                    left: hubC.dx - hubS / 2,
+                    top: hubC.dy - hubS / 2,
+                    width: hubS,
+                    height: hubS,
+                    child: _CenterDie(
+                      size: hubS,
+                      die: widget.die!,
+                      rolling: widget.rolling,
+                      enabled: widget.canRoll && widget.onRoll != null,
+                      onRoll: widget.onRoll ?? () {},
+                      color: _sColors[widget.seats[widget.turn]],
+                      pawns: _pawnStates(widget.toks[widget.turn], _sFin),
+                    ),
+                  ),
+              ],
             ),
           ),
         );
@@ -5302,6 +5716,10 @@ class _StarLudoPageState extends State<StarLudoPage> {
                           onTap: _onTokenTap,
                           tilt: tilt,
                           roll: awaiting ? pendingRoll : 0,
+                          die: die,
+                          rolling: rolling,
+                          canRoll: humanTurn && !busy && !awaiting,
+                          onRoll: _roll,
                         ),
                       ),
                     ),
@@ -5312,8 +5730,6 @@ class _StarLudoPageState extends State<StarLudoPage> {
                         onAgain: _restart,
                         onBack: () => Navigator.of(context).pop(),
                       ),
-                    const SizedBox(height: 6),
-                    _diceControls(die: die, rolling: rolling, enabled: humanTurn && !busy && !awaiting, onRoll: _roll),
                   ],
                 ),
               ),
