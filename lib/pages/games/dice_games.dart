@@ -395,11 +395,13 @@ class _CenterDie extends StatefulWidget {
     required this.onRoll,
     required this.color,
     required this.pawns,
+    this.active = false,
   });
   final double size;
   final int die;
   final bool rolling;
   final bool enabled;
+  final bool active; // نوبت یک بازیکن است (چشمک به رنگ او)؛ لمس فقط وقتی enabled
   final VoidCallback onRoll;
   final Color color;
   final List<int> pawns;
@@ -453,7 +455,7 @@ class _CenterDieState extends State<_CenterDie> with TickerProviderStateMixin {
           child: AnimatedBuilder(
             animation: Listenable.merge(<Listenable>[_pulse, _spin]),
             builder: (_, __) {
-              final glow = widget.enabled ? 0.35 + 0.65 * _pulse.value : 0.0;
+              final glow = (widget.enabled || widget.active) ? 0.35 + 0.65 * _pulse.value : 0.0;
               return Stack(
                 alignment: Alignment.center,
                 children: [
@@ -472,7 +474,7 @@ class _CenterDieState extends State<_CenterDie> with TickerProviderStateMixin {
                             borderRadius: BorderRadius.circular(dieS * 0.22),
                             boxShadow: <BoxShadow>[
                               const BoxShadow(color: Color(0x88000000), blurRadius: 6, offset: Offset(0, 2)),
-                              if (widget.enabled) BoxShadow(color: const Color(0xffffd23f).withAlpha((200 * glow).round()), blurRadius: dieS * 0.55, spreadRadius: dieS * 0.05),
+                              if (widget.enabled || widget.active) BoxShadow(color: (widget.enabled ? const Color(0xffffd23f) : widget.color).withAlpha((200 * glow).round()), blurRadius: dieS * 0.55, spreadRadius: dieS * 0.05),
                             ],
                           ),
                           child: ValueListenableBuilder<String>(
@@ -1359,33 +1361,171 @@ List<int> _ludoSeats(int n) {
   return <int>[0, 2];
 }
 
-Widget _ludoChips({
+const double _kSeatH = 72;
+
+/// کارت بازیکن در گوشهٔ صفحهٔ منچ: آواتار رنگی، نام، مهره‌های رسیده؛ در نوبتِ او چشمک می‌زند و تایمر دور آواتار می‌چرخد.
+class _LudoSeatCard extends StatefulWidget {
+  const _LudoSeatCard({
+    required this.name,
+    required this.color,
+    required this.home,
+    required this.active,
+    required this.timeLeft,
+    required this.timeTotal,
+  });
+  final String name;
+  final Color color;
+  final int home;
+  final bool active;
+  final int timeLeft;
+  final int timeTotal;
+
+  @override
+  State<_LudoSeatCard> createState() => _LudoSeatCardState();
+}
+
+class _LudoSeatCardState extends State<_LudoSeatCard> with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
+    if (widget.active) _c.repeat(reverse: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant _LudoSeatCard old) {
+    super.didUpdateWidget(old);
+    if (widget.active && !_c.isAnimating) {
+      _c.repeat(reverse: true);
+    } else if (!widget.active && _c.isAnimating) {
+      _c.stop();
+      _c.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = widget;
+    final timed = w.active && w.timeLeft > 0 && w.timeTotal > 0;
+    final f = timed ? (w.timeLeft / w.timeTotal).clamp(0.0, 1.0) : 0.0;
+    final low = timed && f < 0.3;
+    final init = w.name.isEmpty ? '?' : String.fromCharCode(w.name.runes.first);
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, __) {
+        final t = _c.value;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          decoration: BoxDecoration(
+            color: Color.lerp(gPanel, w.color.withAlpha(110), w.active ? t : 0.0),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: w.active ? Color.lerp(w.color, gGold, t)! : gLine, width: w.active ? 2.6 : 1),
+            boxShadow: w.active ? <BoxShadow>[BoxShadow(color: w.color.withAlpha((80 + 120 * t).round()), blurRadius: 8 + 10 * t)] : const <BoxShadow>[],
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 50,
+                height: 50,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    if (timed)
+                      SizedBox(
+                        width: 50,
+                        height: 50,
+                        child: CircularProgressIndicator(value: f, strokeWidth: 4, backgroundColor: gLine, color: low ? const Color(0xffff6b6b) : gGold),
+                      ),
+                    Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: w.color, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+                      child: Text(timed ? '${w.timeLeft}' : init, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: timed ? 17 : 18)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(w.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5)),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        for (var i = 0; i < 4; i++)
+                          Container(
+                            width: 11,
+                            height: 11,
+                            margin: const EdgeInsets.only(right: 4),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: i < w.home ? w.color : Colors.transparent,
+                              border: Border.all(color: i < w.home ? Colors.white : gMuted, width: 1.4),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// چیدمان منچ مثل بازی‌های حرفه‌ای: بازیکن‌ها در چهار گوشهٔ صفحه (هر کس در گوشهٔ خانهٔ رنگی خودش: ۰ بالا‌چپ، ۱ بالا‌راست، ۲ پایین‌راست، ۳ پایین‌چپ) و صفحه وسط.
+/// جهت چیدمان همیشه چپ‌به‌راست است تا با گوشه‌های صفحه یکی باشد (در فارسی هم جابه‌جا نشود).
+Widget _ludoArena({
+  required double w,
   required List<int> seats,
   required List<String> names,
   required List<int> home,
   required int turn,
   required bool over,
+  required Widget board,
+  int timeLeft = 0,
+  int timeTotal = 25,
 }) {
-  Widget chip(int k) => _diceChip(names[k], _ludoSeatColors[seats[k]], '${home[k]}/4', !over && turn == k);
-  const gap = SizedBox(width: 10);
-  if (seats.length == 2) {
-    return Row(children: <Widget>[chip(0), gap, chip(1)]);
-  }
-  if (seats.length == 3) {
-    return Column(
-      children: <Widget>[
-        Row(children: <Widget>[chip(0), gap, chip(1)]),
-        const SizedBox(height: 8),
-        Row(children: <Widget>[chip(2), gap, const Expanded(child: SizedBox())]),
-      ],
+  Widget slot(int seat) {
+    final k = seats.indexOf(seat);
+    if (k < 0 || k >= names.length) return const Expanded(child: SizedBox());
+    return Expanded(
+      child: _LudoSeatCard(
+        name: names[k],
+        color: _ludoSeatColors[seats[k]],
+        home: k < home.length ? home[k] : 0,
+        active: !over && turn == k,
+        timeLeft: timeLeft,
+        timeTotal: timeTotal,
+      ),
     );
   }
-  return Column(
-    children: <Widget>[
-      Row(children: <Widget>[chip(0), gap, chip(1)]),
-      const SizedBox(height: 8),
-      Row(children: <Widget>[chip(3), gap, chip(2)]),
-    ],
+
+  Widget row(int a, int b) => SizedBox(height: _kSeatH, child: Row(children: <Widget>[slot(a), const SizedBox(width: 8), slot(b)]));
+  return Directionality(
+    textDirection: TextDirection.ltr,
+    child: SizedBox(
+      width: w,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[row(0, 1), const SizedBox(height: 6), board, const SizedBox(height: 6), row(3, 2)],
+      ),
+    ),
   );
 }
 
@@ -1401,6 +1541,7 @@ Widget _buildLudoBoard({
   bool rolling = false,
   bool canRoll = false,
   VoidCallback? onRoll,
+  bool over = false,
 }) {
   final u = w / 15;
   final count = seats.length * 4;
@@ -1469,6 +1610,7 @@ Widget _buildLudoBoard({
           die: die,
           rolling: rolling,
           enabled: canRoll && onRoll != null,
+          active: !over,
           onRoll: onRoll ?? () {},
           color: _ludoSeatColors[seats[turn]],
           pawns: _pawnStates(toks[turn], 57),
@@ -1766,8 +1908,6 @@ class _LudoPageState extends State<LudoPage> {
                 padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
                 child: Column(
                   children: [
-                    _ludoChips(seats: seats, names: n, home: <int>[for (var k = 0; k < seats.length; k++) _home(k)], turn: turn, over: finished),
-                    const SizedBox(height: 6),
                     Text(_statusText(), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
                     SizedBox(
                       height: 20,
@@ -1776,19 +1916,28 @@ class _LudoPageState extends State<LudoPage> {
                     Expanded(
                       child: LayoutBuilder(
                         builder: (ctx, cons) {
-                          final w = max(120.0, min(cons.maxWidth, cons.maxHeight));
+                          final w = max(120.0, min(cons.maxWidth, cons.maxHeight - 2 * _kSeatH - 12));
                           return Center(
-                            child: _buildLudoBoard(
+                            child: _ludoArena(
                               w: w,
                               seats: seats,
-                              toks: toks,
+                              names: n,
+                              home: <int>[for (var k = 0; k < seats.length; k++) _home(k)],
                               turn: turn,
-                              movable: awaiting ? movable : const <int>[],
-                              onTap: _onTokenTap,
-                              die: die,
-                              rolling: rolling,
-                              canRoll: humanTurn && !busy && !awaiting,
-                              onRoll: _roll,
+                              over: finished,
+                              board: _buildLudoBoard(
+                                w: w,
+                                seats: seats,
+                                toks: toks,
+                                turn: turn,
+                                movable: awaiting ? movable : const <int>[],
+                                onTap: _onTokenTap,
+                                die: die,
+                                rolling: rolling,
+                                canRoll: humanTurn && !busy && !awaiting,
+                                onRoll: _roll,
+                                over: finished,
+                              ),
                             ),
                           );
                         },
@@ -2742,23 +2891,24 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     final shownDie = ph == 'rolling' ? 1 + (DateTime.now().millisecond ~/ 170) % 6 : die;
     return Column(
       children: [
-        _ludoChips(
-          seats: seats,
-          names: pnames,
-          home: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 57).length],
-          turn: turn,
-          over: winner >= 0,
-        ),
-        const SizedBox(height: 10),
         Text(_status(), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
         SizedBox(
           height: 20,
           child: Text(lost ? _dt('lu_lost') : (msgKey.isEmpty ? '' : _dt(msgKey)), style: const TextStyle(color: gSky, fontSize: 12.5, fontWeight: FontWeight.w700)),
         ),
-        const SizedBox(height: 4),
-        _buildLudoBoard(w: w, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll),
-        const SizedBox(height: 14),
-        if (winner < 0 && (ph == 'roll' || ph == 'pick') && _secsLeft() > 0) GameTimerBar(left: _secsLeft(), total: ph == 'pick' ? 30 : 25),
+        const SizedBox(height: 2),
+        _ludoArena(
+          w: w,
+          seats: seats,
+          names: pnames,
+          home: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 57).length],
+          turn: turn,
+          over: winner >= 0,
+          timeLeft: (winner < 0 && (ph == 'roll' || ph == 'pick')) ? _secsLeft() : 0,
+          timeTotal: ph == 'pick' ? 30 : 25,
+          board: _buildLudoBoard(w: w, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0),
+        ),
+        const SizedBox(height: 10),
         _chatBox(),
         if (winner >= 0 && resultReady) ...<Widget>[
           _diceResultCard(
