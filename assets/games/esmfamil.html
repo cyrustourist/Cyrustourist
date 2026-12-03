@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>اسم و فامیل · ۴ گوشی</title>
 <style>
 :root{--a:#7fd0ff;--b:#b9e4ff;--c:#ffc6e4;--card:#fffdf8;--ink:#23304a;--mut:#6b7a96;--line:#d6e4f5;--chip:#e9f3ff;--pk:#ff4f9a;--gr:#27c25f;--gd:#ffc928;--rd:#ff4d5a;--bl:#2f8cff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -63,6 +63,38 @@ input:disabled{opacity:.6}
 #lost button{margin-top:6px;border:0;border-radius:12px;padding:6px 16px;font:inherit;font-weight:800;background:#fff;color:var(--rd);cursor:pointer}
 td small.vt{color:var(--rd);font-size:11px}
 .sp{font-size:44px;text-align:center;margin:8px 0}
+/* ظاهر جدید: فونت بزرگ‌تر، فاصلهٔ کمتر، دکمه‌های سه‌بعدی */
+main{padding:40px 8px 24px}
+.card{padding:10px;margin:8px 0}
+button,td,input{touch-action:manipulation}
+.btn{--sd:#b0226a;border-radius:18px;padding:13px 10px;font-size:19px;margin:8px 0;background:linear-gradient(180deg,#ff9ccc,var(--pk) 55%,#e63c88);box-shadow:0 6px 0 var(--sd),0 12px 16px rgba(0,0,0,.25),inset 0 2px 0 rgba(255,255,255,.5);text-shadow:0 2px 0 rgba(0,0,0,.18);transition:transform .06s}
+.btn.g{--sd:#168a40;background:linear-gradient(180deg,#7bf0a4,var(--gr) 55%,#1fa84f)}
+.btn.gh{--sd:var(--line);background:var(--chip);color:var(--ink);text-shadow:none;box-shadow:0 6px 0 var(--sd),0 10px 14px rgba(0,0,0,.15),inset 0 2px 0 rgba(255,255,255,.6)}
+.btn.s{font-size:15px;padding:9px 6px;margin:6px 0}
+.btn:active{transform:translateY(5px);box-shadow:0 1px 0 var(--sd),0 2px 4px rgba(0,0,0,.2)}
+.btn:disabled{filter:grayscale(.8);opacity:.5}
+.f{gap:8px;margin:5px 0}
+.f span{flex:0 0 112px;min-width:0;font-size:14px;font-weight:800;color:var(--ink);white-space:nowrap}
+input{font-size:20px;padding:9px 12px;border-radius:14px;box-shadow:inset 0 3px 0 rgba(0,0,0,.07)}
+input:focus{outline:0;border-color:var(--bl);box-shadow:0 0 0 3px rgba(47,140,255,.25)}
+.ph{padding:8px}.ph h4{font-size:16px;margin:0 0 4px}
+.tab{box-shadow:0 3px 0 var(--line);font-size:15px;padding:5px 14px}.tab:active{transform:translateY(2px);box-shadow:none}
+.xl table{font-size:14px}.dt table{font-size:13px}
+.rt{font-size:15px}.rt th{font-size:12.5px;line-height:1.3;padding:5px 2px}.xl table.rt{min-width:0}
+td.c{cursor:pointer;font-size:17px;font-weight:800;line-height:1.35;padding:7px 3px;word-break:break-word;min-width:64px}
+td.c small{font-size:12px}
+td.s-k{background:rgba(39,194,95,.18)}
+td.s-u{background:rgba(255,176,32,.26);box-shadow:inset 0 0 0 2px #ffb020}
+td.s-s,td.s-w,td.s-x{background:rgba(255,77,90,.2);color:var(--rd)}
+td.s-x{text-decoration:line-through}td.s-x small{text-decoration:none}
+td.s-e{color:var(--mut)}
+td.c:active{filter:brightness(.92)}
+small.rd{color:var(--rd)!important}
+.bd{color:var(--rd);text-decoration:line-through}
+.stk{position:sticky;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:5}.stk .btn{margin:0}
+#snd{position:absolute;top:calc(4px + env(safe-area-inset-top,0px));width:34px;height:34px;font-size:17px}
+.row2 .btn.s{margin:4px 0}
+.pb{border:0;cursor:pointer;font:inherit;font-size:15px;font-weight:800;padding:4px 14px;margin:2px;color:var(--ink);box-shadow:0 3px 0 var(--line)}.pb.on{background:var(--gd);color:#4a3200;box-shadow:0 3px 0 #b98a00}.pb:active{transform:translateY(2px);box-shadow:none}
 </style>
 </head>
 <body><main id="app"></main>
@@ -107,8 +139,10 @@ function strip(){return `<div class="ts">${P.map((p,i)=>`<span class="tc ${i===G
 function stat(){return `<div class="ts" id="ps">${P.map(q=>`<span class="tc ${q.d?'on':''}">${q.d?'✋':'✍'} ${esc(q.n)}${q.gone?' ⚠':''}</span>`).join('')}</div>`}
 function lobby(){G.ph='lobby';clearInterval(G.iv);app.innerHTML=`<h1>✍️ اسم و فامیل · ۴ گوشی</h1><p class="mut">پیش‌نمایش روی یک صفحه: هر گوشی فقط صفحهٔ خودش را می‌بیند. در بازی واقعی هر گوشی جداست و با Nearby به میزبان وصل می‌شود.</p>
 <div class="card"><div class="grid">${P.map((p,i)=>`<div class="ph dn"><h4><span>${i?'📱 گوشی '+fa(i+1):'👑 میزبان'}</span><span class="pill">✔ متصل</span></h4><input class="nm" value="${esc(p.n)}" maxlength="14" oninput="P[${i}].n=this.value||'بازیکن ${fa(i+1)}'"></div>`).join('')}</div>
-<p class="mut">زمان هر دور: ${[30,60,90].map(t=>`<button class="pill" style="border:0;cursor:pointer;${G.time===t?'background:var(--gd)':''}" onclick="G.time=${t};lobby()">${fa(t)} ث</button>`).join(' ')} · ${fa(G.R)} دور · نوبتی حرف انتخاب می‌شود</p>
-<p class="lg2">امتیاز هر خانه: ۲۰ = فقط شما پر کرده‌اید و بقیه نتوانستند · ۱۰ = پاسخ درست و یکتا · ۵ = پاسخ تکراری · ۰ = خالی یا نامعتبر</p></div>
+<p class="mut">⏱ زمان هر دور: ${[30,60,90,120].map(t=>`<button class="pill pb ${G.time===t?'on':''}" onclick="G.time=${t};lobby()">${fa(t)} ث</button>`).join(' ')}</p>
+<p class="mut">🔁 تعداد دور: ${[5,10,20,AB.length].map(t=>`<button class="pill pb ${G.R===t?'on':''}" onclick="G.R=${t};lobby()">${t===AB.length?'همهٔ حروف ('+fa(t)+')':fa(t)}</button>`).join(' ')}</p>
+<p class="lg2">نوبت انتخاب حرف میان گوشی‌ها می‌چرخد؛ برای عدالت، تعداد دور مضرب تعداد بازیکن‌ها باشد بهتر است. هر حرف فقط یک بار می‌آید.</p>
+<p class="lg2">امتیاز هر خانه: ۲۰ = فقط شما پر کرده‌اید و بقیه نتوانستند · ۱۰ = پاسخ درست و یکتا · ۵ = پاسخ تکراری · ۰ = خالی یا نامعتبر<br>کلمهٔ ۱ یا ۲ حرفی (مثل «ب») قرمز و بی‌امتیاز است · کلمه‌ای که در فرهنگ‌لغت نیست نارنجی می‌شود و داور (میزبان) درست یا نادرست بودنش را تعیین می‌کند</p></div>
 <button class="btn g" onclick="newGame()">آغاز بازی ▶</button>`}
 function newGame(){ac();G.won=0;P.forEach(p=>{p.t=0;p.r=0;p.d=0});G.rd=0;G.used=[];G.hist=[];G.open=-1;G.last=0;nextRound()}
 function nextRound(){clearInterval(G.iv);G.rd++;G.ch=(G.rd-1)%P.length;G.v=0;G.ph='pick';G.cf=0;G.pq++;pickScreen();armPick();bc()}
@@ -126,13 +160,14 @@ function play(){G.ph='play';const i=NET.on?NET.me:G.v,p=P[i];
  app.innerHTML=`<div class="card top"><span class="pill">دور ${fa(G.rd)} از ${fa(G.R)} · حرف را ${esc(P[G.ch].n)} انتخاب کرد</span><div class="lt">${G.L}</div><div class="tm" id="tm">${fa(Math.max(0,Math.ceil((G.end-Date.now())/1000)))}</div></div><div class="bar"><i id="br" style="width:100%"></i></div><p class="mut" id="sm">${esc(G.sm)}</p>
 ${NET.on?stat():`<div class="tabs">${P.map((q,k)=>`<button class="tab ${k===i?'on':''}" onclick="G.v=${k};play()">📱 ${esc(q.n)} ${q.d?'✋':'✍'}</button>`).join('')}</div>
 <p class="lg2">در بازی واقعی هر گوشی فقط صفحهٔ خودش را می‌بیند؛ این‌جا با زبانه‌ها بین گوشی‌ها جابه‌جا می‌شوید و پاسخ بقیه پنهان است.</p>`}
-<div class="ph ${p.d?'dn':''}" id="ph${i}" style="max-width:520px;margin:10px auto"><h4><span>📱 صفحهٔ ${esc(p.n)}</span><span class="pill" id="st${i}">${p.d?'✋ تمام':'✍ می‌نویسد'}</span></h4>${CAT.map((c,j)=>`<div class="f"><span>${c[0]} ${c[1]}</span><input id="i${i}_${j}" value="${esc(p.a[j])}" ${p.d?'disabled':''} placeholder="با «${G.L}»" oninput="P[${i}].a[${j}]=this.value;chk(${i});sa()"></div>`).join('')}<button class="btn g s" id="fb${i}" onclick="fin(${i})" disabled>✋ تمام شد</button>${NET.on?'':`<button class="btn gh s" onclick="bot(${i})">🤖 پر کردن نمونه (فقط پیش‌نمایش)</button><button class="btn gh s" onclick="botAll()">🤖 پر کردن همهٔ گوشی‌ها (فقط پیش‌نمایش)</button>`}</div>${endBar()}`;chk(i)}
+<div class="ph ${p.d?'dn':''}" id="ph${i}" style="max-width:520px;margin:10px auto"><h4><span>📱 صفحهٔ ${esc(p.n)}</span><span class="pill" id="st${i}">${p.d?'✋ تمام':'✍ می‌نویسد'}</span></h4>${CAT.map((c,j)=>`<div class="f"><span>${c[0]} ${c[1]}</span><input id="i${i}_${j}" value="${esc(p.a[j])}" ${p.d?'disabled':''} placeholder="با «${G.L}»" oninput="P[${i}].a[${j}]=this.value;chk(${i});sa()"></div>`).join('')}<button class="btn g" id="fb${i}" onclick="fin(${i})" disabled>✋ تمام شد</button>${NET.on?'':`<div class="row2"><button class="btn gh s" onclick="bot(${i})">🤖 نمونه (پیش‌نمایش)</button><button class="btn gh s" onclick="botAll()">🤖 همهٔ گوشی‌ها (پیش‌نمایش)</button></div>`}</div>${endBar()}`;chk(i)}
 // بروزرسانی بدون بازسازی صفحه (تا نوشتنِ بازیکن نپرد): وضعیت بقیه، پیام و زمان
 function patchPlay(){if(G.ph!=='play')return;const e=$('ps');if(e)e.outerHTML=stat();const s=$('sm');if(s)s.textContent=G.sm}
-let _sa=0;function sa(){if(!NET.on||NET.host)return;clearTimeout(_sa);_sa=setTimeout(subAns,450)}
-function subAns(){if(NET.on&&!NET.host&&(G.ph==='play'||G.ph==='tu'))send({to:'host',p:{t:'ans',a:P[NET.me].a}})}
-function chk(i){const ok=P[i].a.filter(x=>nm(x)).length>=CAT.length-2;const b=$('fb'+i);if(b)b.disabled=!ok||P[i].d}
-function fillBot(i){CAT.forEach((c,j)=>{const w=DB[j].filter(x=>nm(x)[0]===nm(G.L));P[i].a[j]=w.length?R(w):''})}
+let _sa=0,_la='';function sa(){if(!NET.on||NET.host)return;clearTimeout(_sa);_sa=setTimeout(subAns,250)}
+function subAns(f){if(!(NET.on&&!NET.host&&(G.ph==='play'||G.ph==='tu')))return;const q=JSON.stringify(P[NET.me].a);if(!f&&q===_la)return;_la=q;send({to:'host',p:{t:'ans',a:P[NET.me].a}})}
+const okw=x=>{const n=nm(x);return n.length>=2&&n[0]===nm(G.L)};
+function chk(i){const ok=P[i].a.filter(okw).length>=CAT.length-2;const b=$('fb'+i);if(b)b.disabled=!ok||P[i].d}
+function fillBot(i){CAT.forEach((c,j)=>{const w=DB[j].filter(x=>nm(x)[0]===nm(G.L));P[i].a[j]=w.length?R(w):''});if(i%2===1)P[i].a[8]=G.L+'اله';if(i===2)P[i].a[0]=G.L}
 function bot(i){fillBot(i);play()}
 function botAll(){P.forEach((p,i)=>{if(!p.d)fillBot(i)});play()}
 function markDone(i){P[i].d=1;if(!G.stopped){sfx.warn();G.stopped=1;G.end=Math.min(G.end,Date.now()+10000);G.tot=Math.max(1,Math.ceil((G.end-Date.now())/1000));G.sm='🛑 '+P[i].n+' تمام کرد! ۱۰ ثانیه برای بقیه'}checkAll()}
@@ -140,25 +175,35 @@ function markDone(i){P[i].d=1;if(!G.stopped){sfx.warn();G.stopped=1;G.end=Math.m
 function checkAll(){if(NET.on&&P.every(p=>p.d||p.gone))G.end=Math.min(G.end,Date.now()+400)}
 function fin(i){if(P[i].d)return;if(NET.on&&!NET.host){P[i].d=1;sfx.ok();send({to:'host',p:{t:'fin',a:P[i].a}});play();return}
  sfx.ok();markDone(i);(!NET.on||i===NET.me)?play():patchPlay();bc()}
-function tick(){const ms=G.end-Date.now(),l=Math.max(0,Math.ceil(ms/1000)),t=$('tm');if(!t)return;t.textContent=fa(l);t.className='tm'+(l<=10?' warn':'');$('br').style.width=Math.max(0,ms/(G.tot*10))+'%';if(l<=15&&l>0&&l!==G.lt){if(l===15&&G.tot>25&&!G.stopped)sfx.warn();else if(l<=5)sfx.tick2();else if(l<=10)sfx.tick()}G.lt=l;if(l<=0){clearInterval(G.iv);if(isH())timeUp();else subAns()}}
+function tick(){const ms=G.end-Date.now(),l=Math.max(0,Math.ceil(ms/1000)),t=$('tm');if(!t)return;t.textContent=fa(l);t.className='tm'+(l<=10?' warn':'');$('br').style.width=Math.max(0,ms/(G.tot*10))+'%';if(l<=15&&l>0&&l!==G.lt){if(l===15&&G.tot>25&&!G.stopped)sfx.warn();else if(l<=5)sfx.tick2();else if(l<=10)sfx.tick()}G.lt=l;if(l<=0){clearInterval(G.iv);if(isH())timeUp();else subAns(1)}}
 function overlay(){sfx.alarm();vib([500,200,500,200,800]);const d=document.createElement('div');d.id='tu';d.innerHTML='<b>⏰ وقت تمام شد!</b><span>قلم‌ها زمین؛ پاسخ‌ها برای همه نمایش داده می‌شود…</span>';document.body.appendChild(d);setTimeout(()=>d.remove(),2800)}
 // در حالت شبکه ۳ ثانیه صبر می‌کنیم تا پاسخ نهایی همهٔ گوشی‌ها برسد
 function timeUp(){if(G.ph!=='play')return;G.ph='tu';G.pq++;bc();overlay();setTimeout(()=>{if(G.ph==='tu')startReview()},NET.on?3000:2800)}
 function startReview(){G.ph='rev';G.votes={};G.rej=new Set();G.pq++;review();bc()}
 // ---- امتیازدهی: تنها پاسخ معتبر ۲۰ · یکتا ۱۰ · تکراری ۵ · نامعتبر ۰
-function valid(j,i){const x=nm(P[i].a[j]);return x&&x[0]===nm(G.L)&&!G.rej.has(j+'.'+i)?x:''}
+const DBN=DB.map(a=>new Set(a.map(nm)));
+// وضعیت خانه: e خالی · w حرف اشتباه · x ردشده توسط داور · k در فرهنگ‌لغت · s کوتاه (۱–۲ حرف) · u ناشناخته (نارنجی؛ با نظر داور)
+function st(j,i){const x=nm(P[i].a[j]);if(!x)return'e';if(x[0]!==nm(G.L))return'w';if(G.rej.has(j+'.'+i))return'x';if(DBN[j].has(x))return'k';if(x.length<=2||new Set(x).size<2)return's';return'u'}
+function valid(j,i){const s=st(j,i);return s==='k'||s==='u'?nm(P[i].a[j]):''}
 function calc(){return CAT.map((c,j)=>{const v=P.map((p,i)=>valid(j,i)),n=v.filter(Boolean).length;return v.map(x=>!x?0:n===1?20:(v.filter(y=>y===x).length===1?10:5))})}
-function recRej(){G.rej=new Set();if(!NET.on)return;const need=P.length-1;for(const k in G.votes)if(G.votes[k].length*2>need)G.rej.add(k)}
-function review(){G.ph='rev';const pts=calc(),tot=P.map((_,i)=>pts.reduce((s,r)=>s+r[i],0));
- const msg=NET.on?'وقت تمام شد؛ پاسخ همهٔ بازیکنان دیده می‌شود. روی پاسخ مشکوکِ دیگران بزنید تا رأی «رد» بدهید؛ با رأی اکثریت رد می‌شود (دوباره بزنید تا رأی پس گرفته شود).':'وقت تمام شد؛ حالا صفحهٔ همهٔ بازیکنان برای همه دیده می‌شود. روی پاسخ مشکوک بزنید تا رد/تأیید شود (در بازی واقعی: رأی اکثریت).';
- app.innerHTML=`<div class="card"><h1>📝 پاسخ‌های همه · حرف «${G.L}»</h1><p class="mut">${msg}</p>
-<div style="overflow-x:auto"><table><tr><th></th>${P.map(p=>`<th>${esc(p.n)}</th>`).join('')}</tr>${CAT.map((c,j)=>`<tr><th>${c[0]} ${c[1]}</th>${P.map((p,i)=>{const x=nm(p.a[j]),bad=!x||x[0]!==nm(G.L),k=j+'.'+i,rj=G.rej.has(k),vs=G.votes[k]||[],own=NET.on&&i===NET.me;return`<td class="c ${rj||bad?(bad?'z':'x'):''}" ${bad||own?'':`onclick="tg(${j},${i})"`}>${p.a[j]?esc(p.a[j]):'—'}<small class="p${pts[j][i]}">${bad||rj?'':'+'+fa(pts[j][i])}</small>${vs.length?`<small class="vt">🚫${fa(vs.length)}${NET.on&&vs.includes(NET.me)?' (تو)':''}</small>`:''}</td>`}).join('')}</tr>`).join('')}<tr><th>جمع دور</th>${tot.map(t=>`<th>${fa(t)}</th>`).join('')}</tr></table></div>
-<p class="lg2">۲۰ = تنها پاسخ معتبر · ۱۰ = یکتا · ۵ = تکراری · ۰ = خالی/نامعتبر</p></div>${isH()?'<button class="btn g" onclick="res()">تأیید امتیازها ✔</button>':'<p class="mut">⏳ منتظر تأیید امتیازها توسط میزبان…</p>'}${endBar()}`}
-function tg(j,i){const k=j+'.'+i;if(!NET.on){G.rej.has(k)?G.rej.delete(k):G.rej.add(k);review();return}if(i===NET.me)return;if(NET.host)vote(NET.me,k);else send({to:'host',p:{t:'vote',k}})}
-function vote(w,k){const q=String(k).split('.').map(Number),j=q[0],i=q[1];if(G.ph!=='rev'||!(j>=0&&j<CAT.length)||!P[i]||i===w)return;const a=G.votes[k]||(G.votes[k]=[]),x=a.indexOf(w);x<0?a.push(w):a.splice(x,1);if(!a.length)delete G.votes[k];G.vq++;recRej();review();bc()}
-function res(){if(!isH()||G.ph!=='rev')return;const pts=calc();const cells=CAT.map((c,j)=>P.map((p,i)=>({v:p.a[j]||'',p:pts[j][i]})));P.forEach((p,i)=>{p.r=pts.reduce((s,r)=>s+r[i],0);p.t+=p.r});G.hist.push({rd:G.rd,L:G.L,r:P.map(p=>p.r),cells});G.open=G.hist.length-1;sfx.ok();G.last=G.rd>=G.R?1:0;G.ph='res';G.pq++;resView(G.last);bc()}
+function review(){G.ph='rev';const w0=$('rvx'),sx=w0?w0.scrollLeft:0,sy=w0?window.scrollY:0,H=isH();
+ const pts=calc(),tot=P.map((_,i)=>pts.reduce((s,r)=>s+r[i],0));let nu=0,nx=0;
+ const msg=H?'👑 شما داور هستید: روی کلمهٔ نادرست بزنید تا رد شود (دوباره بزنید تا برگردد). خانه‌های 🟧 در فرهنگ‌لغت نیستند؛ با دقت ببینید.':'داور (میزبان) کلمه‌ها را بررسی می‌کند. روی کلمهٔ مشکوک بزنید تا 🚫 برای او نمایان شود.';
+ const rows=CAT.map((c,j)=>`<tr><th>${c[0]}<br>${c[1]}</th>${P.map((p,i)=>{const s=st(j,i),k=j+'.'+i,vs=G.votes[k]||[],own=NET.on&&i===NET.me,ok=s==='k'||s==='u';if(s==='u')nu++;if(s==='x')nx++;
+  const t=ok?`<small class="p${pts[j][i]}">+${fa(pts[j][i])}</small>`:s==='x'?'<small class="rd">✖ رد</small>':s==='s'?'<small class="rd">✖ کوتاه</small>':s==='w'?'<small class="rd">✖ حرف</small>':'';
+  const can=H?(ok||s==='x'):(NET.on&&!own&&ok);
+  return`<td class="c s-${s}" ${can?`onclick="tg(${j},${i})"`:''}>${p.a[j]?esc(p.a[j]):'—'}${t}${vs.length?`<small class="vt">🚫${fa(vs.length)}${NET.on&&vs.includes(NET.me)?' (تو)':''}</small>`:''}</td>`}).join('')}</tr>`).join('');
+ app.innerHTML=`<div class="card"><h1>📝 پاسخ‌ها · حرف «${G.L}»</h1><p class="mut">${msg}</p>
+<div class="xl" id="rvx"><table class="rt"><tr><th></th>${P.map(p=>`<th>${esc(p.n)}</th>`).join('')}</tr>${rows}<tr><th>جمع دور</th>${tot.map(t=>`<th>${fa(t)}</th>`).join('')}</tr></table></div>
+<p class="lg2">🟩 در فرهنگ‌لغت · 🟧 ناشناخته (نظر داور) · 🟥 نامعتبر یا ردشده (۱–۲ حرف، حرف اشتباه)</p>
+<p class="lg2">🟧 ${fa(nu)} کلمهٔ ناشناخته · 🟥 ${fa(nx)} ردشده توسط داور</p></div>${H?'<div class="stk"><button class="btn g" onclick="res()">✔ تأیید نهایی امتیازها</button></div>':'<p class="mut">⏳ منتظر تأیید نهایی امتیازها توسط داور…</p>'}${endBar()}`;
+ const n=$('rvx');if(n)n.scrollLeft=sx;if(w0)window.scrollTo(0,sy)}
+// داور (میزبان) مستقیم رد/تأیید می‌کند؛ بقیه فقط علامت 🚫 می‌گذارند تا داور ببیند
+function tg(j,i){const k=j+'.'+i;if(isH()){G.rej.has(k)?G.rej.delete(k):G.rej.add(k);G.vq++;review();bc();return}if(i===NET.me)return;send({to:'host',p:{t:'vote',k}})}
+function vote(w,k){const q=String(k).split('.').map(Number),j=q[0],i=q[1];if(G.ph!=='rev'||!(j>=0&&j<CAT.length)||!P[i]||i===w)return;const a=G.votes[k]||(G.votes[k]=[]),x=a.indexOf(w);x<0?a.push(w):a.splice(x,1);if(!a.length)delete G.votes[k];G.vq++;review();bc()}
+function res(){if(!isH()||G.ph!=='rev')return;const pts=calc();const cells=CAT.map((c,j)=>P.map((p,i)=>({v:p.a[j]||'',p:pts[j][i],s:st(j,i)})));P.forEach((p,i)=>{p.r=pts.reduce((s,r)=>s+r[i],0);p.t+=p.r});G.hist.push({rd:G.rd,L:G.L,r:P.map(p=>p.r),cells});G.open=G.hist.length-1;sfx.ok();G.last=G.rd>=G.R?1:0;G.ph='res';G.pq++;resView(G.last);bc()}
 function tgo(r){G.open=G.open===r?-1:r;resView(G.last)}
-function detail(h,o){return `<table><tr><th></th>${o.map(x=>`<th>${esc(P[x.i].n)}</th>`).join('')}</tr>${CAT.map((c,j)=>`<tr><th>${c[0]} ${c[1]}</th>${o.map(x=>{const q=h.cells[j][x.i];return`<td>${q.v?esc(q.v):'—'}<small class="p${q.p}">${q.p?'+'+fa(q.p):'۰'}</small></td>`}).join('')}</tr>`).join('')}</table>`}
+function detail(h,o){return `<table><tr><th></th>${o.map(x=>`<th>${esc(P[x.i].n)}</th>`).join('')}</tr>${CAT.map((c,j)=>`<tr><th>${c[0]} ${c[1]}</th>${o.map(x=>{const q=h.cells[j][x.i];return`<td class="${'xsw'.includes(q.s||'-')?'bd':''}">${q.v?esc(q.v):'—'}<small class="p${q.p}">${q.p?'+'+fa(q.p):'۰'}</small></td>`}).join('')}</tr>`).join('')}</table>`}
 function sheet(o){return `<div class="xl"><table><tr><th>دور</th><th>حرف</th>${o.map(x=>`<th>${md(x.rk)} ${esc(P[x.i].n)}</th>`).join('')}</tr>${G.hist.map((h,r)=>`<tr class="rw" onclick="tgo(${r})"><td>${fa(r+1)} ${G.open===r?'▾':'▸'}</td><td><b>${h.L}</b></td>${o.map(x=>`<td>${fa(h.r[x.i])}</td>`).join('')}</tr>${G.open===r?`<tr><td class="dt" colspan="${2+o.length}">${detail(h,o)}</td></tr>`:''}`).join('')}<tr><th colspan="2">جمع کل</th>${o.map(x=>`<th>${fa(x.t)}</th>`).join('')}</tr><tr><th colspan="2">رتبه</th>${o.map(x=>`<th>${md(x.rk)} ${fa(x.rk)}</th>`).join('')}</tr></table></div><p class="lg2">ستون‌ها بر پایهٔ امتیاز کل از رتبه ۱ تا ${fa(P.length)} چیده می‌شوند · روی هر دور بزنید تا ریز خانه‌ها دیده شود</p>`}
 function awards(){const c=P.map(()=>({u:0,v:0}));G.hist.forEach(h=>h.cells.forEach(row=>row.forEach((q,i)=>{if(q.p===20)c[i].u++;if(q.p>0)c[i].v++})));const best=k=>{const m=Math.max(...c.map(x=>x[k]));return m>0?c.map((x,i)=>x[k]===m?esc(P[i].n):'').filter(Boolean).join(' و ')+' ('+fa(m)+')':'—'};return `<div class="card"><h3>🎖 جوایز</h3><p>⚡ بیشترین خانهٔ ۲۰ امتیازی: <b>${best('u')}</b></p><p>🎯 بیشترین پاسخ معتبر: <b>${best('v')}</b></p></div>`}
 function board(o){return o.map(x=>`<div class="rkc"><span class="md">${md(x.rk)}</span><b>رتبه ${fa(x.rk)} · ${esc(P[x.i].n)}</b><span class="sc">${fa(x.t)}</span></div>`).join('')}
@@ -168,15 +213,16 @@ function resView(last){G.ph='res';G.last=last;const o=ranks();if(last&&!G.won){G
 <div class="card"><h3>📋 جدول امتیازها (مانند اکسل)</h3>${sheet(o)}</div><div class="card"><h3>🏅 رتبه‌بندی ${last?'نهایی':'تا این لحظه'}</h3>${board(o)}</div>${last?awards():''}${foot}`}
 // ================= شبکه: میزبان داور است و وضعیت را برای همه می‌فرستد =================
 function snap(){const rv=G.ph==='rev'||G.ph==='res';return{t:'S',pq:G.pq,vq:G.vq,ph:G.ph,rd:G.rd,R:G.R,ch:G.ch,L:G.L,used:G.used,rem:Math.max(0,G.end-Date.now()),tot:G.tot,stopped:G.stopped,sm:G.sm,time:G.time,last:G.last,
- names:P.map(p=>p.n),done:P.map(p=>p.d?1:0),gone:P.map(p=>p.gone?1:0),tt:P.map(p=>p.t),a:rv?P.map(p=>p.a):null,votes:G.ph==='rev'?G.votes:null,hist:G.ph==='res'?G.hist:null}}
-function bc(){if(NET.on&&NET.host)send({to:'*',p:snap()})}
+ names:P.map(p=>p.n),done:P.map(p=>p.d?1:0),gone:P.map(p=>p.gone?1:0),tt:P.map(p=>p.t),a:rv?P.map(p=>p.a):null,votes:G.ph==='rev'?G.votes:null,rj:G.ph==='rev'?[...G.rej]:null,hist:G.ph==='res'?G.hist:null}}
+// ارسال وضعیت: فوراً، ولی حداکثر هر ۱۲۰ms یک بار (پیام‌های پشت‌سرهم یکی می‌شوند و Nearby کند نمی‌شود)
+let _bt=0,_bl=0;function bc(){if(!(NET.on&&NET.host))return;const w=_bl+120-Date.now();if(w<=0){_bl=Date.now();send({to:'*',p:snap()})}else if(!_bt)_bt=setTimeout(()=>{_bt=0;_bl=Date.now();send({to:'*',p:snap()})},w)}
 function setA(i,a){if(Array.isArray(a))P[i].a=CAT.map((c,j)=>String(a[j]==null?'':a[j]).slice(0,40))}
 function hostMsg(i,m){if(!(i>0&&i<P.length)||!m)return;const p=P[i];
  switch(m.t){
  case'hello':bc();break;
  case'pick':if(G.ph==='pick'&&i===G.ch&&typeof m.l==='string'&&(m.l===''||(AB.includes(m.l)&&!G.used.includes(m.l))))startRound(m.l||randLetter());break;
  case'ans':if((G.ph==='play'||G.ph==='tu')&&!p.d)setA(i,m.a);break;
- case'fin':if(G.ph==='play'&&!p.d){setA(i,m.a);if(p.a.filter(x=>nm(x)).length>=CAT.length-2){markDone(i);patchPlay();bc()}}break;
+ case'fin':if(G.ph==='play'&&!p.d){setA(i,m.a);if(p.a.filter(okw).length>=CAT.length-2){markDone(i);patchPlay();bc()}}break;
  case'vote':vote(i,m.k);break}}
 function applySnap(s){NET.last=Date.now();hideLost();
  s.names.forEach((n,i)=>{if(P[i])P[i].n=n});
@@ -184,13 +230,13 @@ function applySnap(s){NET.last=Date.now();hideLost();
  P.forEach((p,i)=>{p.gone=s.gone[i];p.t=s.tt[i];p.d=i===NET.me?(p.d||s.done[i]):s.done[i]});
  if(s.a)P.forEach((p,i)=>{p.a=s.a[i]});
  if(s.hist)G.hist=s.hist;
- G.votes=s.votes||{};recRej();
+ G.votes=s.votes||{};G.rej=new Set(s.rj||[]);
  const np=s.pq!==G.pq,nv=s.vq!==G.vq;G.pq=s.pq;G.vq=s.vq;G.ph=s.ph;
  if(!np&&!nv){if(G.ph==='play')patchPlay();return}
  if(G.ph!=='res')G.won=0;
  if(G.ph==='pick'){clearInterval(G.iv);pickScreen()}
- else if(G.ph==='play'){if(np){P[NET.me].a=Array(CAT.length).fill('');P[NET.me].d=0;G.v=NET.me;G.lt=99}play();clearInterval(G.iv);G.iv=setInterval(tick,250)}
- else if(G.ph==='tu'){clearInterval(G.iv);subAns();overlay()}
+ else if(G.ph==='play'){if(np){P[NET.me].a=Array(CAT.length).fill('');P[NET.me].d=0;G.v=NET.me;G.lt=99;_la=''}play();clearInterval(G.iv);G.iv=setInterval(tick,250)}
+ else if(G.ph==='tu'){clearInterval(G.iv);subAns(1);overlay()}
  else if(G.ph==='rev')review();
  else if(G.ph==='res')resView(G.last);
  else if(G.ph==='end0')end0()}
@@ -198,7 +244,7 @@ function showLost(){if($('lost'))return;NET.lost=1;const d=document.createElemen
 function hideLost(){NET.lost=0;const d=$('lost');if(d)d.remove()}
 // ---- ورودی‌ها از برنامه (Dart)
 window.netInit=function(o){if(NET.on)return;NET.on=1;NET.me=o.me|0;NET.host=o.host?1:0;G.time=o.time||60;
- P=o.names.map(n=>({n,a:Array(CAT.length).fill(''),d:0,t:0,r:0,gone:0}));G.R=Math.max(5,P.length);NET.last=Date.now();
+ P=o.names.map(n=>({n,a:Array(CAT.length).fill(''),d:0,t:0,r:0,gone:0}));G.R=Math.min(AB.length,o.rounds>0?o.rounds|0:Math.max(5,P.length));NET.last=Date.now();
  if(NET.host){NET.hb=setInterval(bc,2000);newGame()}
  else{app.innerHTML=waitCard('در حال اتصال به میزبان…','گوشی‌ها را نزدیک هم نگه دارید');send({to:'host',p:{t:'hello'}});
   NET.hb=setInterval(()=>{const q=Date.now()-NET.last;if(q>15000)showLost();else if(q>4000)send({to:'host',p:{t:'hello'}})},2000)}};
