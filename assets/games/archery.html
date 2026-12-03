@@ -53,6 +53,23 @@ table.sc td,table.sc th{border:1px solid rgba(255,255,255,.15);padding:3px 2px;m
 table.sc th{background:rgba(255,255,255,.08)}
 @media (orientation:landscape) and (max-height:520px){.card{padding:12px;width:min(92vw,520px)}.card h2{font-size:17px;margin-bottom:6px}.btn{padding:9px 14px;font-size:14px}.logo{font-size:28px}.sub{margin-bottom:6px}}
 
+/* هدر لیگی مشترک */
+.lgb{flex:1;min-width:0;display:flex;align-items:stretch;background:linear-gradient(180deg,rgba(26,34,70,.88),rgba(9,13,30,.84));border:1px solid rgba(255,255,255,.15);border-radius:16px;box-shadow:0 6px 22px rgba(0,0,0,.45);backdrop-filter:blur(10px);position:relative;min-height:62px;direction:ltr}
+.lgb:before{content:"";position:absolute;left:14px;right:14px;top:-1px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--ac),#fff,var(--ac2))}
+.lgs{flex:1 1 0;min-width:0;padding:7px 10px;display:flex;flex-direction:column;justify-content:center;gap:4px;direction:rtl;font-size:11px;color:var(--mu)}
+.lgs .lgt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--tx);font-weight:700}
+.lgs b{font-size:14px;color:var(--gold);font-variant-numeric:tabular-nums}
+.lgs.r{align-items:flex-end;flex:none;gap:5px;padding:6px 8px}
+.lgc{flex:none;min-width:88px;padding:4px 12px;text-align:center;background:rgba(0,0,0,.34);border-inline:1px solid rgba(255,255,255,.13);display:flex;flex-direction:column;justify-content:center;direction:rtl}
+.lgc .k{font-size:10px;color:var(--mu);letter-spacing:.04em}
+.lgc .v{font-size:30px;line-height:1.05;font-weight:900;color:var(--gold);text-shadow:0 0 14px rgba(255,210,74,.55);font-variant-numeric:tabular-nums}
+.lgc .k2{font-size:10px;color:var(--mu)}.lgc .k2 span{color:#fff}
+.fs{display:flex;gap:3px;direction:ltr}.fs i{flex:1;max-width:16px;height:5px;border-radius:3px;background:rgba(255,255,255,.18)}
+.fs i.d{background:var(--ac)}.fs i.c{background:var(--gold);box-shadow:0 0 7px var(--gold)}
+.lgr{display:flex;gap:6px;direction:ltr}
+.ib.sm{width:32px;height:32px;border-radius:10px;font-size:14px}
+.cchip{font-size:12px;color:#fff;background:rgba(255,255,255,.09);border-radius:9px;padding:2px 8px;direction:ltr;white-space:nowrap}.cchip b{font-size:13px}
+
 :root{--ac:#7affc9;--ac2:#ffd24a}
 .btn{background:linear-gradient(135deg,#7affc9,#35d0ff)}
 #cross{position:fixed;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);z-index:4;pointer-events:none;display:none}
@@ -67,18 +84,18 @@ table.sc th{background:rgba(255,255,255,.08)}
 .sb.on{background:var(--ac);color:#02281b}
 #lc{display:flex;flex-direction:column;gap:10px;align-items:center}
 #brBar{width:60px;height:5px;background:rgba(255,255,255,.2);border-radius:3px;overflow:hidden}#brBar i{display:block;height:100%;background:#7df;width:100%}
-#windBox{position:fixed;left:50%;top:calc(62px + env(safe-area-inset-top));transform:translateX(-50%);display:none;align-items:center;gap:8px;z-index:6;pointer-events:none;background:var(--gl);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:4px 12px;font-size:12px;direction:ltr}
+#windBox{position:fixed;left:50%;top:calc(84px + env(safe-area-inset-top));transform:translateX(-50%);display:none;align-items:center;gap:8px;z-index:6;pointer-events:none;background:var(--gl);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:4px 12px;font-size:12px;direction:ltr}
 #wArrow{width:34px;height:14px;background:linear-gradient(90deg,transparent,#7df);clip-path:polygon(0 35%,70% 35%,70% 0,100% 50%,70% 100%,70% 65%,0 65%);transform-origin:center}
-#hArr{display:flex;gap:3px;margin-top:3px;direction:ltr;max-width:44vw;flex-wrap:wrap}#hArr i{width:5px;height:20px;background:linear-gradient(#fff,#cba);border-radius:2px;display:block}#hArr i.u{opacity:.2}
+#hArr{display:flex;gap:3px;direction:ltr;flex-wrap:wrap}#hArr i{width:5px;height:18px;background:linear-gradient(#fff,#cba);border-radius:2px;display:block}#hArr i.u{opacity:.2}
 .pop{position:fixed;transform:translate(-50%,-50%);font-weight:900;font-size:26px;text-shadow:0 2px 8px #000;z-index:11;pointer-events:none;animation:pp 1.4s ease-out forwards;white-space:nowrap}
 @keyframes pp{0%{opacity:0;transform:translate(-50%,-30%) scale(.5)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
 </style></head><body>
 <canvas id="cv"></canvas><div id="cross"></div><div id="wm">CYRUS TOURIST</div>
-<div class="hud" id="hud" style="display:none">
- <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-start"><div class="pill"><span id="hStg"></span><div id="hArr"></div></div></div>
- <div class="pill" style="text-align:center"><div style="font-size:11px;color:var(--mu)"><span data-t="score"></span></div><b id="hSc" style="font-size:24px">0</b><div style="font-size:10px;color:var(--mu)"><span data-t="total"></span> <span id="hTot"></span></div></div>
- <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><button class="ib" id="hPause">❚❚</button><div class="pill" style="font-size:12px">🪙 <b class="coinbal" style="font-size:14px">0</b></div></div>
-</div>
+<div class="hud" id="hud" style="display:none"><div class="lgb">
+ <div class="lgs"><div class="lgt" id="hStg"></div><div id="hArr"></div></div>
+ <div class="lgc"><div class="k" data-t="score"></div><div class="v" id="hSc">0</div><div class="k2"><span data-t="total"></span> <span id="hTot"></span></div></div>
+ <div class="lgs r"><div class="lgr"><button class="ib sm" id="hPause">❚❚</button></div><div class="cchip">🪙 <b class="coinbal">0</b></div></div>
+</div></div>
 <div id="windBox"><span data-t="wind"></span><div id="wArrow"></div><b id="wTxt"></b></div>
 <div id="ctl"><div id="lc"><button class="sb" id="zoomBtn" data-t="zoom"></button><button class="sb" id="breathBtn" data-t="breath"></button><div id="brBar"><i></i></div></div><button id="drawBtn" data-t="hold"></button></div>
 <div class="banner" id="bn"></div><div id="toast"></div>
