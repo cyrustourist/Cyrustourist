@@ -56,7 +56,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
   late final WebViewController _c;
 
   /// بیلیارد تمام‌صفحه اجرا می‌شود (بدون نوار عنوان و نوارهای سیستم) تا میز بزرگ‌تر دیده شود.
-  bool get _full => widget.asset.endsWith('/pool.html');
+  bool get _full => widget.asset.endsWith('/pool.html') || widget.asset.endsWith('/bowling.html') || widget.asset.endsWith('/archery.html');
 
   /// جهت صفحه از داخل بازی: ۰ = خودکار، ۱ = عمودی، ۲ = افقی
   void _orient(int mode) {
@@ -78,7 +78,11 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
       ..setBackgroundColor(widget.bg)
       ..addJavaScriptChannel('Eco', onMessageReceived: (m) => _fromWeb(m.message))
       ..addJavaScriptChannel('NetCh', onMessageReceived: (m) => _fromNet(m.message))
-      ..setNavigationDelegate(NavigationDelegate(onPageFinished: (_) => _startNet()))
+      ..setNavigationDelegate(NavigationDelegate(onPageFinished: (_) {
+        _startNet();
+        // زبان برنامه را به بازی‌های سه‌بعدی می‌دهد
+        _c.runJavaScript("window.__setLang&&window.__setLang('${GameT.fa ? 'fa' : 'en'}')");
+      }))
       ..loadFlutterAsset(widget.asset);
   }
 
