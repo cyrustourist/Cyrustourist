@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../services/offline_mesh_service.dart';
 import '../groups/group_ui.dart';
@@ -15,6 +17,9 @@ import 'game_widgets.dart';
 import 'game_texts.dart';
 import 'game_skins.dart';
 import 'game_sound_sheet.dart';
+import 'hokm_prefs.dart' show HokmPrefs;
+import 'hokm_widgets.dart' show HokmAvatar;
+import 'ludo_prefs.dart';
 
 /// بازی‌های تاسی: «مار و پله» و «منچ» (با ربات یا دو نفره روی یک گوشی).
 /// بدون اینترنت کار می‌کنند و نتیجه مثل بازی‌های آفلاین دیگر با [GameWallet.reportOffline] سکه می‌دهد.
@@ -76,7 +81,7 @@ String _dt(String key, [Map<String, String>? p]) {
 
 // ---------------------------------------------------------------- ابزارهای مشترک
 
-Widget _diceChip(String name, Color color, String sub, bool active) {
+Widget _diceChip(String name, Color color, String sub, bool active, {bool isMe = false}) {
   return Expanded(
     child: AnimatedContainer(
       duration: const Duration(milliseconds: 200),
@@ -93,6 +98,7 @@ Widget _diceChip(String name, Color color, String sub, bool active) {
             height: 22,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
           ),
+          if (isMe) _myAvatar(28, const SizedBox.shrink()),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -616,6 +622,101 @@ class _CrescentPainter extends CustomPainter {
   bool shouldRepaint(covariant _CrescentPainter old) => true;
 }
 
+/// دو تنظیم شخصی: روش حرکت مهره (خودکار/دستی) و انتخاب عکس یا ایموجی.
+class _LudoMyPrefs extends StatelessWidget {
+  const _LudoMyPrefs();
+
+  Future<void> _pickPhoto(BuildContext context) async {
+    try {
+      final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 160, maxHeight: 160, imageQuality: 70);
+      if (f == null) return;
+      await LudoPrefs.setAvatar(base64Encode(await f.readAsBytes()));
+    } catch (_) {
+      if (context.mounted) gToast(context, GameT.fa ? 'این عکس باز نشد' : 'Could not open this photo');
+    }
+  }
+
+  Widget _title(String t) => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 12, 2, 8),
+        child: Text(t, style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 15)),
+      );
+
+  Widget _modeChip(String t, bool value, bool current) => ChoiceChip(
+        label: Text(t, style: TextStyle(color: current == value ? gBg : Colors.white, fontWeight: FontWeight.w900)),
+        selected: current == value,
+        selectedColor: gGold,
+        backgroundColor: gBg,
+        side: const BorderSide(color: gLine),
+        onSelected: (_) => LudoPrefs.setManual(value),
+      );
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _title(GameT.fa ? 'حرکت مهره' : 'Piece movement'),
+          ValueListenableBuilder<bool>(
+            valueListenable: LudoPrefs.manual,
+            builder: (_, manual, __) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    _modeChip(GameT.fa ? 'خودکار' : 'Automatic', false, manual),
+                    _modeChip(GameT.fa ? 'دستی (لمس مهره)' : 'Manual (tap piece)', true, manual),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  manual
+                      ? (GameT.fa ? 'بعد از تاس، برای شروع حرکت خودتان مهره را لمس کنید.' : 'After rolling, tap the piece to start the move.')
+                      : (GameT.fa ? 'اگر فقط یک حرکت ممکن باشد، مهره خودش حرکت می‌کند.' : 'If only one move is possible, the piece moves by itself.'),
+                  style: const TextStyle(color: gMuted, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          _title(GameT.fa ? 'عکس یا ایموجی من' : 'My photo or emoji'),
+          ValueListenableBuilder<String>(
+            valueListenable: LudoPrefs.avatar,
+            builder: (ctx, cur, __) => Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                for (var i = 0; i < HokmPrefs.avatars.length; i++)
+                  GestureDetector(
+                    onTap: () => LudoPrefs.setAvatar('$i'),
+                    child: HokmAvatar(avatar: '$i', size: 44, border: cur == '$i' ? gTeal : gLine),
+                  ),
+                if (cur.length > 6) HokmAvatar(avatar: cur, size: 44, border: gTeal),
+                ActionChip(
+                  avatar: const Icon(Icons.photo_library_rounded, size: 18, color: gGold),
+                  label: Text(GameT.fa ? 'عکس از گالری' : 'Photo from gallery', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                  backgroundColor: gBg,
+                  side: const BorderSide(color: gLine),
+                  onPressed: () => _pickPhoto(ctx),
+                ),
+                if (cur.isNotEmpty)
+                  TextButton(
+                    onPressed: () => LudoPrefs.setAvatar(''),
+                    child: Text(GameT.fa ? 'حذف' : 'Remove', style: const TextStyle(color: gMuted)),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      );
+}
+
+/// آواتار انتخابی من؛ اگر چیزی انتخاب نشده باشد [fallback] نمایش داده می‌شود.
+Widget _myAvatar(double size, Widget fallback) => ValueListenableBuilder<String>(
+      valueListenable: LudoPrefs.avatar,
+      builder: (_, a, __) => a.isEmpty ? fallback : HokmAvatar(avatar: a, size: size),
+    );
+
 /// تنظیمات منچ ۴ نفره (یک آیکون برای همه): طرح صفحه، انتخاب تاس، صدا، چت و راهنما.
 Future<void> _showLudoSettings(BuildContext context, {VoidCallback? onBoard, VoidCallback? onChat}) async {
   await showModalBottomSheet<void>(
@@ -633,7 +734,7 @@ Future<void> _showLudoSettings(BuildContext context, {VoidCallback? onBoard, Voi
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(child: Text(GameT.fa ? 'تنظیمات منچ' : 'Ludo settings', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
-              const SizedBox(height: 8),
+              const _LudoMyPrefs(),
               _SheetAction(
                 icon: Icons.casino_rounded,
                 title: GameT.fa ? 'انتخاب تاس' : 'Choose dice',
@@ -642,7 +743,7 @@ Future<void> _showLudoSettings(BuildContext context, {VoidCallback? onBoard, Voi
               if (onBoard != null)
                 _SheetAction(
                   icon: Icons.grid_view_rounded,
-                  title: GameT.fa ? 'طرح صفحه' : 'Board style',
+                  title: GameT.fa ? 'صفحه بازی (طرح صفحه)' : 'Board style',
                   onTap: () {
                     Navigator.of(sheetCtx).pop();
                     onBoard();
@@ -656,7 +757,7 @@ Future<void> _showLudoSettings(BuildContext context, {VoidCallback? onBoard, Voi
               if (onChat != null)
                 _SheetAction(
                   icon: Icons.chat_bubble_rounded,
-                  title: GameT.fa ? 'چت با حریف' : 'Chat',
+                  title: GameT.fa ? 'چت' : 'Chat',
                   onTap: () {
                     Navigator.of(sheetCtx).pop();
                     onChat();
@@ -1366,6 +1467,7 @@ const double _kSeatH = 72;
 /// کارت بازیکن در گوشهٔ صفحهٔ منچ: آواتار رنگی، نام، مهره‌های رسیده؛ در نوبتِ او چشمک می‌زند و تایمر دور آواتار می‌چرخد.
 class _LudoSeatCard extends StatefulWidget {
   const _LudoSeatCard({
+    this.isMe = false,
     required this.name,
     required this.color,
     required this.home,
@@ -1385,6 +1487,7 @@ class _LudoSeatCard extends StatefulWidget {
   final int yard; // مهره‌های داخل خانهٔ شروع؛ اگر وسط بازی زیاد شود یعنی مهره‌ای خورده شده
   final bool over;
   final bool alert; // نوبتِ همین گوشی/کاربرِ انسانی است
+  final bool isMe;
 
   @override
   State<_LudoSeatCard> createState() => _LudoSeatCardState();
@@ -1466,6 +1569,7 @@ class _LudoSeatCardState extends State<_LudoSeatCard> with TickerProviderStateMi
                       decoration: BoxDecoration(color: w.color, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
                       child: Text(timed ? '${w.timeLeft}' : init, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: timed ? 17 : 18)),
                     ),
+                    if (w.isMe && !timed) _myAvatar(40, const SizedBox.shrink()),
                   ],
                 ),
               ),
@@ -1518,12 +1622,14 @@ Widget _ludoArena({
   int timeTotal = 25,
   List<int> yard = const <int>[],
   bool mine = false,
+  int meIndex = 0,
 }) {
   Widget slot(int seat) {
     final k = seats.indexOf(seat);
     if (k < 0 || k >= names.length) return const Expanded(child: SizedBox());
     return Expanded(
       child: _LudoSeatCard(
+        isMe: k == meIndex,
         name: names[k],
         color: _ludoSeatColors[seats[k]],
         home: k < home.length ? home[k] : 0,
@@ -1678,6 +1784,7 @@ class _LudoPageState extends State<LudoPage> {
   @override
   void initState() {
     super.initState();
+    LudoPrefs.load();
     SkinStore.load().then((_) {
       if (mounted) setState(() {});
     });
@@ -1797,7 +1904,7 @@ class _LudoPageState extends State<LudoPage> {
       await _doMove(i, r, gen);
       return;
     }
-    if (opts.length == 1) {
+    if (opts.length == 1 && !LudoPrefs.manual.value) {
       await Future<void>.delayed(const Duration(milliseconds: 350));
       if (!mounted || gen != _gen) return;
       await _doMove(opts.first, r, gen);
@@ -1907,13 +2014,6 @@ class _LudoPageState extends State<LudoPage> {
           iconTheme: const IconThemeData(color: gGold),
           title: Text(GameT.t('ludo'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
           actions: [
-            gameFxAction(() => setState(() {})),
-            if (isBot)
-              IconButton(
-                tooltip: GameT.fa ? 'چت' : 'Chat',
-                onPressed: _openChat,
-                icon: const Icon(Icons.chat_bubble_rounded, color: gGold),
-              ),
             IconButton(
               tooltip: GameT.fa ? 'تنظیمات' : 'Settings',
               onPressed: _openSettings,
@@ -2271,6 +2371,10 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   @override
   void initState() {
     super.initState();
+    LudoPrefs.load();
+    SkinStore.load().then((_) {
+      if (mounted) setState(() {});
+    });
     NearbyGameLink.instance.attach();
     _sub = NearbyGameLink.instance.events.stream.listen(_onEvent);
     _mesh.addListener(_onMesh);
@@ -2458,7 +2562,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       case 'lu_roll':
         if (isHost && stage == 'play' && toMe && '${m['code']}' == code && turn < ids.length && ids[turn] == from) {
           _timeouts[turn] = 0;
-          _hostRoll(turn);
+          _hostRoll(turn, manual: m['man'] == true);
         }
         break;
       case 'lu_pick':
@@ -2626,7 +2730,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     });
   }
 
-  Future<void> _hostRoll(int pl) async {
+  Future<void> _hostRoll(int pl, {bool manual = false}) async {
     if (!isHost || busy || ph != 'roll' || turn != pl || winner >= 0) return;
     final gen = _gen;
     busy = true;
@@ -2669,7 +2773,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       await _hostMove(i, r, gen);
       return;
     }
-    if (opts.length == 1) {
+    if (opts.length == 1 && !manual) {
       ph = 'shown';
       _push();
       await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -2732,9 +2836,9 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     if (ph != 'roll' || turn != me) return;
     _timeouts[me] = 0;
     if (isHost) {
-      _hostRoll(me);
+      _hostRoll(me, manual: LudoPrefs.manual.value);
     } else {
-      _send(<String, dynamic>{'g': 'lu_roll', 'to': hostUid, 'code': code});
+      _send(<String, dynamic>{'g': 'lu_roll', 'to': hostUid, 'code': code, 'man': LudoPrefs.manual.value});
     }
   }
 
@@ -2931,6 +3035,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
           timeTotal: ph == 'pick' ? 30 : 25,
           yard: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 0).length],
           mine: turn == me,
+          meIndex: me,
           board: _buildLudoBoard(w: w, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0),
         ),
         const SizedBox(height: 10),
@@ -2984,16 +3089,14 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
           iconTheme: const IconThemeData(color: gGold),
           title: Text('${GameT.t('ludo')} · ${GameT.t('nearby_title')}', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
           actions: [
-            gameFxAction(() => setState(() {})),
             IconButton(
               tooltip: GameT.fa ? 'تنظیمات' : 'Settings',
-              onPressed: () => _showLudoSettings(context),
+              onPressed: () => _showLudoSettings(
+                context,
+                onBoard: () => showSkinSheet(context, game: 'ludo', title: 'طرح صفحه منچ', names: <String>[for (final k in kLudoSkins) k.name], prices: <int>[for (final k in kLudoSkins) k.price], preview: ludoPreview, onChanged: () => setState(() {})),
+                onChat: () => setState(() => chatOn = !chatOn),
+              ),
               icon: const Icon(Icons.settings_rounded, color: gGold),
-            ),
-            IconButton(
-              tooltip: GameT.fa ? 'چت بازیکنان' : 'Player chat',
-              onPressed: () => setState(() => chatOn = !chatOn),
-              icon: Icon(chatOn ? Icons.chat_bubble_rounded : Icons.chat_bubble_outline_rounded, color: chatOn ? gGold : gMuted),
             ),
           ],
         ),
@@ -3088,6 +3191,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
   @override
   void initState() {
     super.initState();
+    LudoPrefs.load();
     NearbyGameLink.instance.attach();
     _sub = NearbyGameLink.instance.events.stream.listen(_onEvent);
     _mesh.addListener(_onMesh);
@@ -3275,7 +3379,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
       case 'sl_roll':
         if (isHost && stage == 'play' && toMe && '${m['code']}' == code && turn < ids.length && ids[turn] == from) {
           _timeouts[turn] = 0;
-          _hostRoll(turn);
+          _hostRoll(turn, manual: m['man'] == true);
         }
         break;
       case 'sl_pick':
@@ -3443,7 +3547,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
     });
   }
 
-  Future<void> _hostRoll(int pl) async {
+  Future<void> _hostRoll(int pl, {bool manual = false}) async {
     if (!isHost || busy || ph != 'roll' || turn != pl || winner >= 0) return;
     final gen = _gen;
     busy = true;
@@ -3486,7 +3590,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
       await _hostMove(i, r, gen);
       return;
     }
-    if (opts.length == 1) {
+    if (opts.length == 1 && !manual) {
       ph = 'shown';
       _push();
       await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -3550,9 +3654,9 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
     if (ph != 'roll' || turn != me) return;
     _timeouts[me] = 0;
     if (isHost) {
-      _hostRoll(me);
+      _hostRoll(me, manual: LudoPrefs.manual.value);
     } else {
-      _send(<String, dynamic>{'g': 'sl_roll', 'to': hostUid, 'code': code});
+      _send(<String, dynamic>{'g': 'sl_roll', 'to': hostUid, 'code': code, 'man': LudoPrefs.manual.value});
     }
   }
 
@@ -3733,6 +3837,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
     return Column(
       children: [
         _starChips(
+          meIndex: me,
           seats: seats,
           names: pnames,
           home: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == _sFin).length],
@@ -3805,7 +3910,6 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
           iconTheme: const IconThemeData(color: gGold),
           title: Text('${_dt('star_title')} · ${GameT.t('nearby_title')}', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 15)),
           actions: [
-            gameFxAction(() => setState(() {})),
             IconButton(
               tooltip: GameT.fa ? 'تنظیمات' : 'Settings',
               onPressed: () => _showStarSettings(
@@ -5513,6 +5617,7 @@ Future<void> _showStarSettings(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Center(child: Text(GameT.fa ? 'تنظیمات منچ' : 'Ludo settings', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
+                    const _LudoMyPrefs(),
                     label(GameT.fa ? 'نمای صفحه' : 'Board view'),
                     Row(
                       children: [
@@ -5581,6 +5686,7 @@ Widget _starChips({
   required List<int> home,
   required int turn,
   required bool over,
+  int meIndex = 0,
 }) {
   final per = (seats.length == 2 || seats.length == 4) ? 2 : 3;
   final rows = <Widget>[];
@@ -5588,7 +5694,7 @@ Widget _starChips({
     final row = <Widget>[];
     for (var k = s; k < s + per; k++) {
       if (row.isNotEmpty) row.add(const SizedBox(width: 8));
-      row.add(k < seats.length ? _diceChip(names[k], _sColors[seats[k]], '${home[k]}/4', !over && turn == k) : const Expanded(child: SizedBox()));
+      row.add(k < seats.length ? _diceChip(names[k], _sColors[seats[k]], '${home[k]}/4', !over && turn == k, isMe: k == meIndex) : const Expanded(child: SizedBox()));
     }
     if (rows.isNotEmpty) rows.add(const SizedBox(height: 8));
     rows.add(Row(children: row));
@@ -5626,6 +5732,12 @@ class _StarLudoPageState extends State<StarLudoPage> {
   bool resultReady = false;
   bool view3d = true;
   int _gen = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    LudoPrefs.load();
+  }
 
   bool get isBot => widget.mode == DiceMode.bot;
   bool get finished => winner >= 0;
@@ -5717,7 +5829,7 @@ class _StarLudoPageState extends State<StarLudoPage> {
       await _doMove(i, r, gen);
       return;
     }
-    if (opts.length == 1) {
+    if (opts.length == 1 && !LudoPrefs.manual.value) {
       await Future<void>.delayed(const Duration(milliseconds: 350));
       if (!mounted || gen != _gen) return;
       await _doMove(opts.first, r, gen);
@@ -5855,7 +5967,6 @@ class _StarLudoPageState extends State<StarLudoPage> {
           iconTheme: const IconThemeData(color: gGold),
           title: Text(_dt('star_title'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
           actions: [
-            gameFxAction(() => setState(() {})),
             IconButton(
               tooltip: GameT.fa ? 'تنظیمات' : 'Settings',
               onPressed: _openSettings,
