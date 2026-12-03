@@ -9,6 +9,7 @@ import '../../group_games/gg_lobby_page.dart';
 import '../../group_games/gg_net.dart';
 import '../../group_games/gg_types.dart';
 import 'game_economy.dart';
+import 'game_shop_sheet.dart';
 import 'game_texts.dart';
 import 'game_wheel.dart';
 
@@ -189,6 +190,10 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
           break;
         case 'orient':
           _orient(n);
+          break;
+        case 'market':
+          await showGameShop(context);
+          if (mounted) _c.runJavaScript('window.__bal&&window.__bal(${GameEconomy.balance})');
           break;
         case 'exit':
           Navigator.of(context).maybePop();
