@@ -8,6 +8,9 @@ import 'package:image_picker/image_picker.dart';
 import '../../services/offline_mesh_service.dart';
 import '../groups/group_ui.dart';
 import 'game_api.dart';
+import 'game_economy.dart';
+import 'game_shop_sheet.dart' show showGameShop;
+import 'game_wheel.dart' show WheelStore;
 import 'game_engine.dart' show BotLevel;
 import 'game_play_page.dart' show NearbyGameLink;
 import 'dice_picker.dart' show showDicePicker;
@@ -622,6 +625,68 @@ class _CrescentPainter extends CustomPainter {
   bool shouldRepaint(covariant _CrescentPainter old) => true;
 }
 
+/// نوار بالای تنظیمات: والت (موجودی سکه) و مارکت CyrusTourist.
+class _WalletMarketBar extends StatefulWidget {
+  const _WalletMarketBar();
+  @override
+  State<_WalletMarketBar> createState() => _WalletMarketBarState();
+}
+
+class _WalletMarketBarState extends State<_WalletMarketBar> {
+  final Listenable _src = Listenable.merge(<Listenable>[GameWallet.instance, WheelStore.instance]);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await GameWallet.instance.init();
+    await WheelStore.instance.load();
+    if (mounted) setState(() {});
+    await GameWallet.instance.refresh(); // بدون اینترنت، آخرین موجودیِ ذخیره‌شده نمایش داده می‌شود
+  }
+
+  Widget _tile(IconData icon, String title, String sub, VoidCallback onTap) => Expanded(
+        child: Material(
+          color: gBg,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: gGold)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              child: Column(
+                children: [
+                  Icon(icon, color: gGold, size: 26),
+                  const SizedBox(height: 4),
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12.5)),
+                  const SizedBox(height: 2),
+                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: gMuted, fontWeight: FontWeight.w700, fontSize: 12)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: AnimatedBuilder(
+          animation: _src,
+          builder: (_, __) => Row(
+            children: [
+              _tile(Icons.account_balance_wallet_rounded, GameT.fa ? 'والت CyrusTourist' : 'CyrusTourist Wallet', '🪙 ${GameEconomy.balance}', _load),
+              const SizedBox(width: 8),
+              _tile(Icons.storefront_rounded, GameT.fa ? 'مارکت CyrusTourist' : 'CyrusTourist Market', GameT.fa ? 'خرید با سکه' : 'Buy with coins', () => showGameShop(context)),
+            ],
+          ),
+        ),
+      );
+}
+
 /// دو تنظیم شخصی: روش حرکت مهره (خودکار/دستی) و انتخاب عکس یا ایموجی.
 class _LudoMyPrefs extends StatelessWidget {
   const _LudoMyPrefs();
@@ -734,6 +799,7 @@ Future<void> _showLudoSettings(BuildContext context, {VoidCallback? onBoard, Voi
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Center(child: Text(GameT.fa ? 'تنظیمات منچ' : 'Ludo settings', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
+              const _WalletMarketBar(),
               const _LudoMyPrefs(),
               _SheetAction(
                 icon: Icons.casino_rounded,
@@ -5617,6 +5683,7 @@ Future<void> _showStarSettings(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Center(child: Text(GameT.fa ? 'تنظیمات منچ' : 'Ludo settings', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
+                    const _WalletMarketBar(),
                     const _LudoMyPrefs(),
                     label(GameT.fa ? 'نمای صفحه' : 'Board view'),
                     Row(
