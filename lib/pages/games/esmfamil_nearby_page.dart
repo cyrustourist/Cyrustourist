@@ -34,7 +34,8 @@ class EsmFamilNearbyPage extends StatefulWidget {
 
 class _EsmFamilNearbyPageState extends State<EsmFamilNearbyPage> {
   static const List<int> _caps = <int>[2, 3, 4, 6];
-  static const List<int> _times = <int>[30, 60, 90];
+  static const List<int> _times = <int>[30, 60, 90, 120];
+  static const List<int> _rounds = <int>[5, 10, 20, 31]; // ۳۱ = به تعداد حروف الفبا
 
   final OfflineMeshService _mesh = OfflineMeshService.instance;
   final Random _rnd = Random();
@@ -50,6 +51,7 @@ class _EsmFamilNearbyPageState extends State<EsmFamilNearbyPage> {
   String hostUid = '';
   int cap = 4;
   int time = 60;
+  int rounds = 10;
   final List<String> ids = <String>[];
   final List<String> pnames = <String>[];
   final Map<String, _EfRoom> rooms = <String, _EfRoom>{};
@@ -181,6 +183,7 @@ class _EsmFamilNearbyPageState extends State<EsmFamilNearbyPage> {
               joined = true;
               cap = (m['cap'] as num?)?.toInt() ?? cap;
               time = (m['tm'] as num?)?.toInt() ?? time;
+              rounds = (m['rd'] as num?)?.toInt() ?? rounds;
             });
             if (m['go'] == true) _openGame();
           }
@@ -200,7 +203,7 @@ class _EsmFamilNearbyPageState extends State<EsmFamilNearbyPage> {
   }
 
   void _sendRoster({bool go = false}) {
-    _send(<String, dynamic>{'g': 'ef_ros', 'code': code, 'ids': ids, 'names': pnames, 'cap': cap, 'tm': time, 'go': go});
+    _send(<String, dynamic>{'g': 'ef_ros', 'code': code, 'ids': ids, 'names': pnames, 'cap': cap, 'tm': time, 'rd': rounds, 'go': go});
   }
 
   // ---------------------------------------------------------------- لابی
@@ -282,7 +285,7 @@ class _EsmFamilNearbyPageState extends State<EsmFamilNearbyPage> {
   void _webReady() {
     if (_ready || !mounted) return;
     _ready = true;
-    final init = jsonEncode(<String, dynamic>{'me': me < 0 ? 0 : me, 'host': isHost, 'names': pnames, 'time': time});
+    final init = jsonEncode(<String, dynamic>{'me': me < 0 ? 0 : me, 'host': isHost, 'names': pnames, 'time': time, 'rounds': rounds});
     _c?.runJavaScript('window.netInit($init)');
     for (final q in _queue) {
       _c?.runJavaScript(q);
@@ -421,6 +424,7 @@ class _EsmFamilNearbyPageState extends State<EsmFamilNearbyPage> {
         if (_mesh.running) ...[
           _chips(_x('ظرفیت بازی', 'Players'), _caps, cap, (v) => _x('$v نفره', '$v players'), (v) => setState(() => cap = v)),
           _chips(_x('زمان هر دور', 'Time per round'), _times, time, (v) => _x('$v ثانیه', '$v s'), (v) => setState(() => time = v)),
+          _chips(_x('تعداد دور', 'Rounds'), _rounds, rounds, (v) => v == 31 ? _x('همهٔ حروف (۳۱)', 'All letters (31)') : _x('$v دور', '$v rounds'), (v) => setState(() => rounds = v)),
           _bigButton(Icons.add_circle_rounded, _x('ساخت بازی (میزبان)', 'Host a game'), _createGame),
           _bigButton(Icons.login_rounded, _x('پیوستن به بازی', 'Join a game'), _openJoin),
         ],
@@ -448,7 +452,7 @@ class _EsmFamilNearbyPageState extends State<EsmFamilNearbyPage> {
         for (var i = 0; i < cap; i++)
           i < pnames.length ? _row(pnames[i], crown: i == 0) : _row(_x('منتظر بازیکن…', 'Waiting for a player…'), empty: true),
         const SizedBox(height: 6),
-        Text(_x('کد بازی: $code · ${time} ثانیه برای هر دور', 'Game code: $code · $time s per round'), textAlign: TextAlign.center, style: const TextStyle(color: gMuted, fontSize: 12)),
+        Text(_x('کد بازی: $code · ${time} ثانیه برای هر دور · $rounds دور', 'Game code: $code · $time s per round · $rounds rounds'), textAlign: TextAlign.center, style: const TextStyle(color: gMuted, fontSize: 12)),
         const SizedBox(height: 10),
         _bigButton(
           Icons.play_arrow_rounded,
