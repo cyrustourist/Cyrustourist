@@ -29,6 +29,9 @@ class HokmNet {
   bool started = false;
   bool joined = false;
   int _lastHost = 0;
+  Timer? _profT;
+  String _sentName = '';
+  String _sentAv = '';
 
   HokmMatch? match; // فقط میزبان
 
@@ -47,6 +50,9 @@ class HokmNet {
     NearbyGameLink.instance.attach();
     _sub = NearbyGameLink.instance.events.stream.listen(_onMsg);
     _tick = Timer.periodic(const Duration(milliseconds: 1500), (_) => _every());
+    _sentName = HokmPrefs.instance.name;
+    _sentAv = HokmPrefs.instance.avatar;
+    HokmPrefs.instance.addListener(_prefsChanged);
     if (isHost) {
       seats[0] = <String, String>{'uid': myUid, 'name': HokmPrefs.instance.name, 'avatar': HokmPrefs.instance.avatar};
       mySeat = 0;
@@ -72,11 +78,38 @@ class HokmNet {
         _send(<String, dynamic>{'t': 'leave'});
       }
     }
+    HokmPrefs.instance.removeListener(_prefsChanged);
+    _profT?.cancel();
     _tick?.cancel();
     _joinTick?.cancel();
     _sub?.cancel();
     match?.destroy();
     NearbyGameLink.instance.detach();
+  }
+
+  /// نام یا عکس در تنظیمات عوض شد: ذخیره می‌شود و بدون خروج از بازی برای بقیه هم به‌روز می‌شود.
+  void _prefsChanged() {
+    _profT?.cancel();
+    _profT = Timer(const Duration(milliseconds: 700), () {
+      final p = HokmPrefs.instance;
+      if (p.name == _sentName && p.avatar == _sentAv) return;
+      _sentName = p.name;
+      _sentAv = p.avatar;
+      if (isHost) {
+        seats[0] = <String, String>{'uid': myUid, 'name': p.name, 'avatar': p.avatar};
+        final m = match;
+        if (started && m != null) {
+          m.players[0]
+            ..name = p.name
+            ..avatar = p.avatar;
+          _hostChanged();
+        } else {
+          _shareLobby();
+        }
+      } else if (joined) {
+        _send(<String, dynamic>{'t': 'prof', 'name': p.name, 'avatar': p.avatar});
+      }
+    });
   }
 
   void _send(Map<String, dynamic> m) {
@@ -184,7 +217,8 @@ class HokmNet {
       case 'join':
         var s = i;
         final name = '${m['name'] ?? 'بازیکن'}';
-        final av = '${m['avatar'] ?? '0'}';
+        var av = '${m['avatar'] ?? '0'}';
+        if (av.length > 12000) av = '0';
         if (s < 0) {
           if (started) {
             _send(<String, dynamic>{'t': 'busy', 'to': from});
@@ -208,6 +242,24 @@ class HokmNet {
           _send(<String, dynamic>{'t': 'view', 'to': from, 'v': match!.view(s)});
         } else {
           _shareLobby();
+        }
+        break;
+      case 'prof':
+        if (i > 0) {
+          final nm0 = '${m['name'] ?? ''}'.trim();
+          final nm = nm0.isEmpty ? (seats[i]!['name'] ?? 'بازیکن') : (nm0.length > 16 ? nm0.substring(0, 16) : nm0);
+          var av = '${m['avatar'] ?? '0'}';
+          if (av.length > 12000) av = seats[i]!['avatar'] ?? '0';
+          seats[i] = <String, String>{'uid': from, 'name': nm, 'avatar': av};
+          final mt = match;
+          if (started && mt != null) {
+            mt.players[i]
+              ..name = nm
+              ..avatar = av;
+            _hostChanged();
+          } else {
+            _shareLobby();
+          }
         }
         break;
       case 'seat':
