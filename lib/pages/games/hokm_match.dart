@@ -371,6 +371,18 @@ class HokmMatch {
     }
   }
 
+  /// پیوستن در میانه‌ی بازی: انسان جای ربات (یا صندلی قطع‌شده) را با همان ورق‌های موجود می‌گیرد.
+  void takeOver(int seat, String uid, String name, String avatar) {
+    final p = players[seat];
+    p
+      ..bot = false
+      ..uid = uid
+      ..name = name
+      ..avatar = avatar
+      ..conn = true;
+    _bump();
+  }
+
   // ------------------------------------------------------------ نمای هر بازیکن
   /// وضعیتی که برای صندلی [seat] فرستاده می‌شود (فقط کارت‌های خودش).
   Map<String, dynamic> view(int seat) => <String, dynamic>{
