@@ -81,6 +81,17 @@ class GgNet {
   }
 
   void _send(Map<String, dynamic> m) {
+    // بعد از شروع مسابقه، پیام‌های میزبان (وضعیت بازی و ضربان) جداگانه فقط برای بازیکنان فرستاده می‌شود،
+    // نه برای همهٔ گوشی‌های اطراف؛ بدون سیل و رله‌ی بی‌جا. اگر بازیکنی مستقیم وصل نباشد، خود شبکه رله می‌کند.
+    final t = m['t'];
+    if (isHost && started && m['to'] == null && (t == 'ping' || t == 'rel')) {
+      for (var i = 1; i < maxPlayers; i++) {
+        final s = seats[i];
+        if (s == null) continue;
+        NearbyGameLink.instance.send(<String, dynamic>{'g': 'gg', 'gm': game, 'room': room, ...m, 'to': s['uid']});
+      }
+      return;
+    }
     NearbyGameLink.instance.send(<String, dynamic>{'g': 'gg', 'gm': game, 'room': room, ...m});
   }
 
