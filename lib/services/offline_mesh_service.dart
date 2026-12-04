@@ -534,6 +534,7 @@ class OfflineMeshService extends ChangeNotifier {
     _watchTimer?.cancel();
     _watchTimer = null;
     _fails.clear();
+    _rate.clear();
     _known.clear();
     await _stopForeground();
     unawaited(_netLock(false));
@@ -708,6 +709,7 @@ class OfflineMeshService extends ChangeNotifier {
   }
 
   void _onDisc(String id) {
+    _rate.remove(id);
     peers.remove(id);
     _pending.remove(id);
     notifyListeners();
@@ -729,6 +731,7 @@ class OfflineMeshService extends ChangeNotifier {
       return;
     }
     if (p.type != PayloadType.BYTES || p.bytes == null) return;
+    if (!_allowPayload(fromEndpoint, p.bytes!.length)) return;
     try {
       final m = jsonDecode(utf8.decode(p.bytes!)) as Map<String, dynamic>;
       if (m['img'] != null) {
@@ -761,6 +764,8 @@ class OfflineMeshService extends ChangeNotifier {
       // فرستنده خودش این پیام را دارد؛ هنگام وصل‌شدن دوباره‌ی او نباید همه‌ی پیام‌های قبلی را دوباره برایش بفرستیم
       _noteDelivered(fromEndpoint, id);
       if (!_markSeen(id)) return;
+      m['t'] = _cap(m['t'], 2000);
+      m['n'] = _cap(m['n'], 40);
       final msg = OfflineMsg(
         id: id,
         uid: '${m['u']}',
@@ -795,6 +800,18 @@ class OfflineMeshService extends ChangeNotifier {
   void _onTransfer(dynamic u) {
     try {
       final int pid = u.id as int;
+      final int total = (u.totalBytes as num?)?.toInt() ?? 0;
+      if (total > _maxFileBytes) {
+        // فایل خیلی بزرگ: دریافت لغو می‌شود تا حافظهٔ گوشی پر نشود
+        try {
+          Nearby().cancelPayload(pid);
+        } catch (_) {}
+        _fileUris.remove(pid);
+        _fileMeta.remove(pid);
+        _fileDone.remove(pid);
+        _fileFrom.remove(pid);
+        return;
+      }
       final st = '${u.status}';
       if (st.contains('SUCCESS')) {
         _fileDone.add(pid);
@@ -940,6 +957,28 @@ class OfflineMeshService extends ChangeNotifier {
     if (messages.length > _maxHistory) messages.removeRange(0, messages.length - _maxHistory);
     if (!m.mine && _isMyDm(m.room) && activeRoom != m.room) unread[m.room] = (unread[m.room] ?? 0) + 1;
     notifyListeners();
+  }
+
+  // سقف‌های دریافت: جلوگیری از سیل پیام و پر شدن حافظه توسط یک گوشی همسایه
+  static const int _maxBytesPayload = 64 * 1024; // پیام متنی/بازی هرگز به این بزرگی نیست
+  static const int _maxPerSecond = 150; // بازی بلادرنگ ≈ ۲۰ تا ۴۰ پیام در ثانیه است
+  static const int _maxFileBytes = 8 * 1024 * 1024; // عکس کوچک‌شده و پیام صوتی خیلی کمتر از این‌اند
+  final Map<String, List<int>> _rate = <String, List<int>>{}; // endpoint → [شروع پنجره، تعداد]
+
+  bool _allowPayload(String ep, int len) {
+    if (len > _maxBytesPayload) return false;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final r = _rate.putIfAbsent(ep, () => <int>[now, 0]);
+    if (now - r[0] >= 1000) {
+      r[0] = now;
+      r[1] = 0;
+    }
+    return ++r[1] <= _maxPerSecond;
+  }
+
+  String _cap(Object? v, int n) {
+    final s = '${v ?? ''}';
+    return s.length > n ? s.substring(0, n) : s;
   }
 
   void _broadcast(Uint8List bytes, {String? except}) {
