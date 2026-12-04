@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -452,7 +453,7 @@ class _CenterDieState extends State<_CenterDie> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final s = widget.size;
-    final dieS = s * 0.42;
+    final dieS = s * 0.86;
     return SizedBox(
       width: s,
       height: s,
@@ -470,27 +471,27 @@ class _CenterDieState extends State<_CenterDie> with TickerProviderStateMixin {
                 children: [
                   Positioned.fill(child: CustomPaint(painter: _CrescentPainter(color: widget.color, pawns: widget.pawns, glow: glow))),
                   Transform.translate(
-                    offset: Offset(0, s * 0.045),
-                    child: Transform.rotate(
-                      angle: widget.rolling ? sin(_spin.value * 2 * pi) * 0.45 : 0,
-                      child: AnimatedScale(
-                        scale: widget.rolling ? 1.14 : 1.0,
-                        duration: const Duration(milliseconds: 120),
-                        child: Container(
-                          width: dieS,
-                          height: dieS,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(dieS * 0.22),
-                            boxShadow: <BoxShadow>[
-                              const BoxShadow(color: Color(0x88000000), blurRadius: 6, offset: Offset(0, 2)),
-                              if (widget.enabled || widget.active) BoxShadow(color: (widget.enabled ? const Color(0xffffd23f) : widget.color).withAlpha((200 * glow).round()), blurRadius: dieS * 0.55, spreadRadius: dieS * 0.05),
-                            ],
-                          ),
-                          child: ValueListenableBuilder<String>(
+                    offset: Offset(0, s * 0.08),
+                    child: SizedBox(
+                      width: dieS,
+                      height: dieS,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          if (widget.enabled || widget.active)
+                            Container(
+                              width: dieS * 0.62,
+                              height: dieS * 0.62,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                boxShadow: <BoxShadow>[BoxShadow(color: (widget.enabled ? const Color(0xffffd23f) : widget.color).withAlpha((200 * glow).round()), blurRadius: dieS * 0.5, spreadRadius: dieS * 0.04)],
+                              ),
+                            ),
+                          ValueListenableBuilder<String>(
                             valueListenable: DiceSkins.current,
-                            builder: (_, __, ___) => CustomPaint(painter: _DiePainter(widget.die)),
+                            builder: (_, __, ___) => CustomPaint(size: Size(dieS, dieS), painter: _Die3DPainter(widget.die, widget.rolling ? _spin.value : -1)),
                           ),
-                        ),
+                        ],
                       ),
                     ),
                   ),
@@ -1354,9 +1355,15 @@ const Color _ludoRed = Color(0xffe8453c);
 const Color _ludoGreen = Color(0xff3fae49);
 const Color _ludoYellow = Color(0xfff6c445);
 const Color _ludoBlue = Color(0xff2f8fe8);
-const List<Offset> _yardSlots = <Offset>[Offset(2, 2), Offset(4, 2), Offset(2, 4), Offset(4, 4)];
 const List<Color> _ludoSeatColors = <Color>[_ludoRed, _ludoGreen, _ludoYellow, _ludoBlue];
 const List<Offset> _yardOrigins = <Offset>[Offset(0, 0), Offset(9, 0), Offset(9, 9), Offset(0, 9)];
+
+/// جای مهره‌های خانه: یک ستون عمودی کنار لبهٔ بیرونیِ خانهٔ رنگی (مثل بازی‌های حرفه‌ای)
+Offset _yardSlot(int c, int i) {
+  final o = _yardOrigins[c];
+  final left = c == 0 || c == 3;
+  return Offset(o.dx + (left ? 1.2 : 4.8), o.dy + 1.1 + i * 1.3);
+}
 
 /// منطق منچ ۲ تا ۴ نفره. هر بازیکن یک «صندلی» رنگی دارد: ۰ قرمز، ۱ سبز، ۲ زرد، ۳ آبی (ساعتگرد).
 /// پیشروی p: ۰ = در خانه، ۱..۵۱ = مسیر اصلی، ۵۲..۵۶ = ستون پایانی، ۵۷ = رسیده به مرکز.
@@ -1497,8 +1504,7 @@ class _Ludo {
   static Offset unit(List<int> seats, int pl, int i, int p) {
     final c = seats[pl];
     if (p == 0) {
-      final o = _yardOrigins[c];
-      return Offset(o.dx + _yardSlots[i].dx, o.dy + _yardSlots[i].dy);
+      return _yardSlot(c, i);
     }
     if (p <= 51) {
       final cell = track[trackIndex(c, p)];
@@ -1531,6 +1537,358 @@ class _Ludo {
   }
 }
 
+
+// ================================================================= ظاهر منچ: مهرهٔ شطرنجی ۳بعدی، تاس مکعبی، فروشگاه مهره
+
+const List<Color> _kLookColors = <Color>[
+  Color(0xffe53935), Color(0xfffb8c00), Color(0xfffdd835), Color(0xff43a047), Color(0xff00acc1),
+  Color(0xff1e88e5), Color(0xff8e24aa), Color(0xffec407a), Color(0xffeceff1), Color(0xff37474f),
+];
+const List<String> _kLookColorFa = <String>['رنگ جایگاه', 'قرمز', 'نارنجی', 'زرد', 'سبز', 'فیروزه‌ای', 'آبی', 'بنفش', 'صورتی', 'سفید', 'مشکی'];
+const List<String> _kLookColorEn = <String>['Seat colour', 'Red', 'Orange', 'Yellow', 'Green', 'Teal', 'Blue', 'Purple', 'Pink', 'White', 'Black'];
+const List<String> _kFrameFa = <String>['بدون قاب', 'نقره‌ای', 'مسی', 'طلایی'];
+const List<String> _kFrameEn = <String>['None', 'Silver', 'Copper', 'Gold'];
+const List<Color?> _kFrameCols = <Color?>[null, Color(0xffcfd8dc), Color(0xffc8742e), Color(0xffffc83d)];
+
+/// 0 = رنگ خودِ جایگاه؛ ۱ تا ۱۰ = رنگِ دلخواهِ من (فقط روی همین گوشی)
+final ValueNotifier<int> _lookColor = ValueNotifier<int>(0);
+final ValueNotifier<int> _lookFrame = ValueNotifier<int>(0);
+
+Future<void> _lookLoad() async {
+  await SkinStore.load();
+  _lookColor.value = SkinStore.idx('ludo_color', _kLookColors.length + 1);
+  _lookFrame.value = SkinStore.idx('ludo_frame', _kFrameCols.length);
+  await _starPawnLoad();
+}
+
+Color _myPieceColor(Color seat) => _lookColor.value == 0 ? seat : _kLookColors[_lookColor.value - 1];
+
+/// مهرهٔ شطرنجیِ سه‌بعدی (همان شکل‌های مهرهٔ منچ ستاره‌ای) روی تختهٔ منچ.
+class _LudoPiecePainter extends CustomPainter {
+  const _LudoPiecePainter(this.style, this.color, this.frame, this.glow, this.d);
+  final int style;
+  final Color color;
+  final int frame;
+  final bool glow;
+  final double d;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final base = Offset(size.width / 2, size.height - d * 0.24);
+    if (glow) {
+      canvas.drawOval(
+        Rect.fromCenter(center: base, width: d * 1.5, height: d * 0.7),
+        Paint()
+          ..color = const Color(0xffffd23f)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, d * 0.28),
+      );
+    }
+    canvas.drawOval(
+      Rect.fromCenter(center: base + Offset(0, d * 0.05), width: d * 1.05, height: d * 0.4),
+      Paint()
+        ..color = const Color(0x66000000)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, d * 0.07),
+    );
+    final fc = (frame > 0 && frame < _kFrameCols.length) ? _kFrameCols[frame] : null;
+    if (fc != null) {
+      canvas.drawOval(
+        Rect.fromCenter(center: base, width: d * 1.28, height: d * 0.52),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = max(1.5, d * 0.1)
+          ..color = fc,
+      );
+    }
+    _paintPawnShape(canvas, style, color, (z) => Offset(base.dx, base.dy - z * d * 0.92), d, 0.38, 1.0);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LudoPiecePainter o) => o.style != style || o.color != color || o.frame != frame || o.glow != glow || o.d != d;
+}
+
+Widget _ludoPiece(Color c, double d, {bool glow = false, int frame = 0}) {
+  return ValueListenableBuilder<int>(
+    valueListenable: _starPawn,
+    builder: (_, st, __) => SizedBox(
+      width: d,
+      height: d,
+      child: OverflowBox(
+        alignment: Alignment.bottomCenter,
+        minWidth: 0,
+        minHeight: 0,
+        maxWidth: d * 1.5,
+        maxHeight: d * 2.35,
+        child: CustomPaint(size: Size(d * 1.5, d * 2.35), painter: _LudoPiecePainter(st, c, frame, glow, d)),
+      ),
+    ),
+  );
+}
+
+/// تاس مکعبیِ سه‌بعدی؛ spin منفی = ساکن (عدد روبه‌رو)، ۰ تا ۱ = در حال غلتیدن.
+class _Die3DPainter extends CustomPainter {
+  const _Die3DPainter(this.v, this.spin);
+  final int v;
+  final double spin;
+
+  // مقدار، نرمال، محور u و محور v هر وجه (جمع وجه‌های مقابل ۷ است)
+  static const List<List<double>> _f = <List<double>>[
+    <double>[1, 0, 0, 1, 1, 0, 0, 0, 1, 0],
+    <double>[6, 0, 0, -1, -1, 0, 0, 0, 1, 0],
+    <double>[3, 1, 0, 0, 0, 0, -1, 0, 1, 0],
+    <double>[4, -1, 0, 0, 0, 0, 1, 0, 1, 0],
+    <double>[2, 0, 1, 0, 1, 0, 0, 0, 0, -1],
+    <double>[5, 0, -1, 0, 1, 0, 0, 0, 0, 1],
+  ];
+
+  static List<double> _mul(List<double> a, List<double> b) {
+    final r = List<double>.filled(9, 0);
+    for (var i = 0; i < 3; i++) {
+      for (var j = 0; j < 3; j++) {
+        var s = 0.0;
+        for (var k = 0; k < 3; k++) {
+          s += a[i * 3 + k] * b[k * 3 + j];
+        }
+        r[i * 3 + j] = s;
+      }
+    }
+    return r;
+  }
+
+  static List<double> _rx(double a) => <double>[1, 0, 0, 0, cos(a), -sin(a), 0, sin(a), cos(a)];
+  static List<double> _ry(double a) => <double>[cos(a), 0, sin(a), 0, 1, 0, -sin(a), 0, cos(a)];
+
+  static List<double> _ap(List<double> m, double x, double y, double z) =>
+      <double>[m[0] * x + m[1] * y + m[2] * z, m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] * y + m[8] * z];
+
+  static List<double> _front(int v) {
+    switch (v) {
+      case 6:
+        return _ry(pi);
+      case 3:
+        return _ry(-pi / 2);
+      case 4:
+        return _ry(pi / 2);
+      case 2:
+        return _rx(pi / 2);
+      case 5:
+        return _rx(-pi / 2);
+      default:
+        return <double>[1, 0, 0, 0, 1, 0, 0, 0, 1];
+    }
+  }
+
+  static List<Offset> _pips(int v) {
+    const a = -0.5, b = 0.0, c = 0.5;
+    switch (v) {
+      case 1:
+        return const <Offset>[Offset(b, b)];
+      case 2:
+        return const <Offset>[Offset(a, a), Offset(c, c)];
+      case 3:
+        return const <Offset>[Offset(a, a), Offset(b, b), Offset(c, c)];
+      case 4:
+        return const <Offset>[Offset(a, a), Offset(c, a), Offset(a, c), Offset(c, c)];
+      case 5:
+        return const <Offset>[Offset(a, a), Offset(c, a), Offset(b, b), Offset(a, c), Offset(c, c)];
+      default:
+        return const <Offset>[Offset(a, a), Offset(c, a), Offset(a, b), Offset(c, b), Offset(a, c), Offset(c, c)];
+    }
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sk = DiceSkins.skin;
+    final a = size.width;
+    final cx = a / 2;
+    final cy = a * 0.47;
+    final k = a / 3.3;
+    var m = _mul(_rx(-0.5), _ry(-0.62));
+    if (spin >= 0) m = _mul(m, _mul(_rx(spin * 2 * pi), _ry(spin * 4 * pi)));
+    m = _mul(m, _front(v));
+    Offset proj(List<double> p) {
+      final s = 6.0 / (6.0 - p[2]);
+      return Offset(cx + p[0] * k * s, cy + p[1] * k * s);
+    }
+
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, a * 0.92), width: a * 0.66, height: a * 0.14),
+      Paint()
+        ..color = const Color(0x77000000)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, a * 0.04),
+    );
+    const ln = 0.5774;
+    for (final f in _f) {
+      final nr = _ap(m, f[1], f[2], f[3]);
+      if (nr[2] <= 0.02) continue;
+      final pts = <Offset>[];
+      for (final uv in const <List<double>>[<double>[-1, -1], <double>[1, -1], <double>[1, 1], <double>[-1, 1]]) {
+        pts.add(proj(_ap(m, f[1] + f[4] * uv[0] + f[7] * uv[1], f[2] + f[5] * uv[0] + f[8] * uv[1], f[3] + f[6] * uv[0] + f[9] * uv[1])));
+      }
+      final path = Path()..addPolygon(pts, true);
+      final lit = ((-nr[0] * 0.4 - nr[1] * 0.6 + nr[2] * 0.7) * ln * 1.4).clamp(0.0, 1.0);
+      final shaded = Color.lerp(Color.lerp(sk.face, Colors.black, 0.45), Color.lerp(sk.face, Colors.white, 0.3), lit) ?? sk.face;
+      canvas.drawPath(path, Paint()..color = shaded);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = a * 0.045
+          ..strokeJoin = StrokeJoin.round
+          ..color = shaded,
+      );
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = a * 0.01
+          ..color = sk.edge.withAlpha(150),
+      );
+      final cp = proj(_ap(m, f[1], f[2], f[3]));
+      final up = proj(_ap(m, f[1] + f[4], f[2] + f[5], f[3] + f[6])) - cp;
+      final vp = proj(_ap(m, f[1] + f[7], f[2] + f[8], f[3] + f[9])) - cp;
+      canvas.save();
+      canvas.transform(Float64List.fromList(<double>[up.dx, up.dy, 0, 0, vp.dx, vp.dy, 0, 0, 0, 0, 1, 0, cp.dx, cp.dy, 0, 1]));
+      for (final o in _pips(f[0].toInt())) {
+        canvas.drawCircle(o, 0.16, Paint()..color = sk.pip);
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _Die3DPainter o) => o.v != v || o.spin != spin;
+}
+
+Future<void> _showPieceShop(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: const Color(0xff4a2216),
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (_) => const _PieceShopSheet(),
+  );
+}
+
+/// فروشگاه/انتخاب مهره: شکل، رنگ و قاب؛ فقط روی همین گوشی ذخیره و نمایش داده می‌شود.
+class _PieceShopSheet extends StatelessWidget {
+  const _PieceShopSheet();
+
+  Widget _row(String title, int count, int cur, void Function(int) on, Widget Function(int i) item) {
+    int wrap(int i) => ((i % count) + count) % count;
+    Widget cell(int i, bool sel) => GestureDetector(
+          onTap: () => on(i),
+          child: Container(
+            width: 66,
+            height: 66,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: sel ? const Color(0x33ffd23f) : Colors.transparent,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: sel ? gGold : Colors.transparent, width: 2),
+            ),
+            child: item(i),
+          ),
+        );
+    Widget arrow(IconData ic, int d) => IconButton(onPressed: () => on(wrap(cur + d)), icon: Icon(ic, color: gGold, size: 34));
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+      decoration: BoxDecoration(color: const Color(0x55000000), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x66e3a93b))),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 3),
+            decoration: BoxDecoration(color: const Color(0xff6d3a22), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xffe3a93b))),
+            child: Text(title, style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 13)),
+          ),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                arrow(Icons.chevron_left_rounded, -1),
+                cell(wrap(cur - 1), false),
+                cell(cur, true),
+                cell(wrap(cur + 1), false),
+                arrow(Icons.chevron_right_rounded, 1),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fa = GameT.fa;
+    return Directionality(
+      textDirection: gDir,
+      child: SafeArea(
+        child: AnimatedBuilder(
+          animation: Listenable.merge(<Listenable>[_starPawn, _lookColor, _lookFrame]),
+          builder: (_, __) {
+            final seat = _ludoSeatColors[0];
+            final col = _lookColor.value == 0 ? seat : _kLookColors[_lookColor.value - 1];
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(fa ? 'فروشگاه مهره' : 'Piece shop', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 18)),
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 150,
+                    height: 150,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xff1e88c8),
+                      border: Border.all(color: const Color(0xfff29a3a), width: 8),
+                      boxShadow: const <BoxShadow>[BoxShadow(color: Color(0x88000000), blurRadius: 12, offset: Offset(0, 4))],
+                    ),
+                    child: ClipOval(child: CustomPaint(size: const Size(134, 134), painter: _LudoPiecePainter(_starPawn.value, col, _lookFrame.value, false, 58))),
+                  ),
+                  _row(fa ? 'مهره' : 'Piece', _kPawnCount, _starPawn.value, (i) {
+                    _starPawn.value = i;
+                    SkinStore.set('star_pawn', i);
+                  }, (i) => SizedBox(width: 46, height: 58, child: CustomPaint(painter: _LudoPiecePainter(i, col, 0, false, 27)))),
+                  _row(fa ? 'رنگ مهره' : 'Colour', _kLookColors.length + 1, _lookColor.value, (i) {
+                    _lookColor.value = i;
+                    SkinStore.set('ludo_color', i);
+                  }, (i) {
+                    if (i == 0) {
+                      return Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2), gradient: const SweepGradient(colors: <Color>[_ludoRed, _ludoGreen, _ludoYellow, _ludoBlue, _ludoRed])),
+                      );
+                    }
+                    return Container(width: 38, height: 38, decoration: BoxDecoration(shape: BoxShape.circle, color: _kLookColors[i - 1], border: Border.all(color: Colors.white, width: 2)));
+                  }),
+                  _row(fa ? 'قاب' : 'Frame', _kFrameCols.length, _lookFrame.value, (i) {
+                    _lookFrame.value = i;
+                    SkinStore.set('ludo_frame', i);
+                  }, (i) {
+                    final c = _kFrameCols[i];
+                    if (c == null) return const Icon(Icons.block_rounded, color: gGold, size: 34);
+                    return Container(width: 40, height: 40, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c, width: 6)));
+                  }),
+                  const SizedBox(height: 12),
+                  Text(
+                    '${fa ? _kLookColorFa[_lookColor.value] : _kLookColorEn[_lookColor.value]} · ${fa ? _kFrameFa[_lookFrame.value] : _kFrameEn[_lookFrame.value]} · ${fa ? _kPawnFa[_starPawn.value] : _kPawnEn[_starPawn.value]}',
+                    style: const TextStyle(color: gGold, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(fa ? 'انتخاب شد؛ فقط روی همین گوشی دیده می‌شود' : 'Saved; shown on this phone only', style: const TextStyle(color: gMuted, fontSize: 12)),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
 
 /// مهرهٔ براق منچ
 Widget _pawn(Color c, double d, {bool glow = false}) {
@@ -1568,7 +1926,7 @@ List<int> _ludoSeats(int n) {
   return <int>[0, 2];
 }
 
-const double _kSeatH = 72;
+const double _kSeatH = 124;
 
 /// کارت بازیکن در گوشهٔ صفحهٔ منچ: آواتار رنگی، نام، مهره‌های رسیده؛ در نوبتِ او چشمک می‌زند و تایمر دور آواتار می‌چرخد.
 class _LudoSeatCard extends StatefulWidget {
@@ -1584,8 +1942,12 @@ class _LudoSeatCard extends StatefulWidget {
     required this.over,
     required this.alert,
     this.avatar = '',
+    this.left = true,
+    this.onBadge,
   });
   final String avatar;
+  final bool left;
+  final VoidCallback? onBadge; // فقط روی کارت خودم: باز کردن فروشگاه مهره
   final String name;
   final Color color;
   final int home;
@@ -1646,69 +2008,84 @@ class _LudoSeatCardState extends State<_LudoSeatCard> with TickerProviderStateMi
         final t = _c.value;
         final hit = _s.isAnimating;
         final sh = hit ? sin(_s.value * pi * 7) * 7 * (1 - _s.value) : 0.0;
+        final ring = hit ? const Color(0xffff4d5a) : (w.active ? Color.lerp(w.color, gGold, t)! : const Color(0xffe3a93b));
         return Transform.translate(
           offset: Offset(sh, 0),
-          child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          decoration: BoxDecoration(
-            color: Color.lerp(gPanel, w.color.withAlpha(110), w.active ? t : 0.0),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: hit ? const Color(0xffff4d5a) : (w.active ? Color.lerp(w.color, gGold, t)! : gLine), width: (w.active || hit) ? 2.6 : 1),
-            boxShadow: w.active ? <BoxShadow>[BoxShadow(color: w.color.withAlpha((80 + 120 * t).round()), blurRadius: 8 + 10 * t)] : const <BoxShadow>[],
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 50,
-                height: 50,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    if (timed)
-                      SizedBox(
-                        width: 50,
-                        height: 50,
-                        child: CircularProgressIndicator(value: f, strokeWidth: 4, backgroundColor: gLine, color: low ? const Color(0xffff6b6b) : gGold),
+          child: Align(
+            alignment: w.left ? Alignment.centerLeft : Alignment.centerRight,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 84,
+                  height: 84,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Container(
+                        width: 84,
+                        height: 84,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: <Color>[Color(0xfff7c65a), Color(0xffb8721d)]),
+                          border: Border.all(color: ring, width: (w.active || hit) ? 3.4 : 2),
+                          boxShadow: <BoxShadow>[BoxShadow(color: (w.active ? w.color : Colors.black).withAlpha(w.active ? (90 + 110 * t).round() : 90), blurRadius: w.active ? 10 + 10 * t : 6)],
+                        ),
                       ),
-                    Container(
-                      width: 40,
-                      height: 40,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: w.color, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
-                      child: Text(timed ? '${w.timeLeft}' : init, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: timed ? 17 : 18)),
-                    ),
-                    if (!timed) (w.isMe ? _myAvatar(40, const SizedBox.shrink()) : (w.avatar.isEmpty ? const SizedBox.shrink() : HokmAvatar(avatar: w.avatar, size: 40))),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(w.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5)),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        for (var i = 0; i < 4; i++)
-                          Container(
-                            width: 11,
-                            height: 11,
-                            margin: const EdgeInsets.only(right: 4),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: i < w.home ? w.color : Colors.transparent,
-                              border: Border.all(color: i < w.home ? Colors.white : gMuted, width: 1.4),
+                      if (timed) SizedBox(width: 84, height: 84, child: CircularProgressIndicator(value: f, strokeWidth: 5, backgroundColor: Colors.black26, color: low ? const Color(0xffff6b6b) : Colors.white)),
+                      Container(
+                        width: 64,
+                        height: 64,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: w.color, shape: BoxShape.circle, border: Border.all(color: const Color(0xff7a4a14), width: 2)),
+                        child: Text(timed ? '${w.timeLeft}' : init, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: timed ? 22 : 26)),
+                      ),
+                      if (!timed) (w.isMe ? _myAvatar(64, const SizedBox.shrink()) : (w.avatar.isEmpty ? const SizedBox.shrink() : HokmAvatar(avatar: w.avatar, size: 64))),
+                      if (w.onBadge != null)
+                        Positioned(
+                          right: w.left ? 0 : null,
+                          left: w.left ? null : 0,
+                          top: 0,
+                          child: GestureDetector(
+                            onTap: w.onBadge,
+                            child: Container(
+                              width: 30,
+                              height: 30,
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xff6d3a22), border: Border.all(color: const Color(0xffe3a93b), width: 2)),
+                              child: const Icon(Icons.palette_rounded, size: 17, color: Colors.white),
                             ),
                           ),
-                      ],
-                    ),
-                  ],
+                        ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(height: 4),
+                Container(
+                  constraints: const BoxConstraints(minWidth: 96, maxWidth: 170),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xff7a4328), Color(0xff4a2216)]),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xffe3a93b).withAlpha(210)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(child: Text(w.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13))),
+                      const SizedBox(width: 6),
+                      for (var i = 0; i < 4; i++)
+                        Container(
+                          width: 8,
+                          height: 8,
+                          margin: const EdgeInsets.only(left: 2),
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: i < w.home ? w.color : Colors.transparent, border: Border.all(color: i < w.home ? Colors.white : Colors.white54, width: 1.2)),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },
@@ -1732,12 +2109,19 @@ Widget _ludoArena({
   bool mine = false,
   int meIndex = 0,
   List<String> avatars = const <String>[],
+  double? bandH,
+  VoidCallback? onMyPieces,
 }) {
-  Widget slot(int seat) {
+  // صفحه طوری می‌چرخد که جایگاه من همیشه پایین‌سمت‌راست باشد
+  final q = (meIndex >= 0 && meIndex < seats.length) ? ((2 - seats[meIndex]) % 4) : 0;
+  Widget slot(int pos) {
+    final seat = ((pos - q) % 4 + 4) % 4;
     final k = seats.indexOf(seat);
     if (k < 0 || k >= names.length) return const Expanded(child: SizedBox());
     return Expanded(
       child: _LudoSeatCard(
+        left: pos == 0 || pos == 3,
+        onBadge: k == meIndex ? onMyPieces : null,
         isMe: k == meIndex,
         avatar: k < avatars.length ? avatars[k] : '',
         name: names[k],
@@ -1753,11 +2137,17 @@ Widget _ludoArena({
     );
   }
 
-  Widget row(int a, int b) => SizedBox(height: _kSeatH, child: Row(children: <Widget>[slot(a), const SizedBox(width: 8), slot(b)]));
+  final bh = bandH ?? _kSeatH;
+  Widget row(int a, int b) => SizedBox(height: bh, child: Row(children: <Widget>[slot(a), const SizedBox(width: 8), slot(b)]));
   return Directionality(
     textDirection: TextDirection.ltr,
-    child: SizedBox(
+    child: Container(
       width: w,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xff8a4a2a), Color(0xff5a2c18), Color(0xff8a4a2a)]),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xffe3a93b).withAlpha(140), width: 1.5),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[row(0, 1), const SizedBox(height: 6), board, const SizedBox(height: 6), row(3, 2)],
@@ -1779,8 +2169,20 @@ Widget _buildLudoBoard({
   bool canRoll = false,
   VoidCallback? onRoll,
   bool over = false,
+  int meIndex = 0,
 }) {
   final u = w / 15;
+  final q = (meIndex >= 0 && meIndex < seats.length) ? ((2 - seats[meIndex]) % 4) : 0;
+  Offset rotU(Offset p) {
+    var r = p;
+    for (var n = 0; n < q; n++) {
+      final dx = r.dx - 7.5;
+      final dy = r.dy - 7.5;
+      r = Offset(7.5 - dy, 7.5 + dx);
+    }
+    return r;
+  }
+
   final count = seats.length * 4;
   final groups = <String, List<int>>{};
   final keys = List<String>.filled(count, '');
@@ -1800,13 +2202,14 @@ Widget _buildLudoBoard({
     }
   }
   final children = <Widget>[
-    Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _LudoPainter(activeSeat: seats[turn])))),
+    Positioned.fill(child: RepaintBoundary(child: Transform.rotate(angle: q * pi / 2, child: CustomPaint(painter: _LudoPainter(activeSeat: seats[turn]))))),
   ];
+  final pieceKids = <MapEntry<double, Widget>>[];
   for (var id = 0; id < count; id++) {
     final pl = id ~/ 4;
     final i = id % 4;
     final p = toks[pl][i];
-    var c = _Ludo.unit(seats, pl, i, p);
+    var c = rotU(_Ludo.unit(seats, pl, i, p));
     final grp = groups[keys[id]]!;
     if (grp.length > 1) {
       final a = 2 * pi * grp.indexOf(id) / grp.length;
@@ -1815,7 +2218,10 @@ Widget _buildLudoBoard({
     final d = (p == 57 ? 0.5 : 0.88) * u;
     final hit = max(d, u * 1.15);
     final canTap = pl == turn && movable.contains(i);
-    children.add(
+    final isMe = pl == meIndex;
+    final baseCol = _ludoSeatColors[seats[pl]];
+    pieceKids.add(MapEntry<double, Widget>(
+      c.dy,
       AnimatedPositioned(
         key: ValueKey<int>(id),
         duration: const Duration(milliseconds: 380),
@@ -1829,12 +2235,18 @@ Widget _buildLudoBoard({
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => onTap(pl, i),
-            child: Center(child: _pawn(_ludoSeatColors[seats[pl]], d, glow: canTap)),
+            child: AnimatedBuilder(
+              animation: Listenable.merge(<Listenable>[_lookColor, _lookFrame]),
+              builder: (_, __) => Center(child: _ludoPiece(isMe ? _myPieceColor(baseCol) : baseCol, d, glow: canTap, frame: isMe ? _lookFrame.value : 0)),
+            ),
           ),
         ),
       ),
-    );
+    ));
   }
+  // مهره‌های پایین‌تر روی مهره‌های بالاتر کشیده می‌شوند (حس سه‌بعدی)
+  pieceKids.sort((a, b) => a.key.compareTo(b.key));
+  children.addAll(pieceKids.map((e) => e.value));
   if (die != null) {
     children.add(
       Positioned(
@@ -1855,7 +2267,7 @@ Widget _buildLudoBoard({
       ),
     );
   }
-  return SizedBox(width: w, height: w, child: Stack(children: children));
+  return SizedBox(width: w, height: w, child: Stack(clipBehavior: Clip.none, children: children));
 }
 
 class LudoPage extends StatefulWidget {
@@ -1895,6 +2307,9 @@ class _LudoPageState extends State<LudoPage> {
   void initState() {
     super.initState();
     LudoPrefs.load();
+    _lookLoad().then((_) {
+      if (mounted) setState(() {});
+    });
     SkinStore.load().then((_) {
       if (mounted) setState(() {});
     });
@@ -2148,6 +2563,7 @@ class _LudoPageState extends State<LudoPage> {
                       child: LayoutBuilder(
                         builder: (ctx, cons) {
                           final w = max(120.0, min(cons.maxWidth, cons.maxHeight - 2 * _kSeatH - 12));
+                          final band = ((cons.maxHeight - w - 12) / 2).clamp(_kSeatH, 190.0).toDouble();
                           return Center(
                             child: _ludoArena(
                               w: w,
@@ -2157,6 +2573,8 @@ class _LudoPageState extends State<LudoPage> {
                               turn: turn,
                               over: finished,
                               yard: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 0).length],
+                              bandH: band,
+                              onMyPieces: () => _showPieceShop(context),
                               mine: humanTurn,
                               board: _buildLudoBoard(
                                 w: w,
@@ -2297,8 +2715,9 @@ class _LudoPainter extends CustomPainter {
           ..strokeWidth = u * 0.08
           ..color = const Color(0x55ffffff),
       );
-      for (final sl in _yardSlots) {
-        _hole(canvas, Offset((o.dx + sl.dx) * u, (o.dy + sl.dy) * u), u * 0.62, ring: _mix(c, Colors.white, 0.25), tint: _mix(c, Colors.black, 0.55));
+      for (var si = 0; si < 4; si++) {
+        final sp = _yardSlot(k, si);
+        _hole(canvas, Offset(sp.dx * u, sp.dy * u), u * 0.5, ring: _mix(c, Colors.white, 0.25), tint: _mix(c, Colors.black, 0.55));
       }
     }
 
@@ -2486,6 +2905,9 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   void initState() {
     super.initState();
     LudoPrefs.load();
+    _lookLoad().then((_) {
+      if (mounted) setState(() {});
+    });
     SkinStore.load().then((_) {
       if (mounted) setState(() {});
     });
@@ -3213,7 +3635,8 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
           mine: turn == me,
           meIndex: me,
           avatars: <String>[for (final id in ids) avOf[id] ?? ''],
-          board: _buildLudoBoard(w: w, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0),
+          onMyPieces: () => _showPieceShop(context),
+          board: _buildLudoBoard(w: w, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0, meIndex: me),
         ),
         const SizedBox(height: 10),
         _chatBox(),
@@ -3372,6 +3795,9 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
   void initState() {
     super.initState();
     LudoPrefs.load();
+    _lookLoad().then((_) {
+      if (mounted) setState(() {});
+    });
     LudoPrefs.name.addListener(_profChanged);
     LudoPrefs.avatar.addListener(_profChanged);
     NearbyGameLink.instance.attach();
@@ -4094,7 +4520,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
         ),
         Expanded(
           child: TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: 0.8, end: view3d ? 0.8 : 0.0),
+            tween: Tween<double>(begin: 0.55, end: view3d ? 0.55 : 0.0),
             duration: const Duration(milliseconds: 600),
             curve: Curves.easeInOut,
             builder: (ctx2, tilt, _) => _StarBoard(seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, tilt: tilt, roll: pickable.isEmpty ? 0 : die, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll),
@@ -5980,6 +6406,9 @@ class _StarLudoPageState extends State<StarLudoPage> {
   void initState() {
     super.initState();
     LudoPrefs.load();
+    _lookLoad().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   bool get isBot => widget.mode == DiceMode.bot;
@@ -6234,7 +6663,7 @@ class _StarLudoPageState extends State<StarLudoPage> {
                     ),
                     Expanded(
                       child: TweenAnimationBuilder<double>(
-                        tween: Tween<double>(begin: 0.8, end: view3d ? 0.8 : 0.0),
+                        tween: Tween<double>(begin: 0.55, end: view3d ? 0.55 : 0.0),
                         duration: const Duration(milliseconds: 600),
                         curve: Curves.easeInOut,
                         builder: (ctx2, tilt, _) => _StarBoard(
