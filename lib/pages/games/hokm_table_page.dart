@@ -57,6 +57,7 @@ class _HokmTablePageState extends State<HokmTablePage> {
   bool _pulse = false;
   bool _overShown = false;
   bool _chatOpen = false;
+  int _vAt = 0;
   bool _unread = false;
   String _toast = '';
   String _banner = '';
@@ -195,6 +196,7 @@ class _HokmTablePageState extends State<HokmTablePage> {
     if (!mounted) return;
     final p = _v;
     setState(() {
+      _vAt = DateTime.now().millisecondsSinceEpoch;
       _p = p;
       _v = v;
       _pend = false;
@@ -214,7 +216,7 @@ class _HokmTablePageState extends State<HokmTablePage> {
         final a = pp[i] as Map, b = pl[i] as Map;
         final was = a['c'] != false, now = b['c'] != false;
         if (was && !now) {
-          _showToast('${b['n']} قطع شد؛ ربات جایش بازی می‌کند', 2400);
+          _showToast('${b['n']} قطع شد؛ ۲۰ ثانیه منتظرش می‌مانیم', 2600);
         } else if (!was && now) {
           _showToast('${b['n']} دوباره وصل شد', 2000);
         } else if (a['b'] == true && b['b'] != true) {
@@ -525,6 +527,25 @@ class _HokmTablePageState extends State<HokmTablePage> {
     final left0 = (rbW - ring) / 2;
     const cyan = Color(0xff27e6e6);
     final nm = '${pl['n']}${partner ? ' (یار)' : ''}${conn ? '' : ' ⚠'}';
+    final tl = _n(v['tl']);
+    Widget? timer;
+    if (turn && tl > 0) {
+      final el = (_n(v['te']) + (DateTime.now().millisecondsSinceEpoch - _vAt)).clamp(0, tl).toInt();
+      timer = Positioned(
+        top: 0,
+        left: left0,
+        child: SizedBox(
+          width: ring,
+          height: ring,
+          child: TweenAnimationBuilder<double>(
+            key: ValueKey<String>('t${v['ver']}'),
+            tween: Tween<double>(begin: el / tl, end: 1),
+            duration: Duration(milliseconds: max(1, tl - el)),
+            builder: (c, t, _) => CircularProgressIndicator(value: 1 - t, strokeWidth: 4.5, color: t > .7 ? const Color(0xffff5252) : const Color(0xff27e6e6), backgroundColor: Colors.transparent),
+          ),
+        ),
+      );
+    }
     final avatar = Container(
       width: ring,
       height: ring,
@@ -593,6 +614,7 @@ class _HokmTablePageState extends State<HokmTablePage> {
             clipBehavior: Clip.none,
             children: [
               Positioned(top: 0, left: left0, child: avatar),
+              if (timer != null) timer,
               Positioned(top: ring - rbH * .38, left: 0, child: ribbon),
               Positioned(top: 0, left: left0 - 3, child: badge),
               if (_n(v['hakem']) == s) Positioned(top: -d * .2, right: left0 - 2, child: Text('👑', style: TextStyle(fontSize: d * .4))),
@@ -999,7 +1021,20 @@ class _HokmTablePageState extends State<HokmTablePage> {
             child: Stack(clipBehavior: Clip.none, children: mine),
           ),
         ),
-        centered(_tag(seat, v, u, size: 15, bubbleAbove: true), bottom: pad.bottom + 13 * u),
+        centered(
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onLongPress: () {
+              HokmSfx.play('click');
+              setState(() {
+                _chatOpen = true;
+                _unread = false;
+              });
+            },
+            child: _tag(seat, v, u, size: 15, bubbleAbove: true),
+          ),
+          bottom: pad.bottom + 13 * u,
+        ),
         // بالا
         at(const HokmLogo(size: 42), left: 10, top: pad.top + 6),
         Positioned(top: pad.top + 6, left: 60, right: 100, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: _score(v)))),
