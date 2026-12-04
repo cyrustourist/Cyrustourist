@@ -322,6 +322,18 @@ class _CachedTileImage extends ImageProvider<_CachedTileImage> {
     // ۳) اینترنت
     final fresh = await TileDiskCache.download(key.url, key.headers, file);
     if (fresh == null) {
+      // لایه‌های دیگر (عوارض، دوچرخه، ماهواره): اگر کاشی خودشان نبود و اینترنت هم نیست،
+      // نقشهٔ آفلاینِ دانلودشده نشان داده می‌شود تا به‌جای جای خالی، نقشهٔ پایه دیده شود.
+      // (این کاشی‌ها روی حافظهٔ گوشی‌اند؛ حجم APK تغییری نمی‌کند.) لایهٔ نام‌ها شفاف است و استثناست.
+      if (key.layerId != 'carto-labels') {
+        try {
+          final off = OfflineTiles.fileFor(key.z, key.x, key.y) ?? await OfflineTiles.fileForAsync(key.z, key.x, key.y);
+          final ob = off == null ? null : TileDiskCache.readSync(off);
+          if (ob != null) {
+            return await decode(await ui.ImmutableBuffer.fromUint8List(ob));
+          }
+        } catch (_) {}
+      }
       throw StateError('tile unavailable: ${key.url}');
     }
     return decode(await ui.ImmutableBuffer.fromUint8List(fresh));
