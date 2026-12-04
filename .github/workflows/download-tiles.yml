@@ -43,10 +43,17 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add assets/tiles tools/tiles_etags.json
+          git add -A assets/tiles tools/tiles_etags.json
           if git diff --cached --quiet; then
             echo "No new or changed tiles."
-          else
-            git commit -m "chore: refresh offline base map tiles [skip ci]"
-            git push
+            exit 0
           fi
+          git commit -m "chore: refresh offline base map tiles [skip ci]"
+          # اگر در این فاصله کامیت تازه‌ای در مخزن آمده باشد، اول با آن ادغام می‌کنیم و بعد push می‌زنیم
+          for i in 1 2 3 4 5; do
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && exit 0
+            echo "push attempt $i failed, retrying..."
+            sleep $((i * 4))
+          done
+          echo "Could not push after several attempts"
+          exit 1
