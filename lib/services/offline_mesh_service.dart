@@ -475,7 +475,7 @@ class OfflineMeshService extends ChangeNotifier {
         Strategy.P2P_CLUSTER,
         onEndpointFound: _onFound,
         onEndpointLost: (id) {
-          _names.remove(id);
+          if (gameHandler == null) _names.remove(id);
         },
         serviceId: _serviceId,
       );
@@ -533,6 +533,7 @@ class OfflineMeshService extends ChangeNotifier {
     _presenceTimer = null;
     _watchTimer?.cancel();
     _watchTimer = null;
+    _hadPeers = false;
     _fails.clear();
     _rate.clear();
     _known.clear();
@@ -557,7 +558,8 @@ class OfflineMeshService extends ChangeNotifier {
     final delay = Duration(milliseconds: myUid.compareTo(other0) < 0 ? base : base + 2500);
     Future<void>.delayed(delay, () {
       if (!running || peers.containsKey(id) || _pending.contains(id)) return;
-      if (_names[id] == null) return; // دیگر پیدا نمی‌شود
+      // وسط بازی، «گم‌شدن» لحظه‌ای گوشی از جستجو دلیل نمی‌شود تلاش دوباره را کنار بگذاریم
+      if (_names[id] == null && gameHandler == null) return; // دیگر پیدا نمی‌شود
       _request(id);
     });
   }
@@ -606,9 +608,13 @@ class OfflineMeshService extends ChangeNotifier {
       final now = DateTime.now().millisecondsSinceEpoch;
       if (peers.isNotEmpty || _pending.isNotEmpty) {
         _lonelySince = now;
+        _hadPeers = true;
         return;
       }
-      if (now - _lonelySince > _restartGap) {
+      // وسط بازی اگر تنها همتای وصل‌شده قطع شد، زودتر رادیو را دوباره راه می‌اندازیم
+      // (قبلاً ۲۰ تا ۳۵ ثانیه صبر می‌کرد؛ در این مدت مهمان از بازی بیرون می‌افتاد)
+      final gap = (gameHandler != null && _hadPeers) ? 9000 : _restartGap;
+      if (now - _lonelySince > gap) {
         _lonelySince = now;
         // فاصله‌ی تصادفی: اگر دو گوشی هم‌زمان رادیو را ری‌استارت کنند، همدیگر را در همان لحظه گم می‌کنند
         _restartGap = 20000 + _rng.nextInt(15000);
@@ -618,6 +624,7 @@ class OfflineMeshService extends ChangeNotifier {
   }
 
   int _restartGap = 25000;
+  bool _hadPeers = false;
   final Random _rng = Random();
 
   bool _restarting = false;
@@ -649,7 +656,9 @@ class OfflineMeshService extends ChangeNotifier {
           label,
           Strategy.P2P_CLUSTER,
           onEndpointFound: _onFound,
-          onEndpointLost: (id) => _names.remove(id),
+          onEndpointLost: (id) {
+            if (gameHandler == null) _names.remove(id);
+          },
           serviceId: _serviceId,
         );
       } catch (_) {}
