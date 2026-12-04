@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'hokm_engine.dart' show HCard, kSuitChar;
+import '../../services/last_room.dart';
 import 'hokm_match.dart';
 import 'hokm_net.dart';
 import 'hokm_prefs.dart';
@@ -68,6 +69,8 @@ class _HokmTablePageState extends State<HokmTablePage> {
   final List<Timer> _timers = <Timer>[];
   int _confetti = 0;
 
+  double _sp(int n) => n <= 6 ? 9.0 : 5.5;
+
   int get _seat => _v == null ? 0 : _n(_v!['seat']);
 
   @override
@@ -83,7 +86,7 @@ class _HokmTablePageState extends State<HokmTablePage> {
       net.onClosed = (r) {
         if (!mounted) return;
         _showToast(r);
-        Navigator.of(context).maybePop();
+        if (Navigator.of(context).canPop()) Navigator.of(context).pop();
       };
       net.onError = (e) {
         if (mounted && e != _banner) setState(() => _banner = e);
@@ -204,6 +207,21 @@ class _HokmTablePageState extends State<HokmTablePage> {
     final seat = _n(v['seat']), ph = _n(v['ph']);
     final newHand = p == null || _n(p['no']) != _n(v['no']);
     final pl = v['pl'] as List;
+    if (p != null) {
+      final pp = p['pl'] as List;
+      for (var i = 0; i < 4 && i < pp.length; i++) {
+        if (i == seat) continue;
+        final a = pp[i] as Map, b = pl[i] as Map;
+        final was = a['c'] != false, now = b['c'] != false;
+        if (was && !now) {
+          _showToast('${b['n']} قطع شد؛ ربات جایش بازی می‌کند', 2400);
+        } else if (!was && now) {
+          _showToast('${b['n']} دوباره وصل شد', 2000);
+        } else if (a['b'] == true && b['b'] != true) {
+          _showToast('${b['n']} به بازی پیوست 👋', 2400);
+        }
+      }
+    }
     if (newHand && ph == 1) {
       HokmSfx.play('deal');
       _showToast('دست ${_n(v['no'])} · حاکم: ${pl[_n(v['hakem'])]['n']}', 2200);
@@ -322,25 +340,38 @@ class _HokmTablePageState extends State<HokmTablePage> {
   }
 
   // ------------------------------------------------------------ خروج و پایان
+  bool _exitOpen = false;
+
   Future<void> _exit() async {
+    if (_exitOpen) return;
+    _exitOpen = true;
+    final host = _net != null && _net!.isHost;
+    final msg = _net == null
+        ? 'بازی آفلاین ذخیره می‌شود و بعداً می‌توانید ادامه دهید.'
+        : (host ? 'شما میزبان هستید؛ با خروج شما بازی برای همه‌ی بازیکنان بسته می‌شود!' : 'با خروج شما، ربات جای شما بازی می‌کند. با دکمه‌ی «بازگشت به بازی قبلی» در منوی چهار گوشی می‌توانید دوباره برگردید.');
     final ok = await showDialog<bool>(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          title: const Text('خروج از بازی؟'),
-          content: Text(_net == null ? 'بازی آفلاین ذخیره می‌شود و بعداً می‌توانید ادامه دهید.' : 'با خروج شما، ربات جای شما را می‌گیرد. تا وقتی بازی ادامه دارد می‌توانید از منوی «بازی بین چهار گوشی» دوباره برگردید.'),
+          title: const Text('می‌خواهید از بازی خارج شوید؟'),
+          content: Text(msg, style: TextStyle(color: host ? const Color(0xffc62828) : null, fontWeight: host ? FontWeight.w800 : null)),
+          actionsAlignment: MainAxisAlignment.spaceBetween,
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('ادامه بازی')),
-            TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('خروج')),
+            ElevatedButton(onPressed: () => Navigator.of(ctx).pop(false), style: ElevatedButton.styleFrom(backgroundColor: const Color(0xff17a673), foregroundColor: Colors.white), child: const Text('خیر، ادامه بازی')),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('آری، خروج', style: TextStyle(color: Color(0xffc62828)))),
           ],
         ),
       ),
     );
+    _exitOpen = false;
+    if (ok == true && host) LastRoom.clear('hokm');
     if (ok == true && mounted) Navigator.of(context).pop();
   }
 
   Future<void> _endDialog() async {
+    if (_net != null) LastRoom.clear('hokm');
     if (!mounted || _v == null) return;
     final v = _v!;
     final seat = _seat;
@@ -488,7 +519,7 @@ class _HokmTablePageState extends State<HokmTablePage> {
     final cnt = _n((v['cnt'] as List)[s]);
     final d = size * u;
     final rbH = d * .4;
-    final rbW = d * 1.55;
+    final rbW = d * 1.45;
     final ring = d + 8;
     final total = ring + rbH * .62;
     final left0 = (rbW - ring) / 2;
@@ -638,7 +669,23 @@ class _HokmTablePageState extends State<HokmTablePage> {
             ],
           ),
         );
-    return Container(
+    Widget tab(int n, Color c, bool leftSide) => Container(
+          width: 30,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: c,
+            borderRadius: leftSide ? const BorderRadius.horizontal(left: Radius.circular(15)) : const BorderRadius.horizontal(right: Radius.circular(15)),
+            border: Border.all(color: const Color(0xffe8bb55), width: 2),
+            boxShadow: <BoxShadow>[BoxShadow(color: Colors.black.withOpacity(.6), blurRadius: 8, offset: const Offset(0, 3))],
+          ),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 350),
+            transitionBuilder: (w, a) => ScaleTransition(scale: a, child: w),
+            child: Text('$n', key: ValueKey<int>(n), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, height: 1.1)),
+          ),
+        );
+    final board = Container(
       decoration: BoxDecoration(
         color: const Color(0xf00a1530),
         borderRadius: BorderRadius.circular(14),
@@ -669,6 +716,14 @@ class _HokmTablePageState extends State<HokmTablePage> {
         ),
       ),
     );
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        board,
+        Positioned(left: -28, bottom: 2, child: tab(tr[1 - mt], const Color(0xffc42d40), true)),
+        Positioned(right: -28, bottom: 2, child: tab(tr[mt], const Color(0xff1a5fd0), false)),
+      ],
+    );
   }
 
   Widget _trumpBox(Map<String, dynamic> v) {
@@ -685,7 +740,7 @@ class _HokmTablePageState extends State<HokmTablePage> {
         textDirection: TextDirection.rtl,
         children: [
           Text(v['seven'] == true ? 'حکم (۷ یار) : ' : 'حکم : ', style: ts),
-          HokmSuit(trump, 46, (trump == 1 || trump == 2) ? const Color(0xffff4b4b) : Colors.white, shadow: true),
+          HokmSuit(trump, 42, (trump == 1 || trump == 2) ? const Color(0xffff4b4b) : Colors.white, shadow: true),
         ],
       );
     } else {
@@ -696,7 +751,7 @@ class _HokmTablePageState extends State<HokmTablePage> {
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOutBack,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 4),
         decoration: BoxDecoration(
           color: const Color(0xe61e0e06),
           borderRadius: BorderRadius.circular(22),
@@ -723,6 +778,10 @@ class _HokmTablePageState extends State<HokmTablePage> {
         spans.add(const TextSpan(text: ' · '));
       }
       spans.add(TextSpan(text: 'بازی تا ${_n(v['target'])} امتیاز'));
+      final nt = _net;
+      if (nt != null && nt.isHost && pl.any((e) => (e as Map)['b'] == true || e['c'] == false)) {
+        spans.add(TextSpan(text: ' · کد اتاق ${nt.room}', style: const TextStyle(color: Color(0xffffd84a))));
+      }
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 3),
@@ -733,18 +792,19 @@ class _HokmTablePageState extends State<HokmTablePage> {
 
   Widget _chooser(Map<String, dynamic> v, double u) {
     final canPass = _seat == _n(v['hakem']);
+    void pick(String o) {
+      HokmSfx.play('click');
+      _act(<String, dynamic>{'k': 'choose', 'o': o});
+    }
+
     Widget suit(int s, String o) => GestureDetector(
-          onTap: () {
-            HokmSfx.play('click');
-            _act(<String, dynamic>{'k': 'choose', 'o': o});
-          },
-          child: HokmSuit(s, 52, (s == 1 || s == 2) ? const Color(0xffe53030) : const Color(0xfff4f4f4), shadow: true),
+          behavior: HitTestBehavior.opaque,
+          onTap: () => pick(o),
+          child: Container(width: 84, height: 84, alignment: Alignment.center, child: HokmSuit(s, 66, (s == 1 || s == 2) ? const Color(0xffe53030) : const Color(0xfff4f4f4), shadow: true)),
         );
     Widget orb(String t, String o) => GestureDetector(
-          onTap: () {
-            HokmSfx.play('click');
-            _act(<String, dynamic>{'k': 'choose', 'o': o});
-          },
+          behavior: HitTestBehavior.opaque,
+          onTap: () => pick(o),
           child: Container(
             width: 50,
             height: 50,
@@ -759,23 +819,25 @@ class _HokmTablePageState extends State<HokmTablePage> {
           ),
         );
     Widget lab(String t, {bool off = false}) => Text(t, textAlign: TextAlign.center, textDirection: TextDirection.rtl, style: TextStyle(color: off ? Colors.white30 : const Color(0xffffd84a), fontWeight: FontWeight.w900, fontSize: 12.5, height: 1.3));
-    Widget col(Widget a, Widget b, Widget c) => Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [a, const SizedBox(height: 6), b, const SizedBox(height: 6), c]));
+    Widget row(List<Widget> c) => Row(crossAxisAlignment: CrossAxisAlignment.start, textDirection: TextDirection.rtl, children: [for (final w in c) Expanded(child: Center(child: w))]);
+    Widget under(Widget a, Widget b) => Column(mainAxisSize: MainAxisSize.min, children: [a, const SizedBox(height: 4), b]);
+    Widget line() => Container(
+          height: 3,
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(2), gradient: const LinearGradient(colors: <Color>[Color(0x00ffd84a), Color(0xffffd84a), Color(0xffffd84a), Color(0x00ffd84a)])),
+        );
     final pass = GestureDetector(
-      onTap: canPass
-          ? () {
-              HokmSfx.play('click');
-              _act(<String, dynamic>{'k': 'choose', 'o': 'pass'});
-            }
-          : null,
+      behavior: HitTestBehavior.opaque,
+      onTap: canPass ? () => pick('pass') : null,
       child: Opacity(
         opacity: canPass ? 1 : .3,
         child: Container(width: 50, height: 50, alignment: Alignment.center, child: const Icon(Icons.style_rounded, color: Colors.white, size: 40)),
       ),
     );
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
+      padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
       decoration: BoxDecoration(
-        color: const Color(0xf2281408),
+        color: const Color(0xf5281408),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0xff27e6e6), width: 3),
         boxShadow: const <BoxShadow>[BoxShadow(color: Colors.black87, blurRadius: 30, offset: Offset(0, 10)), BoxShadow(color: Color(0x4427e6e6), blurRadius: 24)],
@@ -783,39 +845,25 @@ class _HokmTablePageState extends State<HokmTablePage> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('لطفا حکم کنید', style: TextStyle(color: Color(0xffffe24a), fontSize: 26, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 6),
+          const Text('لطفا حکم کنید', style: TextStyle(color: Color(0xffffe24a), fontSize: 24, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
           Container(height: 2, color: const Color(0xff27e6e6)),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            textDirection: TextDirection.rtl,
-            children: [
-              col(suit(1, '1'), orb('A', 'tak'), lab('تک نرس')),
-              col(suit(0, '0'), orb('N', 'nars'), lab('نرس')),
-              col(suit(2, '2'), orb('S', 'sars'), lab('سرس')),
-              col(suit(3, '3'), pass, lab('میان‌دست شریک', off: !canPass)),
-            ],
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 4),
+          // ردیف بالا: خال‌ها (درشت)
+          row([suit(1, '1'), suit(0, '0'), suit(2, '2'), suit(3, '3')]),
+          line(),
+          // ردیف پایین: نرس / سرس / تک نرس / میان‌دست
+          row([under(orb('A', 'tak'), lab('تک نرس')), under(orb('N', 'nars'), lab('نرس')), under(orb('S', 'sars'), lab('سرس')), under(pass, lab('میان‌دست یار', off: !canPass))]),
+          const SizedBox(height: 8),
           Opacity(
             opacity: canPass ? 1 : .35,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: HokmButton(
-                title: '۷ یار',
-                sub: 'حکم = خال ۷ شریک',
-                onTap: canPass
-                    ? () {
-                        HokmSfx.play('click');
-                        _act(<String, dynamic>{'k': 'choose', 'o': 'seven'});
-                      }
-                    : null,
-              ),
+              child: HokmButton(title: '۷ یار', sub: 'حکم = خال ۷ یار', onTap: canPass ? () => pick('seven') : null),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(canPass ? 'شما حاکم هستید؛ بعد از دیدن ۵ کارت اول، حکم را انتخاب کنید.' : 'حاکم انتخاب را به شما سپرد؛ حکم را شما تعیین کنید.', textAlign: TextAlign.center, textDirection: TextDirection.rtl, style: const TextStyle(color: Colors.white60, fontSize: 11, height: 1.7)),
+          const SizedBox(height: 6),
+          Text(canPass ? 'شما حاکم هستید؛ بعد از دیدن ۵ کارت اول، حکم را انتخاب کنید.' : 'حاکم انتخاب را به شما سپرد؛ حکم را شما تعیین کنید.', textAlign: TextAlign.center, textDirection: TextDirection.rtl, style: const TextStyle(color: Colors.white60, fontSize: 11, height: 1.5)),
         ],
       ),
     );
@@ -824,13 +872,19 @@ class _HokmTablePageState extends State<HokmTablePage> {
   @override
   Widget build(BuildContext context) {
     final v = _v;
-    return Directionality(
-      textDirection: TextDirection.ltr,
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: v == null
-            ? const Stack(children: [HokmBackground(), Center(child: CircularProgressIndicator(color: Color(0xffe8bb55)))])
-            : LayoutBuilder(builder: (ctx, box) => _table(v, box.maxWidth, box.maxHeight, MediaQuery.of(ctx).padding)),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _exit();
+      },
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          body: v == null
+              ? const Stack(children: [HokmBackground(), Center(child: CircularProgressIndicator(color: Color(0xffe8bb55)))])
+              : LayoutBuilder(builder: (ctx, box) => _table(v, box.maxWidth, box.maxHeight, MediaQuery.of(ctx).padding)),
+        ),
       ),
     );
   }
@@ -858,7 +912,7 @@ class _HokmTablePageState extends State<HokmTablePage> {
       }
     }
     // --- دست من
-    final cw = 19 * u, ch = cw * 1.4, R = 58 * u;
+    final cw = 21 * u, ch = cw * 1.4, R = 48 * u;
     final cardTop = H - 45 * u - pad.bottom;
     final myPivot = Offset(W / 2, cardTop + R + ch);
     final mine = _fan(
@@ -867,8 +921,8 @@ class _HokmTablePageState extends State<HokmTablePage> {
       base: 0,
       radius: R,
       cw: cw,
-      maxDeg: 72,
-      stepDeg: 6,
+      maxDeg: 58,
+      stepDeg: hand.length < 2 ? 6.0 : min(8.0, 58 / (hand.length - 1)),
       lifted: (i) => legalIds.contains(hand[i].id),
       lift: 4.5 * u,
       card: (i) {
@@ -883,10 +937,10 @@ class _HokmTablePageState extends State<HokmTablePage> {
     );
     // --- دست‌های دیگران
     final ow = 10.5 * u, och = ow * 1.4, oR = 22 * u;
-    final rightCards = _fan(n: cnt[(seat + 1) % 4], pivot: Offset(W - 16 * u + oR + och, H * .52), base: -pi / 2, radius: oR, cw: ow, maxDeg: 64, stepDeg: 5.5, card: (i) => HokmBackView(w: ow));
-    final leftCards = _fan(n: cnt[(seat + 3) % 4], pivot: Offset(16 * u - oR - och, H * .52), base: pi / 2, radius: oR, cw: ow, maxDeg: 64, stepDeg: 5.5, card: (i) => HokmBackView(w: ow));
+    final rightCards = _fan(n: cnt[(seat + 1) % 4], pivot: Offset(W - 22 * u + oR + och, H * .52), base: -pi / 2, radius: oR, cw: ow, maxDeg: 64, stepDeg: _sp(cnt[(seat + 1) % 4]), card: (i) => HokmBackView(w: ow));
+    final leftCards = _fan(n: cnt[(seat + 3) % 4], pivot: Offset(22 * u - oR - och, H * .52), base: pi / 2, radius: oR, cw: ow, maxDeg: 64, stepDeg: _sp(cnt[(seat + 3) % 4]), card: (i) => HokmBackView(w: ow));
     final tw = 11 * u, tch = tw * 1.4;
-    final topCards = _fan(n: cnt[(seat + 2) % 4], pivot: Offset(W / 2, pad.top + 36 * u - oR - tch), base: pi, radius: oR, cw: tw, maxDeg: 64, stepDeg: 5.5, card: (i) => HokmBackView(w: tw));
+    final topCards = _fan(n: cnt[(seat + 2) % 4], pivot: Offset(W / 2, pad.top + 36 * u - oR - tch), base: pi, radius: oR, cw: tw, maxDeg: 64, stepDeg: _sp(cnt[(seat + 2) % 4]), card: (i) => HokmBackView(w: tw));
     // --- میز
     final center = Offset(W / 2, H * .51);
     final trw = 17 * u, trh = trw * 1.4;
@@ -931,9 +985,9 @@ class _HokmTablePageState extends State<HokmTablePage> {
         ...topCards,
         ...rightCards,
         ...leftCards,
-        centered(_tag((seat + 2) % 4, v, u, size: 16), top: pad.top + 22.5 * u),
-        at(_tag((seat + 3) % 4, v, u, size: 13, side: 1), left: .75 * u, top: H * .52 - 11 * u),
-        at(_tag((seat + 1) % 4, v, u, size: 13, side: 2), right: .75 * u, top: H * .52 - 11 * u),
+        centered(_tag((seat + 2) % 4, v, u, size: 16), top: pad.top + 26 * u),
+        at(_tag((seat + 3) % 4, v, u, size: 13, side: 1), left: 8.6 * u, top: H * .52 - 11 * u),
+        at(_tag((seat + 1) % 4, v, u, size: 13, side: 2), right: 8.6 * u, top: H * .52 - 11 * u),
         ...trickW,
         // پایین: دست من با کمی حالت سه‌بعدی
         Positioned.fill(
@@ -945,13 +999,13 @@ class _HokmTablePageState extends State<HokmTablePage> {
             child: Stack(clipBehavior: Clip.none, children: mine),
           ),
         ),
-        centered(_tag(seat, v, u, size: 15, bubbleAbove: true), bottom: pad.bottom + 15.5 * u),
+        centered(_tag(seat, v, u, size: 15, bubbleAbove: true), bottom: pad.bottom + 13 * u),
         // بالا
         at(const HokmLogo(size: 42), left: 10, top: pad.top + 6),
         Positioned(top: pad.top + 6, left: 60, right: 100, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: _score(v)))),
         at(Row(mainAxisSize: MainAxisSize.min, children: [_roundBtn(Icons.settings_rounded, () => showHokmSettings(context)), const SizedBox(width: 8), _roundBtn(Icons.power_settings_new_rounded, _exit)]), right: 8, top: pad.top + 4),
-        centered(_trumpBox(v), top: pad.top + 44.5 * u),
-        centered(_info(v), top: pad.top + 59 * u),
+        centered(_trumpBox(v), top: pad.top + 48.5 * u),
+        centered(_info(v), top: pad.top + 64.5 * u),
         // کنار
         at(
           Column(
@@ -981,7 +1035,14 @@ class _HokmTablePageState extends State<HokmTablePage> {
           bottom: pad.bottom + 52 * u,
         ),
         if (_banner.isNotEmpty) Positioned(left: 0, right: 0, top: pad.top + 27 * u, child: Container(color: const Color(0xffd9433b), padding: const EdgeInsets.all(6), child: Text(_banner, textAlign: TextAlign.center, textDirection: TextDirection.rtl, style: const TextStyle(color: Colors.white, fontSize: 12)))),
-        if (ph == 1 && _n(v['chooser']) == seat) Positioned(left: W * .04, right: W * .04, top: H * .31, child: _chooser(v, u)),
+        if (ph == 1 && _n(v['chooser']) == seat)
+          Positioned(
+            left: W * .04,
+            right: W * .04,
+            top: pad.top + 60 * u,
+            bottom: pad.bottom + 52 * u,
+            child: Align(alignment: Alignment.bottomCenter, child: FittedBox(fit: BoxFit.scaleDown, child: SizedBox(width: W * .92, child: _chooser(v, u)))),
+          ),
         if (_hl.isNotEmpty)
           Positioned(
             left: 0,
