@@ -329,7 +329,7 @@ class _HokmTablePageState extends State<HokmTablePage> {
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           title: const Text('خروج از بازی؟'),
-          content: Text(_net == null ? 'بازی آفلاین ذخیره می‌شود و بعداً می‌توانید ادامه دهید.' : 'با خروج شما، ربات جای شما را می‌گیرد.'),
+          content: Text(_net == null ? 'بازی آفلاین ذخیره می‌شود و بعداً می‌توانید ادامه دهید.' : 'با خروج شما، ربات جای شما را می‌گیرد. تا وقتی بازی ادامه دارد می‌توانید از منوی «بازی بین چهار گوشی» دوباره برگردید.'),
           actions: [
             TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('ادامه بازی')),
             TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: const Text('خروج')),
