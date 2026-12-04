@@ -147,6 +147,8 @@ class HokmNet {
     }
     match = HokmMatch(players: pl, target: HokmPrefs.instance.target);
     match!.speedPercent = HokmPrefs.instance.speed;
+    match!.turnLimitSec = 30;
+    match!.discGraceMs = 20000;
     match!.onChange = _hostChanged;
     match!.start();
   }
