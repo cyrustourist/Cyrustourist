@@ -26,8 +26,10 @@ ETAGS = os.path.join(HERE, "tiles_etags.json")
 # با TILE_URL می‌توان فقط یک منبع مشخص را اجبار کرد.
 URLS = [os.environ["TILE_URL"]] if os.environ.get("TILE_URL") else [
     "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    "https://tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
+    "https://a.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png",
+    "https://a.tile.opentopomap.org/{z}/{x}/{y}.png",
     "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
-    "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
 ]
 MAX_SAME = 20  # بیشتر از این تعداد کاشی با محتوای یکسان یعنی چیزی غلط است (مثلاً صفحهٔ بلاک)
 DELAY = float(os.environ.get("TILE_DELAY", "1.2"))
@@ -60,6 +62,28 @@ def valid_tile(data):
     )
 
 
+def probe(u):
+    """سه کاشی آزمایشی از مختصات متفاوت: باید معتبر و هرکدام متفاوت از دیگری باشند.
+    اگر سرویس برای همه چیز یک تصویر ثابت بدهد (بلاک/جایگزین)، رد می‌شود."""
+    shas = []
+    for z, x, y in ((0, 0, 0), (1, 1, 0), (2, 2, 1)):
+        req = urllib.request.Request(u.format(z=z, x=x, y=y), headers={"User-Agent": "CyrusTourist-offline-base/1.1 (%s)" % CONTACT})
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                d = r.read()
+                ct = r.headers.get("Content-Type")
+        except Exception as e:
+            print("PROBE", u.split("/")[2], "ERROR", e)
+            return False
+        ok = valid_tile(d)
+        print("PROBE", u.split("/")[2], "z%d" % z, "bytes=%d" % len(d), "sha=%s" % sha(d)[:12], "type=%s" % ct, "valid=%s" % ok)
+        if not ok:
+            return False
+        shas.append(sha(d))
+        time.sleep(DELAY)
+    return len(set(shas)) == 3
+
+
 def main():
     refresh = "--refresh" in sys.argv
     if MAX_ZOOM > 7:
@@ -78,7 +102,16 @@ def main():
                 jobs.append((z, x, y))
     print("tiles:", len(jobs), "mode:", "refresh" if refresh else "missing-only")
     added = changed = same = fail = 0
-    live, bad = list(URLS), {}
+    live, bad = [], {}
+    for u in URLS:
+        if probe(u):
+            live.append(u)
+            print("SOURCE OK:", u)
+            break  # یک منبع سالم کافی است (ظاهر یکدست)؛ بقیه فقط در صورت خرابی بعدی لازم می‌شوند
+        print("SOURCE REJECTED:", u)
+    if not live:
+        sys.exit("ERROR: no tile source passed the probe. Nothing was changed. See PROBE lines above.")
+    live += [u for u in URLS if u not in live]
     changed_names = []
     for i, (z, x, y) in enumerate(jobs, 1):
         name = "%d_%d_%d.png" % (z, x, y)
