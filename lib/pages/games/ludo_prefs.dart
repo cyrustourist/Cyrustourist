@@ -7,6 +7,7 @@ class LudoPrefs {
 
   static const String _kManual = 'cyrus_ludo_manual';
   static const String _kAvatar = 'cyrus_ludo_avatar';
+  static const String _kName = 'cyrus_ludo_name';
 
   /// حرکت دستی: وقتی فقط یک مهره قابل حرکت است، بازیکن باید خودش آن را لمس کند.
   static final ValueNotifier<bool> manual = ValueNotifier<bool>(false);
@@ -14,11 +15,29 @@ class LudoPrefs {
   /// خالی = حرف اول نام؛ عدد = ایموجی آماده؛ متن بلند = عکس base64
   static final ValueNotifier<String> avatar = ValueNotifier<String>('');
 
+  /// نام نمایشی من در بازی چهارنفره؛ خالی = همان نام پروفایل شبکه
+  static final ValueNotifier<String> name = ValueNotifier<String>('');
+
+  static String display(String fallback) => name.value.trim().isEmpty ? fallback : name.value.trim();
+
+  /// آواتار برای فرستادن به بقیه؛ عکس خیلی بزرگ فرستاده نمی‌شود.
+  static String get avatarForNet => avatar.value.length > 12000 ? '' : avatar.value;
+
+  static Future<void> setName(String v) async {
+    final t = v.trim();
+    name.value = t.length > 14 ? t.substring(0, 14) : t;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_kName, name.value);
+    } catch (_) {}
+  }
+
   static Future<void> load() async {
     try {
       final p = await SharedPreferences.getInstance();
       manual.value = p.getBool(_kManual) ?? false;
       avatar.value = p.getString(_kAvatar) ?? '';
+      name.value = p.getString(_kName) ?? '';
     } catch (_) {}
   }
 
