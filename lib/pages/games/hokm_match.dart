@@ -121,10 +121,24 @@ class HokmMatch {
 
   void destroy() => _dead = true;
 
-  bool _auto(int s) => players[s].bot || !players[s].conn;
+  /// بازی چندگوشی: محدودیت زمان نوبت (ثانیه؛ ۰ = خاموش) و مهلت برگشت بازیکن قطع‌شده (میلی‌ثانیه) قبل از جایگزینی با ربات
+  int turnLimitSec = 0;
+  int discGraceMs = 0;
+  final List<int> _discAt = <int>[0, 0, 0, 0];
+  int _turnAt = 0;
+  String _actor = '';
+
+  int _nowMs() => DateTime.now().millisecondsSinceEpoch;
+
+  bool _auto(int s) => players[s].bot || (!players[s].conn && _nowMs() - _discAt[s] >= discGraceMs);
 
   void _bump() {
     ver++;
+    final key = '${phase.index}-$turn-$chooser-${trick.length}-$handNo';
+    if (key != _actor) {
+      _actor = key;
+      _turnAt = _nowMs();
+    }
     if (_dead) return;
     onChange?.call();
     _schedule();
@@ -144,6 +158,18 @@ class HokmMatch {
         if (ver != v) return;
         act(s, <String, dynamic>{'k': 'play', 'c': _botPlay(s).id});
       }, _dl(900));
+    } else if (turnLimitSec > 0 && (phase == HokmPhase.choose || phase == HokmPhase.play)) {
+      // انسانی که نوبتش را بیش از حد نگه دارد، ربات برایش بازی می‌کند (فقط همین حرکت)
+      final choosing = phase == HokmPhase.choose;
+      final s = choosing ? chooser : turn;
+      _later(() {
+        if (ver != v) return;
+        if (choosing) {
+          act(s, <String, dynamic>{'k': 'choose', 'o': _botChoose(hands[s].sublist(0, 5), s == hakem)});
+        } else {
+          act(s, <String, dynamic>{'k': 'play', 'c': _botPlay(s).id});
+        }
+      }, (choosing ? turnLimitSec + 15 : turnLimitSec) * 1000);
     }
   }
 
@@ -367,6 +393,14 @@ class HokmMatch {
   void setConn(int seat, bool v) {
     if (players[seat].conn != v) {
       players[seat].conn = v;
+      if (!v) {
+        _discAt[seat] = _nowMs();
+        if (discGraceMs > 0) {
+          _later(() {
+            if (!players[seat].conn) _bump();
+          }, discGraceMs + 60);
+        }
+      }
       _bump();
     }
   }
@@ -407,6 +441,8 @@ class HokmMatch {
         'res': result == null ? null : <String, dynamic>{'t': result!.team, 'p': result!.pts, 'k': result!.kot, 'hk': result!.hakemKot, 'tak': result!.tak},
         'sweep': sweepWinner,
         'no': handNo,
+        'tl': turnLimitSec <= 0 ? 0 : (phase == HokmPhase.choose ? turnLimitSec + 15 : (phase == HokmPhase.play ? turnLimitSec : 0)) * 1000,
+        'te': _nowMs() - _turnAt,
       };
 
   /// ذخیره برای ادامه‌ی بازی آفلاین
