@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../services/last_room.dart';
 import '../../services/offline_mesh_service.dart';
 import 'hokm_net.dart';
 import 'hokm_prefs.dart';
@@ -130,6 +131,16 @@ class _HokmLobbyPageState extends State<HokmLobbyPage> {
   bool _busy = false;
   bool _opened = false;
   Timer? _joinTimeout;
+  String _last = ''; // کد آخرین اتاقی که در آن بازی می‌کردید
+
+  @override
+  void initState() {
+    super.initState();
+    HokmPrefs.instance.load();
+    LastRoom.get('hokm').then((c) {
+      if (mounted && c != null) setState(() => _last = c);
+    });
+  }
 
   @override
   void dispose() {
@@ -191,9 +202,11 @@ class _HokmLobbyPageState extends State<HokmLobbyPage> {
     n.onView = (v) {
       if (!mounted || _opened) return;
       _opened = true;
+      LastRoom.save('hokm', c);
       Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => HokmTablePage(net: n, firstView: v)));
     };
     n.onClosed = (r) {
+      LastRoom.clear('hokm');
       if (mounted) _fail(r);
     };
     n.open();
@@ -276,6 +289,21 @@ class _HokmLobbyPageState extends State<HokmLobbyPage> {
             HokmButton(title: 'ساخت اتاق', sub: 'این گوشی میزبان است', icon: Icons.add_home_rounded, style: HokmBtnStyle.green, onTap: _busy ? null : _host),
             const SizedBox(height: 14),
             HokmButton(title: 'پیوستن به اتاق', sub: 'با کد چهار رقمی میزبان', icon: Icons.login_rounded, onTap: () => setState(() => _st = _LS.join)),
+            if (_last.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              HokmButton(
+                title: 'بازگشت به بازی قبلی',
+                sub: 'اتاق $_last؛ اگر اشتباهی بیرون رفتید',
+                icon: Icons.replay_rounded,
+                style: HokmBtnStyle.green,
+                onTap: _busy
+                    ? null
+                    : () {
+                        _code.text = _last;
+                        _join();
+                      },
+              ),
+            ],
           ],
         );
       case _LS.join:
