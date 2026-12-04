@@ -186,6 +186,11 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
       final i = _idxOfSeat(seat);
       if (i >= 0 && nt.isHost) _c.runJavaScript('window.__netConn($i,${connected ? 'true' : 'false'})');
     };
+    // ضعف یا بازگشت موقت ارتباط: فقط پیام نمایش داده می‌شود، کسی از بازی بیرون نمی‌رود
+    nt.onLink = (seat, ok) {
+      final i = _idxOfSeat(seat);
+      if (i >= 0) _c.runJavaScript('window.__netLink&&window.__netLink($i,${ok ? 'true' : 'false'})');
+    };
     nt.onClosed = (r) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r)));
