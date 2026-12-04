@@ -8,10 +8,13 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../group_games/gg_lobby_page.dart';
 import '../../group_games/gg_net.dart';
 import '../../group_games/gg_types.dart';
+import 'game_api.dart';
 import 'game_economy.dart';
 import 'game_shop_sheet.dart';
 import 'game_texts.dart';
 import 'game_wheel.dart';
+import 'pool_link.dart';
+import 'pool_online_page.dart';
 
 /// صفحهٔ مشترک بازی‌های HTML که با کیف سکهٔ برنامه کار می‌کنند (سودوکو، گنج معبد).
 /// پل جاوااسکریپت: کانال «Eco» با پیام‌های bal / spend / add / vib / exit
@@ -29,6 +32,7 @@ class HtmlCoinGamePage extends StatefulWidget {
     this.net,
     this.cfg,
     this.me = 0,
+    this.online,
   });
 
   /// مسیر فایل HTML، مثلاً assets/games/sudoku.html
@@ -48,6 +52,9 @@ class HtmlCoinGamePage extends StatefulWidget {
   final GgNet? net;
   final GgConfig? cfg;
   final int me;
+
+  /// بیلیارد آنلاین (یک‌به‌یک): کانال مستقیم گوشی‌به‌گوشی که صفحهٔ جفت‌یابی ساخته است
+  final PoolLink? online;
 
   @override
   State<HtmlCoinGamePage> createState() => _HtmlCoinGamePageState();
@@ -95,10 +102,13 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
     widget.net?.close();
+    widget.online?.close();
     super.dispose();
   }
 
   bool _netStarted = false;
+  bool _over = false; // بازی آنلاین تمام شده؛ خروج بدون پرسش
+  bool _reported = false;
 
   int _idxOfSeat(int seat) {
     final s = widget.net?.seats[seat];
@@ -107,7 +117,67 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
     return c.players.indexWhere((p) => p.uid.isNotEmpty && p.uid == s['uid']);
   }
 
+  void _startOnline() {
+    final ol = widget.online;
+    if (ol == null || _netStarted) return;
+    _netStarted = true;
+    var seed = 7;
+    for (final u in ol.roomId.codeUnits) {
+      seed = (seed * 31 + u) & 0x7fffffff;
+    }
+    final cfgJs = jsonEncode(<String, dynamic>{'me': ol.me, 'seed': seed, 'names': ol.names, 'gm': ol.sn ? 'sn' : '8', 'ol': 1});
+    _c.runJavaScript('window.__netStart($cfgJs)');
+    ol.attach(
+      (m) => _c.runJavaScript('window.__net(${jsonEncode(m)})'),
+      () {
+        if (mounted) _c.runJavaScript('window.__netConn(${1 - ol.me},false)');
+      },
+    );
+  }
+
+  Future<void> _reportOnline(String res) async {
+    final ol = widget.online;
+    if (ol == null || _reported) return;
+    _reported = true;
+    for (var i = 0; i < 4; i++) {
+      final j = await GameApi.post('/api/game/p2p_result', <String, dynamic>{'room_id': ol.roomId, 'result': res});
+      if (j != null && (j['settled'] == true || j['success'] != true)) return;
+      await Future<void>.delayed(const Duration(milliseconds: 2500));
+    }
+  }
+
+  Future<void> _confirmLeave() async {
+    final fa = GameT.fa;
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => Directionality(
+        textDirection: fa ? TextDirection.rtl : TextDirection.ltr,
+        child: AlertDialog(
+          title: Text(fa ? 'از بازی آنلاین خارج می‌شوید؟' : 'Leave the online game?'),
+          content: Text(fa ? 'اگر خارج شوید، بازی را باخته‌اید.' : 'If you leave, you lose the game.', style: const TextStyle(color: Color(0xffc62828), fontWeight: FontWeight.w800)),
+          actionsAlignment: MainAxisAlignment.spaceBetween,
+          actions: [
+            ElevatedButton(onPressed: () => Navigator.of(ctx).pop(false), style: ElevatedButton.styleFrom(backgroundColor: const Color(0xff17a673), foregroundColor: Colors.white), child: Text(fa ? 'خیر، ادامه بازی' : 'No, keep playing')),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(fa ? 'آری، خروج' : 'Yes, leave', style: const TextStyle(color: Color(0xffc62828)))),
+          ],
+        ),
+      ),
+    );
+    if (ok == true && mounted) {
+      _over = true; // dispose برای این حالت تسلیم می‌فرستد
+      _reported = true;
+      final ol = widget.online;
+      if (ol != null) GameApi.post('/api/game/resign', <String, dynamic>{'room_id': ol.roomId});
+      Navigator.of(context).pop();
+    }
+  }
+
   void _startNet() {
+    if (widget.online != null) {
+      _startOnline();
+      return;
+    }
     final nt = widget.net, cf = widget.cfg;
     if (nt == null || cf == null || _netStarted) return;
     _netStarted = true;
@@ -132,6 +202,13 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
   }
 
   void _fromNet(String raw) {
+    final ol = widget.online;
+    if (ol != null) {
+      try {
+        ol.send(jsonDecode(raw) as Map<String, dynamic>);
+      } catch (_) {}
+      return;
+    }
     final nt = widget.net;
     if (nt == null) return;
     try {
@@ -198,6 +275,16 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
         case 'exit':
           Navigator.of(context).maybePop();
           break;
+        case 'online':
+          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => PoolOnlinePage(sn: what == 'sn')));
+          break;
+        case 'onres':
+          if (widget.online != null) {
+            _over = true;
+            _reportOnline(n == 1 ? 'win' : 'loss');
+            if (mounted) setState(() {});
+          }
+          break;
         case 'nearby':
           Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const GgLobbyPage(game: 'billiards')));
           break;
@@ -207,14 +294,20 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: widget.bg,
-      appBar: _full ? null : AppBar(
-        backgroundColor: widget.barColor,
-        foregroundColor: Colors.white,
-        title: Text(GameT.fa ? widget.titleFa : widget.titleEn),
+    return PopScope(
+      canPop: widget.online == null || _over,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: Scaffold(
+        backgroundColor: widget.bg,
+        appBar: _full ? null : AppBar(
+          backgroundColor: widget.barColor,
+          foregroundColor: Colors.white,
+          title: Text(GameT.fa ? widget.titleFa : widget.titleEn),
+        ),
+        body: SafeArea(child: WebViewWidget(controller: _c)),
       ),
-      body: SafeArea(child: WebViewWidget(controller: _c)),
     );
   }
 }
