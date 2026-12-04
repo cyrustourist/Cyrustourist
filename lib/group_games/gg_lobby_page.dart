@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../pages/games/game_wheel.dart' show wFa;
 import '../pages/groups/group_ui.dart';
+import '../services/last_room.dart';
 import '../services/offline_mesh_service.dart';
 import 'gg_net.dart';
 import 'gg_prefs.dart';
@@ -38,6 +39,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
   int _lives = 5;
   int _holes = 9;
   Timer? _joinTimeout;
+  String _last = ''; // کد آخرین اتاقِ همین بازی
 
   static const List<String> _botNames = <String>['داریوش', 'میترا', 'کتایون', 'آرش', 'آناهیتا', 'مهرداد'];
   bool get _hockey => widget.game == 'hockey';
@@ -48,6 +50,9 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
     super.initState();
     GgPrefs.instance.load().then((_) {
       if (mounted) setState(() => _name.text = GgPrefs.instance.name);
+    });
+    LastRoom.get('gg_${widget.game}').then((c) {
+      if (mounted && c != null) setState(() => _last = c);
     });
   }
 
@@ -177,9 +182,11 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
     };
     n.onStart = (m) {
       final cfg = GgConfig.fromJson(m);
+      LastRoom.save('gg_${widget.game}', c);
       _open(cfg, n, cfg.players.indexWhere((p) => p.uid == n.myUid));
     };
     n.onClosed = (r) {
+      LastRoom.clear('gg_${widget.game}');
       if (mounted) _fail(r);
     };
     n.open();
@@ -353,6 +360,15 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
                       ),
                     ],
                   ),
+                  if (_last.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    _bigBtn('بازگشت به بازی قبلی (اتاق $_last)', Icons.replay_rounded, _busy
+                        ? null
+                        : () {
+                            _code.text = _last;
+                            _join();
+                          }),
+                  ],
                 ],
               ),
             ),
