@@ -17,6 +17,13 @@ class GgNet {
 
   static const int maxPlayers = 4;
 
+  /// سکوت بیشتر از این مدت = «ارتباط ضعیف» (فقط هشدار)
+  static const int _weakMs = 6000;
+
+  /// بعد از شروع مسابقه، بازیکن فقط وقتی «رفته» حساب می‌شود که این‌قدر هیچ پیامی نفرستاده باشد.
+  /// قبلاً ۸ ثانیه بود و هر قطعی کوتاه Nearby (ارتقای پهنای باند، اتصال دوباره) مهمان را برای همیشه از بازی بیرون می‌کرد.
+  static const int _goneMs = 30000;
+
   final OfflineMeshService _mesh = OfflineMeshService.instance;
   StreamSubscription<Map<String, dynamic>>? _sub;
   Timer? _tick;
@@ -29,12 +36,18 @@ class GgNet {
   bool started = false;
   bool joined = false;
   int _lastHost = 0;
+  final Set<int> _weakSeats = <int>{};
+  final Set<int> _goneSeats = <int>{};
+  bool _hostWeak = false;
   Map<String, dynamic> startCfg = <String, dynamic>{};
 
   void Function()? onLobby;
   void Function(Map<String, dynamic> cfg)? onStart;
   void Function(int seat, Map<String, dynamic> m)? onGame;
   void Function(int seat, bool connected)? onConn;
+
+  /// ضعیف یا بازگشتن ارتباط (موقت): seat=0 یعنی میزبان. فقط وضعیت را نشان می‌دهد و کسی را از بازی بیرون نمی‌کند.
+  void Function(int seat, bool ok)? onLink;
   void Function(String reason)? onClosed;
   void Function(String err)? onError;
 
@@ -80,14 +93,14 @@ class GgNet {
     NearbyGameLink.instance.detach();
   }
 
-  void _send(Map<String, dynamic> m) {
+  void _send(Map<String, dynamic> m, {String? exceptUid}) {
     // بعد از شروع مسابقه، پیام‌های میزبان (وضعیت بازی و ضربان) جداگانه فقط برای بازیکنان فرستاده می‌شود،
     // نه برای همهٔ گوشی‌های اطراف؛ بدون سیل و رله‌ی بی‌جا. اگر بازیکنی مستقیم وصل نباشد، خود شبکه رله می‌کند.
     final t = m['t'];
     if (isHost && started && m['to'] == null && (t == 'ping' || t == 'rel')) {
       for (var i = 1; i < maxPlayers; i++) {
         final s = seats[i];
-        if (s == null) continue;
+        if (s == null || (exceptUid != null && s['uid'] == exceptUid)) continue;
         NearbyGameLink.instance.send(<String, dynamic>{'g': 'gg', 'gm': game, 'room': room, ...m, 'to': s['uid']});
       }
       return;
@@ -134,14 +147,20 @@ class GgNet {
       for (var i = 1; i < maxPlayers; i++) {
         final s = seats[i];
         if (s == null) continue;
-        final last = _last[s['uid']] ?? t;
-        if (t - last > 8000) {
-          if (started) {
-            onConn?.call(i, false);
-          } else {
-            seats[i] = null;
-            _shareLobby();
+        final silent = t - (_last[s['uid']] ?? t);
+        if (started) {
+          if (silent > _goneMs) {
+            // فقط یک‌بار «رفت» اعلام می‌شود (قبلاً هر ۱٫۵ ثانیه تکرار می‌شد)
+            if (_goneSeats.add(i)) {
+              _weakSeats.remove(i);
+              onConn?.call(i, false);
+            }
+          } else if (silent > _weakMs) {
+            if (_weakSeats.add(i)) onLink?.call(i, false);
           }
+        } else if (silent > 8000) {
+          seats[i] = null;
+          _shareLobby();
         }
       }
       if (!started) _shareLobby();
@@ -149,13 +168,22 @@ class GgNet {
       _sendJoin();
     } else if (joined) {
       _send(<String, dynamic>{'t': 'hb', 'to': hostUid.isEmpty ? null : hostUid});
-      if (_lastHost != 0 && t - _lastHost > 7000) {
+      if (_lastHost != 0 && t - _lastHost > _weakMs + 1000) {
+        if (!_hostWeak) {
+          _hostWeak = true;
+          onLink?.call(0, false);
+        }
         onError?.call('ارتباط با میزبان قطع شد؛ در حال اتصال دوباره…');
         _sendJoin();
-      } else {
-        onError?.call('');
       }
     }
+  }
+
+  /// هر پیامی از یک بازیکن رسید یعنی زنده است؛ هشدار ضعف ارتباط برداشته می‌شود.
+  void _alive(int i) {
+    if (i <= 0 || !started) return;
+    if (_weakSeats.remove(i)) onLink?.call(i, true);
+    if (_goneSeats.remove(i)) onConn?.call(i, true);
   }
 
   // ---------------------------------------------------------------- دریافت
@@ -173,6 +201,7 @@ class GgNet {
   void _host(Map<String, dynamic> m, String from) {
     _last[from] = _now();
     final i = _seatOf(from);
+    _alive(i);
     switch (m['t']) {
       case 'join':
         var s = i;
@@ -191,22 +220,22 @@ class GgNet {
           }
         }
         seats[s] = <String, String>{'uid': from, 'name': name, 'col': col};
+        _last[from] = _now();
         _send(<String, dynamic>{'t': 'welcome', 'to': from, 'seat': s});
         if (started) {
           _send(<String, dynamic>{'t': 'start', 'to': from, 'cfg': startCfg});
-          onConn?.call(s, true);
         } else {
           _shareLobby();
         }
         break;
       case 'hb':
-        if (i > 0 && started) onConn?.call(i, true);
         break;
       case 'gm':
         if (i > 0) {
           final mv = Map<String, dynamic>.from(m['m'] as Map);
           onGame?.call(i, mv);
-          if ('${m['rl']}' == '1') _send(<String, dynamic>{'t': 'rel', 'seat': i, 'm': mv});
+          // برای بقیه می‌فرستیم، نه دوباره برای خود فرستنده (قبلاً هر پیام به فرستنده برمی‌گشت و ترافیک دو برابر می‌شد)
+          if ('${m['rl']}' == '1') _send(<String, dynamic>{'t': 'rel', 'seat': i, 'm': mv}, exceptUid: from);
         }
         break;
       case 'leave':
@@ -226,6 +255,11 @@ class GgNet {
     if (hostUid.isNotEmpty && from != hostUid) return;
     if (hostUid.isEmpty && m['t'] != 'welcome' && m['t'] != 'lobby') return;
     _lastHost = _now();
+    if (_hostWeak) {
+      _hostWeak = false;
+      onLink?.call(0, true);
+      onError?.call('');
+    }
     switch (m['t']) {
       case 'welcome':
         hostUid = from;
