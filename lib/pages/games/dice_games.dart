@@ -688,12 +688,45 @@ class _WalletMarketBarState extends State<_WalletMarketBar> {
 }
 
 /// دو تنظیم شخصی: روش حرکت مهره (خودکار/دستی) و انتخاب عکس یا ایموجی.
+class _LudoNameField extends StatefulWidget {
+  const _LudoNameField();
+
+  @override
+  State<_LudoNameField> createState() => _LudoNameFieldState();
+}
+
+class _LudoNameFieldState extends State<_LudoNameField> {
+  late final TextEditingController _c = TextEditingController(text: LudoPrefs.name.value);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextField(
+        controller: _c,
+        maxLength: 14,
+        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+        decoration: InputDecoration(
+          hintText: GameT.fa ? 'نام نمایشی شما (ذخیره می‌شود)' : 'Your display name (saved)',
+          hintStyle: const TextStyle(color: gMuted, fontWeight: FontWeight.w500),
+          counterText: '',
+          filled: true,
+          fillColor: gBg,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: gLine)),
+        ),
+        onChanged: (v) => LudoPrefs.setName(v),
+      );
+}
+
 class _LudoMyPrefs extends StatelessWidget {
   const _LudoMyPrefs();
 
   Future<void> _pickPhoto(BuildContext context) async {
     try {
-      final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 160, maxHeight: 160, imageQuality: 70);
+      final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 96, maxHeight: 96, imageQuality: 60);
       if (f == null) return;
       await LudoPrefs.setAvatar(base64Encode(await f.readAsBytes()));
     } catch (_) {
@@ -742,6 +775,8 @@ class _LudoMyPrefs extends StatelessWidget {
               ],
             ),
           ),
+          _title(GameT.fa ? 'نام من' : 'My name'),
+          const _LudoNameField(),
           _title(GameT.fa ? 'عکس یا ایموجی من' : 'My photo or emoji'),
           ValueListenableBuilder<String>(
             valueListenable: LudoPrefs.avatar,
@@ -777,6 +812,11 @@ class _LudoMyPrefs extends StatelessWidget {
 }
 
 /// آواتار انتخابی من؛ اگر چیزی انتخاب نشده باشد [fallback] نمایش داده می‌شود.
+String _lname(Object? v) {
+  final s = '${v ?? ''}'.trim();
+  return s.length > 14 ? s.substring(0, 14) : s;
+}
+
 Widget _myAvatar(double size, Widget fallback) => ValueListenableBuilder<String>(
       valueListenable: LudoPrefs.avatar,
       builder: (_, a, __) => a.isEmpty ? fallback : HokmAvatar(avatar: a, size: size),
@@ -1543,7 +1583,9 @@ class _LudoSeatCard extends StatefulWidget {
     required this.yard,
     required this.over,
     required this.alert,
+    this.avatar = '',
   });
+  final String avatar;
   final String name;
   final Color color;
   final int home;
@@ -1635,7 +1677,7 @@ class _LudoSeatCardState extends State<_LudoSeatCard> with TickerProviderStateMi
                       decoration: BoxDecoration(color: w.color, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
                       child: Text(timed ? '${w.timeLeft}' : init, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: timed ? 17 : 18)),
                     ),
-                    if (w.isMe && !timed) _myAvatar(40, const SizedBox.shrink()),
+                    if (!timed) (w.isMe ? _myAvatar(40, const SizedBox.shrink()) : (w.avatar.isEmpty ? const SizedBox.shrink() : HokmAvatar(avatar: w.avatar, size: 40))),
                   ],
                 ),
               ),
@@ -1689,6 +1731,7 @@ Widget _ludoArena({
   List<int> yard = const <int>[],
   bool mine = false,
   int meIndex = 0,
+  List<String> avatars = const <String>[],
 }) {
   Widget slot(int seat) {
     final k = seats.indexOf(seat);
@@ -1696,6 +1739,7 @@ Widget _ludoArena({
     return Expanded(
       child: _LudoSeatCard(
         isMe: k == meIndex,
+        avatar: k < avatars.length ? avatars[k] : '',
         name: names[k],
         color: _ludoSeatColors[seats[k]],
         home: k < home.length ? home[k] : 0,
@@ -2360,7 +2404,8 @@ class _ChatMsg {
 }
 
 class _OpenRoom {
-  _OpenRoom(this.code, this.hostUid, this.hostName, this.count, this.ts);
+  _OpenRoom(this.code, this.hostUid, this.hostName, this.count, this.ts, {this.back = false});
+  final bool back; // بازی شروع شده و این گوشی عضو آن است: «بازگشت به بازی»
   final String code;
   final String hostUid;
   final String hostName;
@@ -2394,6 +2439,9 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   String hostUid = '';
   final List<String> ids = <String>[];
   final List<String> pnames = <String>[];
+  final Map<String, String> avOf = <String, String>{}; // uid → آواتار
+  int _rosTick = 0;
+  Timer? _profT;
   final Map<String, _OpenRoom> rooms = <String, _OpenRoom>{};
 
   // چت بین بازیکنان
@@ -2441,6 +2489,8 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     SkinStore.load().then((_) {
       if (mounted) setState(() {});
     });
+    LudoPrefs.name.addListener(_profChanged);
+    LudoPrefs.avatar.addListener(_profChanged);
     NearbyGameLink.instance.attach();
     _sub = NearbyGameLink.instance.events.stream.listen(_onEvent);
     _mesh.addListener(_onMesh);
@@ -2451,6 +2501,9 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   @override
   void dispose() {
     _gen++;
+    _profT?.cancel();
+    LudoPrefs.name.removeListener(_profChanged);
+    LudoPrefs.avatar.removeListener(_profChanged);
     _clock?.cancel();
     if (stage == 'join' && joined && code.isNotEmpty) {
       _send(<String, dynamic>{'g': 'lu_leave', 'to': hostUid, 'code': code});
@@ -2478,12 +2531,14 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     } else if (stage == 'join') {
       rooms.removeWhere((k, v) => now - v.ts > 7000);
       if (code.isNotEmpty && !joined) {
-        _send(<String, dynamic>{'g': 'lu_join', 'to': hostUid, 'code': code});
+        _send(<String, dynamic>{'g': 'lu_join', 'to': hostUid, 'code': code, 'nm': LudoPrefs.display(_mesh.myName), 'av': LudoPrefs.avatarForNet});
       }
       setState(() {});
     } else if (stage == 'play') {
       if (isHost) {
         _send(_snap());
+        _send(<String, dynamic>{'g': 'lu_open', 'code': code, 'cnt': ids.length, 'back': true, 'ids': ids});
+        if (++_rosTick % 5 == 0) _sendRoster();
       } else if (!lost && now - _lastSnap > 15000 && ph != 'over') {
         setState(() => lost = true);
       }
@@ -2557,14 +2612,21 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     final g = '${m['g']}';
     if (!g.startsWith('lu_')) return;
     final from = '${m['u']}';
-    final fromName = '${m['n']}';
+    final fromName = _lname(m['nm'] ?? m['n']);
     final toMe = '${m['to']}' == _mesh.myUid;
+    if (g == 'lu_join' && toMe) {
+      final av = '${m['av'] ?? ''}';
+      if (av.length <= 12000) avOf[from] = av;
+    }
     switch (g) {
       case 'lu_open':
         if (stage == 'join') {
           final c = '${m['code']}';
+          final back = m['back'] == true;
+          // اتاقِ در حال بازی فقط به اعضای خودش نشان داده می‌شود
+          if (back && !((m['ids'] is List) && (m['ids'] as List<dynamic>).any((e) => '$e' == _mesh.myUid))) break;
           setState(() {
-            rooms[c] = _OpenRoom(c, from, fromName, (m['cnt'] as num?)?.toInt() ?? 1, DateTime.now().millisecondsSinceEpoch);
+            rooms[c] = _OpenRoom(c, from, fromName, (m['cnt'] as num?)?.toInt() ?? 1, DateTime.now().millisecondsSinceEpoch, back: back);
           });
         }
         break;
@@ -2575,8 +2637,25 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
             pnames.add(fromName);
           });
           _sendRoster();
-        } else if (stage == 'host' && toMe && ids.contains(from)) {
+        } else if ((stage == 'host' || stage == 'play') && isHost && toMe && ids.contains(from)) {
           _sendRoster();
+          if (stage == 'play') _push();
+        }
+        break;
+      case 'lu_prof':
+        if (isHost && toMe && '${m['code']}' == code && ids.contains(from)) {
+          final k = ids.indexOf(from);
+          final nm = _lname(m['nm']);
+          final av = '${m['av'] ?? ''}';
+          setState(() {
+            if (nm.isNotEmpty && k < pnames.length) pnames[k] = nm;
+          });
+          if (av.length <= 12000) avOf[from] = av;
+          if (stage == 'play') {
+            _push();
+          } else {
+            _sendRoster();
+          }
         }
         break;
       case 'lu_leave':
@@ -2602,6 +2681,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
                 ..clear()
                 ..addAll(n);
               joined = true;
+              _takeAvs(m, l);
             });
           }
         }
@@ -2640,8 +2720,37 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     }
   }
 
+  void _takeAvs(Map<String, dynamic> m, List<String> l) {
+    final a = m['avs'];
+    if (a is! List) return;
+    for (var i = 0; i < l.length && i < a.length; i++) {
+      avOf[l[i]] = '${a[i]}';
+    }
+  }
+
+  /// تغییر نام یا عکس در تنظیمات: بازیکن از بازی بیرون انداخته نمی‌شود؛ فقط برای بقیه به‌روز می‌شود.
+  void _profChanged() {
+    _profT?.cancel();
+    _profT = Timer(const Duration(milliseconds: 700), () {
+      if (!mounted) return;
+      final nm = LudoPrefs.display(_mesh.myName);
+      final av = LudoPrefs.avatarForNet;
+      if (isHost) {
+        final k = ids.indexOf(_mesh.myUid);
+        if (k >= 0 && k < pnames.length) setState(() => pnames[k] = nm);
+        if (stage == 'play') {
+          _push();
+        } else if (stage == 'host') {
+          _sendRoster();
+        }
+      } else if (joined && hostUid.isNotEmpty) {
+        _send(<String, dynamic>{'g': 'lu_prof', 'to': hostUid, 'code': code, 'nm': nm, 'av': av});
+      }
+    });
+  }
+
   void _sendRoster() {
-    _send(<String, dynamic>{'g': 'lu_ros', 'code': code, 'ids': ids, 'names': pnames});
+    _send(<String, dynamic>{'g': 'lu_ros', 'code': code, 'ids': ids, 'names': pnames, 'avs': <String>[for (final id in ids) id == _mesh.myUid ? LudoPrefs.avatarForNet : (avOf[id] ?? '')]});
   }
 
   Map<String, dynamic> _snap() => <String, dynamic>{
@@ -2672,6 +2781,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     final sq = (m['seq'] as num?)?.toInt() ?? 0;
     if (stage == 'play' && sq <= seq) {
       _lastSnap = DateTime.now().millisecondsSinceEpoch;
+      if (lost) setState(() => lost = false);
       return;
     }
     final l = (m['ids'] as List<dynamic>).map((e) => '$e').toList();
@@ -2733,7 +2843,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       ..add(_mesh.myUid);
     pnames
       ..clear()
-      ..add(_mesh.myName);
+      ..add(LudoPrefs.display(_mesh.myName));
     setState(() => stage = 'host');
     _send(<String, dynamic>{'g': 'lu_open', 'code': code, 'cnt': 1});
   }
@@ -2753,8 +2863,8 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       hostUid = r.hostUid;
       joined = false;
     });
-    _send(<String, dynamic>{'g': 'lu_join', 'to': hostUid, 'code': code});
-    NearbyGameLink.instance.retryUntil(<String, dynamic>{'g': 'lu_join', 'to': hostUid, 'code': code}, () => mounted && stage == 'join' && !joined);
+    _send(<String, dynamic>{'g': 'lu_join', 'to': hostUid, 'code': code, 'nm': LudoPrefs.display(_mesh.myName), 'av': LudoPrefs.avatarForNet});
+    NearbyGameLink.instance.retryUntil(<String, dynamic>{'g': 'lu_join', 'to': hostUid, 'code': code, 'nm': LudoPrefs.display(_mesh.myName), 'av': LudoPrefs.avatarForNet}, () => mounted && stage == 'join' && !joined);
   }
 
   void _hostStart() {
@@ -3070,7 +3180,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
                   : FilledButton(
                       style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg),
                       onPressed: () => _joinRoom(r),
-                      child: Text(_dt('lu_join_short', <String, String>{'n': '${r.count}'}), style: const TextStyle(fontWeight: FontWeight.w900)),
+                      child: Text(r.back ? (GameT.fa ? 'بازگشت به بازی' : 'Back to game') : _dt('lu_join_short', <String, String>{'n': '${r.count}'}), style: const TextStyle(fontWeight: FontWeight.w900)),
                     ),
             ),
         ],
@@ -3102,6 +3212,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
           yard: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 0).length],
           mine: turn == me,
           meIndex: me,
+          avatars: <String>[for (final id in ids) avOf[id] ?? ''],
           board: _buildLudoBoard(w: w, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0),
         ),
         const SizedBox(height: 10),
@@ -3212,6 +3323,9 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
   String hostUid = '';
   final List<String> ids = <String>[];
   final List<String> pnames = <String>[];
+  final Map<String, String> avOf = <String, String>{}; // uid → آواتار
+  int _rosTick = 0;
+  Timer? _profT;
   final Map<String, _OpenRoom> rooms = <String, _OpenRoom>{};
 
   // چت بین بازیکنان
@@ -3258,6 +3372,8 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
   void initState() {
     super.initState();
     LudoPrefs.load();
+    LudoPrefs.name.addListener(_profChanged);
+    LudoPrefs.avatar.addListener(_profChanged);
     NearbyGameLink.instance.attach();
     _sub = NearbyGameLink.instance.events.stream.listen(_onEvent);
     _mesh.addListener(_onMesh);
@@ -3268,6 +3384,9 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
   @override
   void dispose() {
     _gen++;
+    _profT?.cancel();
+    LudoPrefs.name.removeListener(_profChanged);
+    LudoPrefs.avatar.removeListener(_profChanged);
     _clock?.cancel();
     if (stage == 'join' && joined && code.isNotEmpty) {
       _send(<String, dynamic>{'g': 'sl_leave', 'to': hostUid, 'code': code});
@@ -3295,12 +3414,14 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
     } else if (stage == 'join') {
       rooms.removeWhere((k, v) => now - v.ts > 7000);
       if (code.isNotEmpty && !joined) {
-        _send(<String, dynamic>{'g': 'sl_join', 'to': hostUid, 'code': code});
+        _send(<String, dynamic>{'g': 'sl_join', 'to': hostUid, 'code': code, 'nm': LudoPrefs.display(_mesh.myName), 'av': LudoPrefs.avatarForNet});
       }
       setState(() {});
     } else if (stage == 'play') {
       if (isHost) {
         _send(_snap());
+        _send(<String, dynamic>{'g': 'sl_open', 'code': code, 'cnt': ids.length, 'back': true, 'ids': ids});
+        if (++_rosTick % 5 == 0) _sendRoster();
       } else if (!lost && now - _lastSnap > 15000 && ph != 'over') {
         setState(() => lost = true);
       }
@@ -3374,14 +3495,21 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
     final g = '${m['g']}';
     if (!g.startsWith('sl_')) return;
     final from = '${m['u']}';
-    final fromName = '${m['n']}';
+    final fromName = _lname(m['nm'] ?? m['n']);
     final toMe = '${m['to']}' == _mesh.myUid;
+    if (g == 'sl_join' && toMe) {
+      final av = '${m['av'] ?? ''}';
+      if (av.length <= 12000) avOf[from] = av;
+    }
     switch (g) {
       case 'sl_open':
         if (stage == 'join') {
           final c = '${m['code']}';
+          final back = m['back'] == true;
+          // اتاقِ در حال بازی فقط به اعضای خودش نشان داده می‌شود
+          if (back && !((m['ids'] is List) && (m['ids'] as List<dynamic>).any((e) => '$e' == _mesh.myUid))) break;
           setState(() {
-            rooms[c] = _OpenRoom(c, from, fromName, (m['cnt'] as num?)?.toInt() ?? 1, DateTime.now().millisecondsSinceEpoch);
+            rooms[c] = _OpenRoom(c, from, fromName, (m['cnt'] as num?)?.toInt() ?? 1, DateTime.now().millisecondsSinceEpoch, back: back);
           });
         }
         break;
@@ -3392,8 +3520,25 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
             pnames.add(fromName);
           });
           _sendRoster();
-        } else if (stage == 'host' && toMe && ids.contains(from)) {
+        } else if ((stage == 'host' || stage == 'play') && isHost && toMe && ids.contains(from)) {
           _sendRoster();
+          if (stage == 'play') _push();
+        }
+        break;
+      case 'sl_prof':
+        if (isHost && toMe && '${m['code']}' == code && ids.contains(from)) {
+          final k = ids.indexOf(from);
+          final nm = _lname(m['nm']);
+          final av = '${m['av'] ?? ''}';
+          setState(() {
+            if (nm.isNotEmpty && k < pnames.length) pnames[k] = nm;
+          });
+          if (av.length <= 12000) avOf[from] = av;
+          if (stage == 'play') {
+            _push();
+          } else {
+            _sendRoster();
+          }
         }
         break;
       case 'sl_leave':
@@ -3419,6 +3564,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
                 ..clear()
                 ..addAll(n);
               joined = true;
+              _takeAvs(m, l);
             });
           }
         }
@@ -3457,8 +3603,37 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
     }
   }
 
+  void _takeAvs(Map<String, dynamic> m, List<String> l) {
+    final a = m['avs'];
+    if (a is! List) return;
+    for (var i = 0; i < l.length && i < a.length; i++) {
+      avOf[l[i]] = '${a[i]}';
+    }
+  }
+
+  /// تغییر نام یا عکس در تنظیمات: بازیکن از بازی بیرون انداخته نمی‌شود؛ فقط برای بقیه به‌روز می‌شود.
+  void _profChanged() {
+    _profT?.cancel();
+    _profT = Timer(const Duration(milliseconds: 700), () {
+      if (!mounted) return;
+      final nm = LudoPrefs.display(_mesh.myName);
+      final av = LudoPrefs.avatarForNet;
+      if (isHost) {
+        final k = ids.indexOf(_mesh.myUid);
+        if (k >= 0 && k < pnames.length) setState(() => pnames[k] = nm);
+        if (stage == 'play') {
+          _push();
+        } else if (stage == 'host') {
+          _sendRoster();
+        }
+      } else if (joined && hostUid.isNotEmpty) {
+        _send(<String, dynamic>{'g': 'sl_prof', 'to': hostUid, 'code': code, 'nm': nm, 'av': av});
+      }
+    });
+  }
+
   void _sendRoster() {
-    _send(<String, dynamic>{'g': 'sl_ros', 'code': code, 'ids': ids, 'names': pnames});
+    _send(<String, dynamic>{'g': 'sl_ros', 'code': code, 'ids': ids, 'names': pnames, 'avs': <String>[for (final id in ids) id == _mesh.myUid ? LudoPrefs.avatarForNet : (avOf[id] ?? '')]});
   }
 
   Map<String, dynamic> _snap() => <String, dynamic>{
@@ -3489,6 +3664,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
     final sq = (m['seq'] as num?)?.toInt() ?? 0;
     if (stage == 'play' && sq <= seq) {
       _lastSnap = DateTime.now().millisecondsSinceEpoch;
+      if (lost) setState(() => lost = false);
       return;
     }
     final l = (m['ids'] as List<dynamic>).map((e) => '$e').toList();
@@ -3550,7 +3726,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
       ..add(_mesh.myUid);
     pnames
       ..clear()
-      ..add(_mesh.myName);
+      ..add(LudoPrefs.display(_mesh.myName));
     setState(() => stage = 'host');
     _send(<String, dynamic>{'g': 'sl_open', 'code': code, 'cnt': 1});
   }
@@ -3570,8 +3746,8 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
       hostUid = r.hostUid;
       joined = false;
     });
-    _send(<String, dynamic>{'g': 'sl_join', 'to': hostUid, 'code': code});
-    NearbyGameLink.instance.retryUntil(<String, dynamic>{'g': 'sl_join', 'to': hostUid, 'code': code}, () => mounted && stage == 'join' && !joined);
+    _send(<String, dynamic>{'g': 'sl_join', 'to': hostUid, 'code': code, 'nm': LudoPrefs.display(_mesh.myName), 'av': LudoPrefs.avatarForNet});
+    NearbyGameLink.instance.retryUntil(<String, dynamic>{'g': 'sl_join', 'to': hostUid, 'code': code, 'nm': LudoPrefs.display(_mesh.myName), 'av': LudoPrefs.avatarForNet}, () => mounted && stage == 'join' && !joined);
   }
 
   void _hostStart() {
@@ -3888,7 +4064,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
                   : FilledButton(
                       style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg),
                       onPressed: () => _joinRoom(r),
-                      child: Text(_dt('lu_join_short', <String, String>{'n': '${r.count}'}), style: const TextStyle(fontWeight: FontWeight.w900)),
+                      child: Text(r.back ? (GameT.fa ? 'بازگشت به بازی' : 'Back to game') : _dt('lu_join_short', <String, String>{'n': '${r.count}'}), style: const TextStyle(fontWeight: FontWeight.w900)),
                     ),
             ),
         ],
