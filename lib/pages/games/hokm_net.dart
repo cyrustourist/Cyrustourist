@@ -220,11 +220,19 @@ class HokmNet {
         var av = '${m['avatar'] ?? '0'}';
         if (av.length > 12000) av = '0';
         if (s < 0) {
-          if (started) {
-            _send(<String, dynamic>{'t': 'busy', 'to': from});
-            return;
-          }
+          // صندلی خالی = جای ربات؛ در میانه‌ی بازی هم می‌شود جای ربات نشست
           s = seats.indexWhere((e) => e == null, 1);
+          if (s < 0 && started && match != null) {
+            // صندلی انسانی که بیش از ۶۰ ثانیه قطع بوده به تازه‌وارد واگذار می‌شود
+            final t = _now();
+            for (var k = 1; k < 4; k++) {
+              final e = seats[k];
+              if (e != null && !match!.players[k].conn && t - (_last[e['uid']] ?? 0) > 60000) {
+                s = k;
+                break;
+              }
+            }
+          }
           if (s < 0) {
             _send(<String, dynamic>{'t': 'full', 'to': from});
             return;
@@ -234,11 +242,7 @@ class HokmNet {
         seats[s] = <String, String>{'uid': from, 'name': nm, 'avatar': av};
         _send(<String, dynamic>{'t': 'welcome', 'to': from, 'seat': s});
         if (started && match != null) {
-          match!.players[s]
-            ..uid = from
-            ..name = nm
-            ..avatar = av;
-          match!.setConn(s, true);
+          match!.takeOver(s, from, nm, av);
           _send(<String, dynamic>{'t': 'view', 'to': from, 'v': match!.view(s)});
         } else {
           _shareLobby();
