@@ -90,8 +90,30 @@ class TileDiskCache {
   static void _netBad() {
     if (++_fails >= 3) {
       _fails = 0;
-      _downUntil = DateTime.now().add(const Duration(seconds: 30));
+      // کوتاه نگه داشته می‌شود تا با برگشت اینترنت/VPN نقشه سریع دوباره بارگذاری شود
+      _downUntil = DateTime.now().add(const Duration(seconds: 10));
     }
+  }
+
+  /// برای دکمهٔ «تلاش دوباره»: وضعیت قطعی پاک می‌شود و درخواست‌ها دوباره فرستاده می‌شوند
+  static void resetNet() {
+    _fails = 0;
+    _tileFails = 0;
+    _downUntil = DateTime.fromMillisecondsSinceEpoch(0);
+    failing.value = false;
+  }
+
+  /// true = چند کاشی آنلاین پشت‌سرهم بارگذاری نشد (اینترنت قطع یا سرور کاشی فیلتر است)
+  static final ValueNotifier<bool> failing = ValueNotifier<bool>(false);
+  static int _tileFails = 0;
+
+  static void noteTileFail() {
+    if (++_tileFails >= 6 && !failing.value) failing.value = true;
+  }
+
+  static void noteTileOk() {
+    _tileFails = 0;
+    if (failing.value) failing.value = false;
   }
 
   /// دانلود یک کاشی؛ در صورت هر مشکلی null (هیچ‌وقت صفحهٔ خطا در کش ذخیره نمی‌شود)
@@ -203,6 +225,54 @@ class TileDiskCache {
       } catch (_) {}
     }
   }
+}
+
+/// فقط کاشی‌های «نقشهٔ آفلاین دانلودشده» را از حافظهٔ گوشی می‌خواند (بدون هیچ درخواست اینترنتی).
+/// کاشی‌ای که دانلود نشده باشد شفاف می‌ماند تا لایه‌های زیرین (پایهٔ ایران) و آنلاین دیده شوند.
+class OfflineFileTileProvider extends TileProvider {
+  OfflineFileTileProvider() {
+    OfflineTiles.init();
+  }
+
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
+      _OfflineFileImage(coordinates.z, coordinates.x, coordinates.y);
+}
+
+// PNG شفاف ۱×۱
+final Uint8List _kClearPng = Uint8List.fromList(<int>[
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01,
+  0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x44, 0x41,
+  0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49,
+  0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+]);
+
+class _OfflineFileImage extends ImageProvider<_OfflineFileImage> {
+  const _OfflineFileImage(this.z, this.x, this.y);
+  final int z, x, y;
+
+  @override
+  Future<_OfflineFileImage> obtainKey(ImageConfiguration configuration) => SynchronousFuture<_OfflineFileImage>(this);
+
+  @override
+  ImageStreamCompleter loadImage(_OfflineFileImage key, ImageDecoderCallback decode) {
+    return MultiFrameImageStreamCompleter(codec: _load(decode), scale: 1.0, debugLabel: 'offline $z/$x/$y');
+  }
+
+  Future<ui.Codec> _load(ImageDecoderCallback decode) async {
+    Uint8List? b;
+    try {
+      final f = OfflineTiles.fileFor(z, x, y) ?? await OfflineTiles.fileForAsync(z, x, y);
+      b = f == null ? null : TileDiskCache.readSync(f);
+    } catch (_) {}
+    return decode(await ui.ImmutableBuffer.fromUint8List(b ?? _kClearPng));
+  }
+
+  @override
+  bool operator ==(Object other) => other is _OfflineFileImage && other.z == z && other.x == x && other.y == y;
+
+  @override
+  int get hashCode => Object.hash(z, x, y);
 }
 
 /// TileProvider با کش دیسکی (جایگزین NetworkTileProvider)
@@ -321,6 +391,11 @@ class _CachedTileImage extends ImageProvider<_CachedTileImage> {
 
     // ۳) اینترنت
     final fresh = await TileDiskCache.download(key.url, key.headers, file);
+    if (fresh != null) {
+      TileDiskCache.noteTileOk();
+    } else {
+      TileDiskCache.noteTileFail();
+    }
     if (fresh == null) {
       // لایه‌های دیگر (عوارض، دوچرخه، ماهواره): اگر کاشی خودشان نبود و اینترنت هم نیست،
       // نقشهٔ آفلاینِ دانلودشده نشان داده می‌شود تا به‌جای جای خالی، نقشهٔ پایه دیده شود.
