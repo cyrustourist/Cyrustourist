@@ -48,10 +48,12 @@ class ChessProProfile {
   static const String _kTheme = 'cyrus_chessp_theme';
   static const String _kLevel = 'cyrus_chessp_level';
   static const String _kSide = 'cyrus_chessp_side';
+  static const String _kPStyle = 'cyrus_chessp_pstyle';
 
   static final List<String> names = <String>['', ''];
   static final List<String> photos = <String>['', ''];
   static int theme = 0;
+  static int pieceStyle = 0; // مدل مهره‌ها: ۰ کلاسیک، ۱ چوبی درشت، ۲ سلطنتی، ۳ فلزی، ۴ کریستال، ۵ تخت
   static int level = 2; // ۱ تا ۸
   static int side = 0; // ۰ سفید، ۱ تصادفی، ۲ سیاه
   static bool _loaded = false;
@@ -65,6 +67,7 @@ class ChessProProfile {
       photos[0] = p.getString(_kP0) ?? '';
       photos[1] = p.getString(_kP1) ?? '';
       theme = p.getInt(_kTheme) ?? 0;
+      pieceStyle = (p.getInt(_kPStyle) ?? 0).clamp(0, 5);
       level = (p.getInt(_kLevel) ?? 2).clamp(1, 8);
       side = (p.getInt(_kSide) ?? 0).clamp(0, 2);
       _loaded = true;
@@ -107,6 +110,14 @@ class ChessProProfile {
     } catch (_) {}
   }
 
+  static Future<void> setPieceStyle(int v) async {
+    pieceStyle = v;
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setInt(_kPStyle, v);
+    } catch (_) {}
+  }
+
   static Future<void> setLevel(int v) async {
     level = v;
     try {
@@ -146,6 +157,46 @@ const List<_PTheme> _themes = <_PTheme>[
   _PTheme('اقیانوس', 'Ocean', Color(0xFFDDEBF2), Color(0xFF2F6E92), Color(0xFF1B3A52), Color(0xFFF3F8FB), Color(0xFF1C3342)),
 ];
 
+class _PStyle {
+  const _PStyle(this.fa, this.en, this.scale);
+  final String fa;
+  final String en;
+  final double scale; // اندازهٔ مهره نسبت به خانه
+  String get name => GameT.fa ? fa : en;
+}
+
+const List<_PStyle> _pStyles = <_PStyle>[
+  _PStyle('کلاسیک سه‌بعدی', 'Classic 3D', 1.0),
+  _PStyle('چوبی درشت', 'Chunky wood', 1.16),
+  _PStyle('سلطنتی', 'Royal', 1.0),
+  _PStyle('فلزی', 'Metal', 1.0),
+  _PStyle('کریستال', 'Crystal', 1.0),
+  _PStyle('تخت و مدرن', 'Flat modern', 0.98),
+];
+
+Color _pieceMain(int style, bool white, _PTheme th) {
+  switch (style) {
+    case 1:
+      return white ? const Color(0xFFE9C58C) : const Color(0xFF5B3418);
+    case 2:
+      return white ? const Color(0xFFF8EDD0) : const Color(0xFF4B2166);
+    case 3:
+      return white ? const Color(0xFFDDE3EC) : const Color(0xFF9A7240);
+    case 4:
+      return white ? const Color(0xFFBFE9FF) : const Color(0xFF3B4778);
+    case 5:
+      return white ? const Color(0xFFF4F1E8) : const Color(0xFF2B2B33);
+    default:
+      return white ? th.wMain : th.bMain;
+  }
+}
+
+/// فاصلهٔ بالای صفحه (برحسب اندازهٔ خانه) تا مهره‌های بلند ردیف آخر بریده نشوند
+double _topRatio() {
+  final sc = _pStyles[ChessProProfile.pieceStyle % _pStyles.length].scale;
+  return max(0.62, 0.94 * sc * 1.52 - 0.93 + 0.05);
+}
+
 /// ارتفاع هر مهره (در مقیاس عرض ۱۰۰): پیاده، اسب، فیل، رخ، وزیر، شاه
 const List<double> kPieceH = <double>[100, 100, 124, 134, 108, 142, 152];
 
@@ -154,45 +205,115 @@ const List<int> _init = <int>[0, 8, 2, 2, 2, 1, 1];
 
 Path _rr(double l, double t, double r, double b, double rad) => Path()..addRRect(RRect.fromLTRBR(l, t, r, b, Radius.circular(rad)));
 
-/// مهرهٔ سه‌بعدی با سایه‌روشن استوانه‌ای
+/// مهرهٔ سه‌بعدی با سایه‌روشن استوانه‌ای؛ [style] ظاهر را عوض می‌کند (چوبی، سلطنتی، فلزی، کریستال، تخت)
 class _Piece3dPainter extends CustomPainter {
-  const _Piece3dPainter(this.type, this.white, this.main);
+  const _Piece3dPainter(this.type, this.white, this.main, this.style);
   final int type;
   final bool white;
   final Color main;
+  final int style;
 
-  List<Color> _cols() => <Color>[main, _lt(main, white ? 0.5 : 0.35), _dk(main, white ? 0.36 : 0.55), _dk(main, 0.66)];
+  List<Color> _colsOf(Color m) => <Color>[m, _lt(m, white ? 0.5 : 0.35), _dk(m, white ? 0.36 : 0.55), _dk(m, 0.66)];
 
-  void _fill(Canvas c, Path p, {bool sphere = false}) {
-    final cols = _cols();
+  void _fillWith(Canvas c, Path p, Color m, {bool sphere = false, bool gold = false}) {
+    final cols = _colsOf(m);
     final b = p.getBounds();
     final paint = Paint()..isAntiAlias = true;
-    if (sphere) {
+    var outline = cols[3];
+    var outW = 1.1;
+    final flat = style == 5 && !gold;
+    final glass = style == 4 && !gold;
+    if (flat) {
+      paint.color = m;
+      outline = _dk(m, white ? 0.45 : 0.7);
+      outW = 1.5;
+    } else if (sphere) {
+      final k = glass ? 205 : 255;
       paint.shader = ui.Gradient.radial(
         Offset(b.left + b.width * 0.36, b.top + b.height * 0.30),
         b.longestSide * 0.8,
-        <Color>[cols[1], cols[0], cols[2]],
+        <Color>[cols[1].withAlpha(k), cols[0].withAlpha(k), cols[2].withAlpha(k)],
         <double>[0.0, 0.5, 1.0],
       );
-    } else {
+    } else if (style == 3 && !gold) {
       paint.shader = ui.Gradient.linear(
         Offset(b.left, 0),
         Offset(b.right, 0),
-        <Color>[cols[2], cols[0], cols[1], cols[0], cols[2]],
+        <Color>[cols[3], _lt(m, 0.55), m, _lt(m, 0.85), cols[2], cols[3]],
+        <double>[0.0, 0.2, 0.42, 0.58, 0.86, 1.0],
+      );
+    } else {
+      final k = glass ? 205 : 255;
+      paint.shader = ui.Gradient.linear(
+        Offset(b.left, 0),
+        Offset(b.right, 0),
+        <Color>[cols[2].withAlpha(k), cols[0].withAlpha(k), cols[1].withAlpha(k), cols[0].withAlpha(k), cols[2].withAlpha(k)],
         <double>[0.0, 0.2, 0.36, 0.66, 1.0],
       );
     }
+    if (style == 2) {
+      outline = gold ? const Color(0xFF8A5E00) : const Color(0xFFC99A1E);
+      outW = gold ? 1.2 : 1.5;
+    }
     c.drawPath(p, paint);
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1
-      ..color = cols[3];
-    c.drawPath(p, line);
-    if (sphere) {
+    if (style == 1 && !gold) {
+      // رگهٔ چوب
+      c.save();
+      c.clipPath(p);
+      final rnd = Random(b.left.round() * 7 + b.top.round() * 13 + type);
+      final g = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0
+        ..color = Color.fromRGBO(60, 30, 5, white ? 0.16 : 0.32);
+      for (var i = 0; i < 7; i++) {
+        final x = b.left + b.width * (0.08 + 0.84 * i / 6) + rnd.nextDouble() * 3;
+        c.drawPath(
+          Path()
+            ..moveTo(x, b.top)
+            ..cubicTo(x + 4 + rnd.nextDouble() * 3, b.top + b.height * 0.33, x - 4 - rnd.nextDouble() * 3, b.top + b.height * 0.66, x + rnd.nextDouble() * 2, b.bottom),
+          g,
+        );
+      }
+      c.restore();
+    }
+    if (glass) {
+      c.save();
+      c.clipPath(p);
+      c.drawRect(Rect.fromLTWH(b.left + b.width * 0.16, b.top, b.width * 0.16, b.height), Paint()..color = const Color(0x44FFFFFF));
+      c.restore();
+    }
+    c.drawPath(
+      p,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = outW
+        ..color = outline,
+    );
+    if (sphere && !flat) {
       c.drawOval(
         Rect.fromLTWH(b.left + b.width * 0.2, b.top + b.height * 0.14, b.width * 0.26, b.height * 0.17),
         Paint()..color = const Color(0x66FFFFFF),
       );
+    }
+  }
+
+  void _fill(Canvas c, Path p, {bool sphere = false}) => _fillWith(c, p, main, sphere: sphere);
+
+  /// تزئین: در مدل سلطنتی طلایی، در بقیه هم‌رنگ مهره
+  void _trim(Canvas c, Path p) {
+    if (style == 2) {
+      _fillWith(c, p, const Color(0xFFE6B83C), gold: true);
+    } else {
+      _fill(c, p);
+    }
+  }
+
+  /// نگین: در مدل سلطنتی یاقوت یا یاقوت کبود، در بقیه هم‌رنگ مهره
+  void _gem(Canvas c, Path p, Color gem) {
+    if (style == 2) {
+      _fillWith(c, p, gem, sphere: true, gold: true);
+    } else {
+      _fill(c, p, sphere: true);
     }
   }
 
@@ -204,11 +325,13 @@ class _Piece3dPainter extends CustomPainter {
       ..quadraticBezierTo(63, bt - 60, 70, bt - 16)
       ..close();
     _fill(c, body);
-    _fill(c, _rr(34, bt - 92, 66, bt - 82, 3.5));
+    _trim(c, _rr(34, bt - 92, 66, bt - 82, 3.5));
   }
 
   @override
   void paint(Canvas canvas, Size size) {
+    const ruby = Color(0xFFD0213B);
+    const sapphire = Color(0xFF2A5FD0);
     final k = size.width / 100;
     final h = kPieceH[type];
     final bt = h - 4;
@@ -222,6 +345,7 @@ class _Piece3dPainter extends CustomPainter {
     );
     _fill(canvas, _rr(21, bt - 10, 79, bt, 4.5));
     _fill(canvas, _rr(26, bt - 17, 74, bt - 8, 3.5));
+    if (style == 2) _trim(canvas, _rr(29, bt - 20, 71, bt - 15, 2));
     switch (type) {
       case kPawn:
         final pawnBody = Path()
@@ -231,7 +355,7 @@ class _Piece3dPainter extends CustomPainter {
           ..quadraticBezierTo(62, bt - 42, 67, bt - 16)
           ..close();
         _fill(canvas, pawnBody);
-        _fill(canvas, _rr(36, bt - 59, 64, bt - 50, 3));
+        _trim(canvas, _rr(36, bt - 59, 64, bt - 50, 3));
         _fill(canvas, Path()..addOval(Rect.fromCircle(center: Offset(50, bt - 71), radius: 15)), sphere: true);
         break;
       case kRook:
@@ -242,7 +366,7 @@ class _Piece3dPainter extends CustomPainter {
           ..lineTo(68, bt - 16)
           ..close();
         _fill(canvas, rookBody);
-        _fill(canvas, _rr(30, bt - 66, 70, bt - 56, 3));
+        _trim(canvas, _rr(30, bt - 66, 70, bt - 56, 3));
         _fill(canvas, _rr(31, bt - 84, 69, bt - 64, 3));
         _fill(canvas, _rr(31, bt - 92, 42, bt - 80, 2));
         _fill(canvas, _rr(44.5, bt - 92, 55.5, bt - 80, 2));
@@ -288,9 +412,9 @@ class _Piece3dPainter extends CustomPainter {
           ..quadraticBezierTo(62, bt - 50, 68, bt - 16)
           ..close();
         _fill(canvas, bishopBody);
-        _fill(canvas, _rr(36, bt - 80, 64, bt - 70, 3.5));
+        _trim(canvas, _rr(36, bt - 80, 64, bt - 70, 3.5));
         _fill(canvas, Path()..addOval(Rect.fromCenter(center: Offset(50, bt - 98), width: 27, height: 39)), sphere: true);
-        _fill(canvas, Path()..addOval(Rect.fromCircle(center: Offset(50, bt - 121), radius: 5)), sphere: true);
+        _gem(canvas, Path()..addOval(Rect.fromCircle(center: Offset(50, bt - 121), radius: 5)), ruby);
         canvas.drawLine(
           Offset(45, bt - 96),
           Offset(58, bt - 111),
@@ -313,16 +437,19 @@ class _Piece3dPainter extends CustomPainter {
           ..lineTo(71, bt - 118)
           ..lineTo(64, bt - 92)
           ..close();
-        _fill(canvas, crown);
+        _trim(canvas, crown);
+        var gi = 0;
         for (final o in const <Offset>[Offset(29, 120), Offset(44, 127), Offset(56, 127), Offset(71, 120)]) {
-          _fill(canvas, Path()..addOval(Rect.fromCircle(center: Offset(o.dx, bt - o.dy), radius: 4.2)), sphere: true);
+          _gem(canvas, Path()..addOval(Rect.fromCircle(center: Offset(o.dx, bt - o.dy), radius: 4.2)), gi.isEven ? ruby : sapphire);
+          gi++;
         }
         break;
       case kKing:
         _royalBody(canvas, bt);
         _fill(canvas, _rr(34, bt - 110, 66, bt - 90, 7));
-        _fill(canvas, _rr(46, bt - 138, 54, bt - 108, 2.5));
-        _fill(canvas, _rr(38, bt - 130, 62, bt - 122, 2.5));
+        _trim(canvas, _rr(46, bt - 138, 54, bt - 108, 2.5));
+        _trim(canvas, _rr(38, bt - 130, 62, bt - 122, 2.5));
+        _gem(canvas, Path()..addOval(Rect.fromCircle(center: Offset(50, bt - 100), radius: 4.6)), sapphire);
         break;
       default:
         break;
@@ -331,22 +458,24 @@ class _Piece3dPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Piece3dPainter old) => old.type != type || old.white != white || old.main != main;
+  bool shouldRepaint(_Piece3dPainter old) => old.type != type || old.white != white || old.main != main || old.style != style;
 }
 
 class _PieceView extends StatelessWidget {
-  const _PieceView(this.type, this.white, this.theme, this.width);
+  const _PieceView(this.type, this.white, this.theme, this.width, {this.style = -1});
   final int type;
   final bool white;
   final _PTheme theme;
   final double width;
+  final int style; // -1 = مدل انتخاب‌شده در تنظیمات
 
   @override
   Widget build(BuildContext context) {
+    final st = (style >= 0 ? style : ChessProProfile.pieceStyle) % _pStyles.length;
     return SizedBox(
       width: width,
       height: width * kPieceH[type] / 100,
-      child: CustomPaint(painter: _Piece3dPainter(type, white, white ? theme.wMain : theme.bMain)),
+      child: CustomPaint(painter: _Piece3dPainter(type, white, _pieceMain(st, white, theme), st)),
     );
   }
 }
@@ -742,6 +871,153 @@ Widget _headerBar({required double height, required Widget child}) {
   );
 }
 
+/// تنظیمات ظاهر: مدل مهره‌ها و رنگ صفحه
+Future<void> showChessLookSheet(BuildContext context) async {
+  await ChessProProfile.load();
+  if (!context.mounted) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => Directionality(
+      textDirection: gDir,
+      child: StatefulBuilder(
+        builder: (ctx, setS) {
+          final th = _themes[ChessProProfile.theme % _themes.length];
+          const gold = Color(0xFFFFC83A);
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+              child: _woodPanel(
+                seed: 5,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_pt('⚙️ تنظیمات ظاهر', '⚙️ Look settings'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(_pt('مدل مهره‌ها', 'Piece style'), style: const TextStyle(color: Color(0xFFFFE08A), fontWeight: FontWeight.w900, fontSize: 14)),
+                      ),
+                      const SizedBox(height: 6),
+                      GridView.count(
+                        crossAxisCount: 3,
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        mainAxisSpacing: 8,
+                        crossAxisSpacing: 8,
+                        childAspectRatio: 0.92,
+                        children: [
+                          for (var i = 0; i < _pStyles.length; i++)
+                            GestureDetector(
+                              onTap: () async {
+                                await ChessProProfile.setPieceStyle(i);
+                                setS(() {});
+                              },
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: const Color(0x66000000),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: ChessProProfile.pieceStyle == i ? gold : const Color(0x33FFFFFF), width: ChessProProfile.pieceStyle == i ? 3 : 1.5),
+                                ),
+                                padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
+                                child: Column(
+                                  children: [
+                                    Expanded(
+                                      child: Center(
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          crossAxisAlignment: CrossAxisAlignment.end,
+                                          children: [
+                                            _PieceView(kKing, true, th, 26, style: i),
+                                            const SizedBox(width: 2),
+                                            _PieceView(kKnight, false, th, 26, style: i),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    Text(_pStyles[i].name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: ChessProProfile.pieceStyle == i ? const Color(0xFFFFE08A) : Colors.white70, fontWeight: FontWeight.w900, fontSize: 12)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(_pt('رنگ صفحه', 'Board colours'), style: const TextStyle(color: Color(0xFFFFE08A), fontWeight: FontWeight.w900, fontSize: 14)),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          for (var i = 0; i < _themes.length; i++)
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () async {
+                                  await ChessProProfile.setTheme(i);
+                                  setS(() {});
+                                },
+                                child: Container(
+                                  margin: const EdgeInsets.symmetric(horizontal: 3),
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0x55000000),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: ChessProProfile.theme == i ? gold : const Color(0x33FFFFFF), width: ChessProProfile.theme == i ? 3 : 1.2),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      AspectRatio(
+                                        aspectRatio: 1,
+                                        child: Directionality(
+                                          textDirection: TextDirection.ltr,
+                                          child: Column(
+                                            children: [
+                                              for (var r = 0; r < 2; r++)
+                                                Expanded(
+                                                  child: Row(
+                                                    children: [
+                                                      for (var c = 0; c < 2; c++) Expanded(child: Container(color: (r + c).isEven ? _themes[i].light : _themes[i].dark)),
+                                                    ],
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(_themes[i].name, maxLines: 2, textAlign: TextAlign.center, overflow: TextOverflow.ellipsis, style: TextStyle(color: ChessProProfile.theme == i ? const Color(0xFFFFE08A) : Colors.white70, fontWeight: FontWeight.w800, fontSize: 9.5, height: 1.2)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC83A), foregroundColor: const Color(0xFF3A2000), padding: const EdgeInsets.symmetric(vertical: 12)),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: Text(_pt('تأیید', 'Done'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
+}
+
 // ------------------------------------------------------------------ صفحهٔ شروع
 
 class ChessProSetupPage extends StatefulWidget {
@@ -948,6 +1224,25 @@ class _ChessProSetupPageState extends State<ChessProSetupPage> {
                                     ),
                                   ),
                                 ],
+                                const SizedBox(height: 12),
+                                GestureDetector(
+                                  onTap: () async {
+                                    await showChessLookSheet(context);
+                                    if (mounted) setState(() {});
+                                  },
+                                  child: _woodPanel(
+                                    seed: 5,
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                    child: Row(
+                                      children: [
+                                        const Icon(Icons.palette_rounded, color: Color(0xFFFFE08A)),
+                                        const SizedBox(width: 10),
+                                        Expanded(child: Text(_pt('مدل مهره‌ها و رنگ صفحه', 'Piece style & board colours'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15))),
+                                        Text(_pStyles[ChessProProfile.pieceStyle % _pStyles.length].name, style: const TextStyle(color: Color(0xFFFFC83A), fontWeight: FontWeight.w900, fontSize: 13)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                                 const SizedBox(height: 16),
                                 GestureDetector(
                                   onTap: ready ? _play : null,
@@ -1401,8 +1696,8 @@ class _ChessProGamePageState extends State<ChessProGamePage> {
     });
   }
 
-  Future<void> _cycleTheme() async {
-    await ChessProProfile.setTheme((ChessProProfile.theme + 1) % _themes.length);
+  Future<void> _openLook() async {
+    await showChessLookSheet(context);
     if (mounted) setState(() {});
   }
 
@@ -1469,7 +1764,7 @@ class _ChessProGamePageState extends State<ChessProGamePage> {
     );
   }
 
-  Widget _roundBtn(IconData icon, String label, VoidCallback? onTap, {int cost = 0}) {
+  Widget _roundBtn(IconData icon, String label, VoidCallback? onTap, {int cost = 0, double d = 56}) {
     final on = onTap != null;
     return GestureDetector(
       onTap: onTap,
@@ -1479,15 +1774,15 @@ class _ChessProGamePageState extends State<ChessProGamePage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 56,
-              height: 56,
+              width: d,
+              height: d,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 gradient: const RadialGradient(center: Alignment(-0.3, -0.4), colors: <Color>[Color(0xFFE79A45), Color(0xFF8A4310)]),
                 border: Border.all(color: const Color(0xFFFFC74D), width: 3),
                 boxShadow: const <BoxShadow>[BoxShadow(color: Color(0x99000000), blurRadius: 8, offset: Offset(0, 4))],
               ),
-              child: Icon(icon, color: const Color(0xFFFFE9A8), size: 28),
+              child: Icon(icon, color: const Color(0xFFFFE9A8), size: d * 0.5),
             ),
             const SizedBox(height: 3),
             Text(cost > 0 ? '$label · ${_pn(cost)}🪙' : label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11.5)),
@@ -1497,11 +1792,90 @@ class _ChessProGamePageState extends State<ChessProGamePage> {
     );
   }
 
+  Widget _matBar() {
+    const vals = <int>[0, 1, 3, 3, 5, 9, 0];
+    var wm = 0;
+    var bm = 0;
+    for (final v in pos.b) {
+      if (v == 0) continue;
+      if (v > 0) {
+        wm += vals[v.abs()];
+      } else {
+        bm += vals[v.abs()];
+      }
+    }
+    final diff = wm - bm;
+    final txt = diff == 0 ? _pt('مساوی', 'Equal') : '${diff > 0 ? _pt('سفید', 'White') : _pt('سیاه', 'Black')} +${_pn(diff.abs())}';
+    return SizedBox(
+      height: 40,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Container(
+                    height: 12,
+                    decoration: BoxDecoration(border: Border.all(color: const Color(0x66FFC83A), width: 1), borderRadius: BorderRadius.circular(8)),
+                    child: Row(
+                      children: [
+                        Expanded(flex: max(1, wm), child: Container(color: const Color(0xFFF3E3C3))),
+                        Expanded(flex: max(1, bm), child: Container(color: const Color(0xFF2B2B33))),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text('⚖ $txt', style: const TextStyle(color: Color(0xFFFFE9B0), fontWeight: FontWeight.w900, fontSize: 13)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _moveStrip() {
+    final items = mvs.reversed.toList();
+    return SizedBox(
+      height: 48,
+      child: items.isEmpty
+          ? Center(child: Text(_pt('اولین حرکت را انجام دهید', 'Make your first move'), style: const TextStyle(color: Colors.white54, fontWeight: FontWeight.w700, fontSize: 13)))
+          : Directionality(
+              textDirection: TextDirection.ltr,
+              child: ListView.builder(
+                reverse: true,
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                itemCount: items.length,
+                itemBuilder: (c, i) {
+                  final u = items[i];
+                  final n = mvs.length - i;
+                  final txt = u.length >= 4 ? '${u.substring(0, 2)}→${u.substring(2, 4)}' : u;
+                  return Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: i == 0 ? const Color(0xFFFFC83A) : const Color(0x44000000),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0x66FFC83A), width: 1),
+                    ),
+                    child: Center(child: Text('$n. $txt', style: TextStyle(color: i == 0 ? const Color(0xFF3A2000) : Colors.white70, fontWeight: FontWeight.w900, fontSize: 12.5))),
+                  );
+                },
+              ),
+            ),
+    );
+  }
+
   Widget _board(double bw) {
     final th = _themes[ChessProProfile.theme % _themes.length];
     final sz = bw / 8;
     final frame = bw * 0.035;
-    final topPad = sz * 0.62;
+    final topPad = sz * _topRatio();
     final dests = <int>{};
     final s0 = sel;
     if (s0 != null && _canAct) {
@@ -1511,7 +1885,7 @@ class _ChessProGamePageState extends State<ChessProGamePage> {
     }
     final kingSq = chInCheck(pos) ? chKingSq(pos.b, pos.white) : -1;
     final flip = _flip;
-    final pw = sz * 0.94;
+    final pw = sz * 0.94 * _pStyles[ChessProProfile.pieceStyle % _pStyles.length].scale;
     final pieces = <Widget>[];
     for (var rr = 0; rr < 8; rr++) {
       for (var cc = 0; cc < 8; cc++) {
@@ -1607,6 +1981,7 @@ class _ChessProGamePageState extends State<ChessProGamePage> {
   @override
   Widget build(BuildContext context) {
     final lv = widget.level;
+    final topIn = MediaQuery.of(context).padding.top;
     return Directionality(
       textDirection: gDir,
       child: Scaffold(
@@ -1614,16 +1989,23 @@ class _ChessProGamePageState extends State<ChessProGamePage> {
         body: Container(
           decoration: _screenBg(),
           child: SafeArea(
+            top: false,
             child: LayoutBuilder(
               builder: (ctx, cons) {
                 final w = min(cons.maxWidth, cons.maxHeight * 9 / 16);
                 final h = cons.maxHeight;
-                final hh = max(112.0, min(150.0, h * 0.2));
-                const bottomH = 92.0;
+                final hh = max(112.0, min(160.0, (h - topIn) * 0.19));
+                final bottomH = max(92.0, min(116.0, h * 0.115));
                 const statusH = 34.0;
-                final rest = h - hh - bottomH - statusH - 6;
-                final bw = max(120.0, min((w - 16) / 1.07, rest / 1.1475));
-                final th = _themes[ChessProProfile.theme % _themes.length];
+                final hk = 1.07 + _topRatio() / 8;
+                final avail = h - hh - topIn - bottomH - statusH - 6;
+                final bwW = (w - 16) / 1.07;
+                final leftover = avail - bwW * hk;
+                final showMat = leftover >= 100;
+                final showStrip = leftover >= 52;
+                final extra = (showMat ? 40.0 : 0.0) + (showStrip ? 48.0 : 0.0);
+                final bw = max(120.0, min(bwW, (avail - extra) / hk));
+                final btnD = bottomH >= 104 ? 62.0 : 56.0;
                 return Center(
                   child: SizedBox(
                     width: w,
@@ -1631,65 +2013,70 @@ class _ChessProGamePageState extends State<ChessProGamePage> {
                     child: Column(
                       children: [
                         _headerBar(
-                          height: hh,
-                          child: Stack(
-                            children: [
-                              Positioned(
-                                top: 0,
-                                left: 0,
-                                child: IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 26)),
-                              ),
-                              Positioned(top: 0, right: 0, child: gameFxAction(() {
-                                if (mounted) setState(() {});
-                              })),
-                              Align(
-                                alignment: Alignment.bottomCenter,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(bottom: 6),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      _playerBox(0),
-                                      Expanded(
-                                        child: Padding(
-                                          padding: const EdgeInsets.only(bottom: 22),
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              if (widget.vsBot) ...<Widget>[
-                                                Text('${_pt('سطح', 'LEVEL')} ${_pn(lv)}', style: const TextStyle(color: Color(0xFFFFC83A), fontWeight: FontWeight.w900, fontSize: 16, shadows: <Shadow>[Shadow(color: Colors.black87, blurRadius: 4)])),
-                                                Text(_levelName(lv), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14, shadows: <Shadow>[Shadow(color: Colors.black87, blurRadius: 4)])),
-                                              ] else
-                                                Text(_pt('دو نفره', 'TWO PLAYERS'), style: const TextStyle(color: Color(0xFFFFC83A), fontWeight: FontWeight.w900, fontSize: 15, shadows: <Shadow>[Shadow(color: Colors.black87, blurRadius: 4)])),
-                                              const SizedBox(height: 2),
-                                              const Text('VS', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w900, fontSize: 13)),
-                                            ],
+                          height: hh + topIn,
+                          child: Padding(
+                            padding: EdgeInsets.only(top: topIn),
+                            child: Stack(
+                              children: [
+                                Positioned(
+                                  top: 0,
+                                  left: 0,
+                                  child: IconButton(onPressed: () => Navigator.of(context).maybePop(), icon: const Icon(Icons.arrow_back_rounded, color: Colors.white, size: 26)),
+                                ),
+                                Positioned(top: 0, right: 0, child: gameFxAction(() {
+                                  if (mounted) setState(() {});
+                                })),
+                                Align(
+                                  alignment: Alignment.bottomCenter,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                                      crossAxisAlignment: CrossAxisAlignment.end,
+                                      children: [
+                                        _playerBox(0),
+                                        Expanded(
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(bottom: 22),
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                if (widget.vsBot) ...<Widget>[
+                                                  Text('${_pt('سطح', 'LEVEL')} ${_pn(lv)}', style: const TextStyle(color: Color(0xFFFFC83A), fontWeight: FontWeight.w900, fontSize: 16, shadows: <Shadow>[Shadow(color: Colors.black87, blurRadius: 4)])),
+                                                  Text(_levelName(lv), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14, shadows: <Shadow>[Shadow(color: Colors.black87, blurRadius: 4)])),
+                                                ] else
+                                                  Text(_pt('دو نفره', 'TWO PLAYERS'), style: const TextStyle(color: Color(0xFFFFC83A), fontWeight: FontWeight.w900, fontSize: 15, shadows: <Shadow>[Shadow(color: Colors.black87, blurRadius: 4)])),
+                                                const SizedBox(height: 2),
+                                                const Text('VS', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w900, fontSize: 13)),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                      _playerBox(1),
-                                    ],
+                                        _playerBox(1),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                         SizedBox(
                           height: statusH,
                           child: Center(child: Text(_status(), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFFFE08A), fontWeight: FontWeight.w900, fontSize: 15))),
                         ),
+                        if (showMat) _matBar(),
                         Expanded(child: Center(child: _board(bw))),
+                        if (showStrip) _moveStrip(),
                         SizedBox(
                           height: bottomH,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                             children: [
-                              _roundBtn(Icons.refresh_rounded, _pt('شروع دوباره', 'RESTART'), _restart),
-                              _roundBtn(Icons.palette_rounded, th.name, _cycleTheme),
-                              _roundBtn(Icons.undo_rounded, _pt('بازگشت', 'UNDO'), _canUndo ? _undo : null, cost: GameEconomy.undoCost),
-                              _roundBtn(Icons.lightbulb_rounded, _pt('راهنما', 'HINT'), _canAct ? _hint : null, cost: GameEconomy.hintCost),
+                              _roundBtn(Icons.refresh_rounded, _pt('شروع دوباره', 'RESTART'), _restart, d: btnD),
+                              _roundBtn(Icons.palette_rounded, _pt('تنظیمات', 'SETTINGS'), _openLook, d: btnD),
+                              _roundBtn(Icons.undo_rounded, _pt('بازگشت', 'UNDO'), _canUndo ? _undo : null, cost: GameEconomy.undoCost, d: btnD),
+                              _roundBtn(Icons.lightbulb_rounded, _pt('راهنما', 'HINT'), _canAct ? _hint : null, cost: GameEconomy.hintCost, d: btnD),
                             ],
                           ),
                         ),
