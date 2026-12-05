@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import '../services/safe_prefs.dart';
@@ -115,6 +117,64 @@ class _MapAttribution extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// نوار هشدار: وقتی کاشی‌های آنلاین نمی‌آیند و کاربر روی شهر زوم کرده، به‌جای صفحهٔ یکنواخت توضیح می‌دهد.
+class _OnlineTilesNotice extends StatelessWidget {
+  const _OnlineTilesNotice({required this.onRetry});
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: TileDiskCache.failing,
+      builder: (ctx, failing, _) {
+        if (!failing) return const SizedBox.shrink();
+        double zoom = 0;
+        try {
+          zoom = MapCamera.maybeOf(ctx)?.zoom ?? 0;
+        } catch (_) {}
+        if (zoom <= OfflineBaseTileLayer.nativeMaxZoom + 0.5) return const SizedBox.shrink();
+        final rtl = MenuLanguage.current != 'en';
+        return Positioned(
+          left: 10,
+          right: 10,
+          bottom: 22,
+          child: Directionality(
+            textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+            child: Material(
+              color: const Color(0xee0e2433),
+              elevation: 6,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                child: Row(
+                  children: [
+                    const Icon(Icons.cloud_off_rounded, color: Color(0xffffd36a), size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _lt(
+                          'نقشهٔ این شهر بارگذاری نشد. اینترنت را بررسی کنید؛ برای دیدن بدون اینترنت، یک بار با اینترنت این محدوده را از دکمهٔ لایه‌ها دانلود کنید.',
+                          'City map could not load. Check your connection; to use it offline, download this area once from the layers button.',
+                          'تعذر تحميل خريطة المدينة. تحقق من الاتصال؛ ولاستخدامها بدون إنترنت حمّل هذه المنطقة مرة واحدة من زر الطبقات.',
+                        ),
+                        style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.5),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: onRetry,
+                      child: Text(_lt('تلاش دوباره', 'Retry', 'إعادة'), style: const TextStyle(color: Color(0xff22e0ad), fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -373,16 +433,34 @@ class OfflineBaseTileLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TileLayer(
-      key: const ValueKey('tile-offline-base'),
-      urlTemplate: 'assets/tiles/{z}_{x}_{y}.png',
-      tileProvider: AssetTileProvider(),
-      maxNativeZoom: nativeMaxZoom,
-      maxZoom: maxZoom,
-      keepBuffer: 4,
-      panBuffer: 2,
-      tileDisplay: const TileDisplay.instantaneous(),
-      errorTileCallback: (_, __, ___) {},
+    OfflineTiles.init();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        TileLayer(
+          key: const ValueKey('tile-offline-base'),
+          urlTemplate: 'assets/tiles/{z}_{x}_{y}.png',
+          tileProvider: AssetTileProvider(),
+          maxNativeZoom: nativeMaxZoom,
+          maxZoom: maxZoom,
+          keepBuffer: 4,
+          panBuffer: 2,
+          tileDisplay: const TileDisplay.instantaneous(),
+          errorTileCallback: (_, __, ___) {},
+        ),
+        // نقشهٔ دانلودشدهٔ کاربر: همیشه و بلافاصله زیر لایه‌های آنلاین (برای همهٔ لایه‌ها، نه فقط استاندارد)
+        TileLayer(
+          key: const ValueKey('tile-offline-downloaded'),
+          urlTemplate: 'offline://{z}/{x}/{y}',
+          tileProvider: OfflineFileTileProvider(),
+          maxNativeZoom: 16,
+          maxZoom: maxZoom,
+          keepBuffer: 3,
+          panBuffer: 1,
+          tileDisplay: const TileDisplay.instantaneous(),
+          errorTileCallback: (_, __, ___) {},
+        ),
+      ],
     );
   }
 }
@@ -409,6 +487,38 @@ class _ResilientTileLayerState extends State<ResilientTileLayer> {
   int _step = 0;
   int _errors = 0;
   int _switches = 0;
+  int _gen = 0;
+  Timer? _backToOsm;
+
+  /// بعد از رفتن به CARTO، چند دقیقه بعد دوباره OpenStreetMap امتحان می‌شود (قبلاً تا بستن صفحه روی CARTO می‌ماند)
+  void _scheduleBackToOsm() {
+    _backToOsm?.cancel();
+    _backToOsm = Timer(const Duration(minutes: 3), () {
+      if (!mounted) return;
+      setState(() {
+        _step = 0;
+        _errors = 0;
+        _switches = 0;
+      });
+    });
+  }
+
+  void _retry() {
+    _backToOsm?.cancel();
+    TileDiskCache.resetNet();
+    setState(() {
+      _step = 0;
+      _errors = 0;
+      _switches = 0;
+      _gen++; // همهٔ لایه‌ها از نو ساخته و کاشی‌ها دوباره درخواست می‌شوند
+    });
+  }
+
+  @override
+  void dispose() {
+    _backToOsm?.cancel();
+    super.dispose();
+  }
 
   void _onError(int step) {
     if (!mounted || step != _step) return;
@@ -424,6 +534,7 @@ class _ResilientTileLayerState extends State<ResilientTileLayer> {
           _step = (_step + 1) % _steps;
           _errors = 0;
         });
+        _scheduleBackToOsm();
       });
     }
   }
@@ -441,7 +552,11 @@ class _ResilientTileLayerState extends State<ResilientTileLayer> {
       valueListenable: MapLayerPref.kind,
       builder: (_, kind, __) => Stack(
         fit: StackFit.expand,
-        children: [_buildFor(kind), const _ViewportReporter()],
+        children: [
+          KeyedSubtree(key: ValueKey<int>(_gen), child: _buildFor(kind)),
+          const _ViewportReporter(),
+          _OnlineTilesNotice(onRetry: _retry),
+        ],
       ),
     );
   }
