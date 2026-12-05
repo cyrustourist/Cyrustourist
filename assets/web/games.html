@@ -64,12 +64,57 @@ canvas{display:block;margin:12px auto 0;background:#fff;border-radius:12px;max-w
 details.card summary{cursor:pointer;font-weight:800;font-size:16px}
 .qrrow{text-align:center;margin-top:10px}
 .qrrow .muted{margin-top:4px}
+
+/* ===== v2: تم‌ها، دکمه‌های سه‌بعدی طلایی، بررسی پاسخ‌ها توسط مدیر ===== */
+:root{--bg0:#0a3f86;--bg1:#04275a;--bg2:#02132e;--bg3:#010b1c;--soft:rgba(47,168,255,.12);--g1:#ffe27a;--g2:#ffc83d;--g3:#d99a0a;--gsd:#8a5a00}
+html{background:var(--bg2)}
+body{background:radial-gradient(120% 50% at 50% 0%,var(--bg0) 0%,transparent 60%),linear-gradient(180deg,var(--bg1) 0%,var(--bg2) 70%,var(--bg3) 100%)}
+.card{box-shadow:0 7px 0 rgba(0,0,0,.28),0 16px 28px -8px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.12)}
+.btn{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(3,22,50,.9));box-shadow:0 5px 0 rgba(0,0,0,.45),0 10px 18px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .06s,box-shadow .06s}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 rgba(0,0,0,.45),0 3px 6px rgba(0,0,0,.3)}
+.btn.gold{color:#3a2600;border:1px solid #fff2b0;background:linear-gradient(180deg,var(--g1),var(--g2) 48%,var(--g3));box-shadow:0 6px 0 var(--gsd),0 12px 22px rgba(255,200,61,.3),inset 0 2px 0 rgba(255,255,255,.7);text-shadow:0 1px 0 rgba(255,255,255,.5)}
+.btn.gold:active{transform:translateY(5px);box-shadow:0 1px 0 var(--gsd),0 3px 8px rgba(255,200,61,.25),inset 0 2px 0 rgba(255,255,255,.5)}
+.btn.red{background:linear-gradient(180deg,#ff8a93,#ff4d5a 55%,#d4303d);border-color:#ffb3b9;box-shadow:0 5px 0 #8f1420,0 10px 18px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.4)}
+.plist li,.game,.res{background:var(--soft)}
+.xl{overflow-x:auto;margin-top:8px}
+table.rt{width:100%;border-collapse:collapse;font-size:14px}
+.rt th,.rt td{padding:7px 5px;text-align:center;border-bottom:1px solid rgba(255,255,255,.12)}
+.rt th{font-size:12.5px;color:#cfe0f7;font-weight:700;white-space:nowrap}
+.rt th:first-child{position:sticky;right:0;background:var(--bg2);z-index:1}
+.rt td.c{position:relative;min-width:76px;font-weight:700;font-size:16px;word-break:break-word}
+.rt td.c small{display:block;font-size:12px;font-weight:800}
+.rt td.s-k{background:rgba(53,224,138,.16)}
+.rt td.s-k small{color:var(--ok)}
+.rt td.s-x,.rt td.s-w,.rt td.s-s{background:rgba(255,107,107,.2);color:var(--bad)}
+.rt td.s-x span{text-decoration:line-through}
+.rt td.s-e{color:#8fa5c7}
+.rt td.can{cursor:pointer}
+.rt td.can:active{filter:brightness(1.25)}
+.rt td .xm{position:absolute;top:2px;left:3px;font-style:normal;font-size:11px;font-weight:900;color:#fff;background:#ff4d5a;border-radius:50%;width:18px;height:18px;line-height:18px;box-shadow:0 2px 0 #8f1420}
+.rt td.s-x .xm{background:#27c25f;box-shadow:0 2px 0 #168a40}
+.rt tr.sum th{font-size:14px;color:#fff;background:rgba(255,200,61,.14);border-bottom:0}
+.rt tr.sum th:first-child{background:var(--bg2)}
+.sbar{position:sticky;bottom:max(6px,env(safe-area-inset-bottom));z-index:5;margin-top:12px;background:var(--bg2);border:2px solid var(--gold);border-radius:20px;padding:10px;box-shadow:0 -8px 22px rgba(0,0,0,.5),0 6px 0 rgba(0,0,0,.35)}
+.sbar .tt{display:flex;gap:6px;overflow-x:auto}
+.sbar .ti{flex:1;min-width:68px;text-align:center;background:var(--soft);border-radius:12px;padding:4px 6px}
+.sbar .ti small{display:block;font-size:12px;color:#cfe0f7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sbar .ti b{font-size:21px;color:var(--gold)}
+.sbar .ti em{display:block;font-style:normal;font-size:11px;color:#7ff0b4}
+.chip span.bad{color:var(--bad);text-decoration:line-through}
+#cfg{position:fixed;inset:0;z-index:70;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.6)}
+#cfg.on{display:flex}
+#cfg .sheet{width:100%;max-width:480px;background:var(--bg2);border:2px solid var(--gold);border-radius:24px 24px 0 0;padding:16px 16px max(18px,env(safe-area-inset-bottom));box-shadow:0 -10px 30px rgba(0,0,0,.5)}
+.sws{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.sw{height:56px;border:3px solid transparent;border-radius:16px;font:inherit;font-size:13px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.4)}
+.sw.on{border-color:#fff;outline:3px solid var(--gold)}
+.bar{flex-wrap:wrap;gap:2px 6px}.bar h1{flex:1 1 100%;font-size:19px}.bar .link{font-size:13px;padding:4px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="bar">
     <h1>🎮 بازی و سرگرمی</h1>
+    <button class="link" id="btnCfg">⚙️ تنظیمات</button>
     <button class="link" id="btnExit" hidden>خروج</button>
     <a class="link" id="btnBack" href="index.html">بازگشت به سایت</a>
   </div>
@@ -217,6 +262,22 @@ details.card summary{cursor:pointer;font-weight:800;font-size:16px}
     </div>
   </section>
 
+  <!-- بررسی پاسخ‌ها توسط مدیر اتاق -->
+  <section class="screen" id="review">
+    <div class="card">
+      <h2 id="rvTitle"></h2>
+      <div class="muted" id="rvHint"></div>
+      <button class="btn small" id="btnClr" hidden>↩ بازگردانی همه‌ی ✖</button>
+      <div class="xl" id="rvX"><table class="rt" id="rvTbl"></table></div>
+      <div class="muted" style="margin-top:8px">🟩 معتبر · 🟥 نامعتبر (حرف اشتباه، خیلی کوتاه یا ✖ مدیر)</div>
+    </div>
+    <div class="sbar">
+      <div class="tt" id="rvTot"></div>
+      <button class="btn gold" id="btnOk" hidden>✔ تأیید امتیازات</button>
+      <div class="muted" id="rvWait" style="text-align:center;margin-top:6px"></div>
+    </div>
+  </section>
+
   <!-- نتیجه‌ی دور -->
   <section class="screen" id="result">
     <div class="card">
@@ -237,6 +298,12 @@ details.card summary{cursor:pointer;font-weight:800;font-size:16px}
   </section>
 </div>
 
+<div id="cfg"><div class="sheet">
+  <h2 style="margin:0 0 4px">⚙️ تنظیمات ظاهر</h2>
+  <div class="muted">🎨 رنگ صفحه‌ها</div><div class="sws" id="swTh"></div>
+  <div class="muted" style="margin-top:12px">✨ رنگ دکمه‌ها</div><div class="sws" id="swBt"></div>
+  <button class="btn gold" id="cfgClose">✔ بستن</button>
+</div></div>
 <div id="toast"></div>
 <div id="cam"><video id="camVid" playsinline muted></video><button class="btn small" id="camClose">بستن</button></div>
 
@@ -256,6 +323,44 @@ const BASE = location.href.split('#')[0];
 const S = { mode: null, name: '', hub: null, game: null, client: null };
 
 $('#btnExit').onclick = () => { location.href = location.pathname; };
+
+/* =====================================================================
+   تنظیمات ظاهر: رنگ صفحه‌ها و دکمه‌ها (ذخیره در حافظه‌ی مرورگر)
+===================================================================== */
+const THEMES = [
+  { id: 'night', n: 'آبی شبانه', sw: 'linear-gradient(135deg,#0a3f86,#010b1c)', v: { '--bg0': '#0a3f86', '--bg1': '#04275a', '--bg2': '#02132e', '--bg3': '#010b1c', '--line': '#2fa8ff', '--card': 'rgba(6,34,82,.78)', '--soft': 'rgba(47,168,255,.12)' }, tc: '#031632' },
+  { id: 'emerald', n: 'سبز زمردی', sw: 'linear-gradient(135deg,#0c7a4d,#02150e)', v: { '--bg0': '#0c7a4d', '--bg1': '#07543a', '--bg2': '#03231a', '--bg3': '#02150e', '--line': '#35e08a', '--card': 'rgba(5,60,40,.8)', '--soft': 'rgba(53,224,138,.13)' }, tc: '#03231a' },
+  { id: 'royal', n: 'بنفش شاهانه', sw: 'linear-gradient(135deg,#6a31c4,#12082b)', v: { '--bg0': '#6a31c4', '--bg1': '#3b1d6e', '--bg2': '#1a0c36', '--bg3': '#0e0620', '--line': '#b58bff', '--card': 'rgba(45,22,90,.8)', '--soft': 'rgba(181,139,255,.14)' }, tc: '#1a0c36' },
+  { id: 'ruby', n: 'قرمز یاقوتی', sw: 'linear-gradient(135deg,#a3213a,#1d0810)', v: { '--bg0': '#a3213a', '--bg1': '#6b1424', '--bg2': '#2c0a14', '--bg3': '#1d0810', '--line': '#ff7a8c', '--card': 'rgba(80,14,30,.8)', '--soft': 'rgba(255,122,140,.14)' }, tc: '#2c0a14' },
+  { id: 'teal', n: 'فیروزه‌ای', sw: 'linear-gradient(135deg,#0a8a9c,#021a20)', v: { '--bg0': '#0a8a9c', '--bg1': '#07606e', '--bg2': '#032a32', '--bg3': '#021a20', '--line': '#4be3f5', '--card': 'rgba(4,60,70,.8)', '--soft': 'rgba(75,227,245,.13)' }, tc: '#032a32' },
+  { id: 'bronze', n: 'قهوه‌ای برنزی', sw: 'linear-gradient(135deg,#8a5a2b,#1c1209)', v: { '--bg0': '#8a5a2b', '--bg1': '#5a3a1a', '--bg2': '#2a1a0c', '--bg3': '#1c1209', '--line': '#e0a766', '--card': 'rgba(70,44,20,.82)', '--soft': 'rgba(224,167,102,.14)' }, tc: '#2a1a0c' }
+];
+const BTNS = [
+  { id: 'gold', n: 'طلایی', sw: 'linear-gradient(#ffe27a,#d99a0a)', v: { '--g1': '#ffe27a', '--g2': '#ffc83d', '--g3': '#d99a0a', '--gsd': '#8a5a00', '--gold': '#ffc83d' } },
+  { id: 'rose', n: 'صورتی', sw: 'linear-gradient(#ffc2dd,#e63c88)', v: { '--g1': '#ffc2dd', '--g2': '#ff7ab8', '--g3': '#e63c88', '--gsd': '#a01c5c', '--gold': '#ff9ccc' } },
+  { id: 'mint', n: 'سبز', sw: 'linear-gradient(#b6f5cf,#1fa84f)', v: { '--g1': '#b6f5cf', '--g2': '#5be08a', '--g3': '#1fa84f', '--gsd': '#126b32', '--gold': '#7bf0a4' } },
+  { id: 'sky', n: 'آبی', sw: 'linear-gradient(#bfe3ff,#2f7fe0)', v: { '--g1': '#bfe3ff', '--g2': '#5fb4ff', '--g3': '#2f7fe0', '--gsd': '#1a4f96', '--gold': '#8ccaff' } }
+];
+function applyLook() {
+  const r = document.documentElement.style, t = THEMES.find(x => x.id === store.get('cyrusTheme', 'night')) || THEMES[0], b = BTNS.find(x => x.id === store.get('cyrusBtn', 'gold')) || BTNS[0];
+  Object.keys(t.v).forEach(k => r.setProperty(k, t.v[k])); Object.keys(b.v).forEach(k => r.setProperty(k, b.v[k]));
+  const mt = document.querySelector('meta[name=theme-color]'); if (mt) mt.content = t.tc;
+}
+function renderCfg() {
+  const ct = store.get('cyrusTheme', 'night'), cb = store.get('cyrusBtn', 'gold');
+  $('#swTh').innerHTML = THEMES.map(t => '<button class="sw' + (t.id === ct ? ' on' : '') + '" data-th="' + t.id + '" style="background:' + t.sw + '">' + t.n + '</button>').join('');
+  $('#swBt').innerHTML = BTNS.map(b => '<button class="sw' + (b.id === cb ? ' on' : '') + '" data-bt="' + b.id + '" style="background:' + b.sw + '">' + b.n + '</button>').join('');
+}
+$('#btnCfg').onclick = () => { renderCfg(); $('#cfg').classList.add('on'); };
+$('#cfgClose').onclick = () => $('#cfg').classList.remove('on');
+$('#cfg').onclick = e => {
+  if (e.target.id === 'cfg') return $('#cfg').classList.remove('on');
+  const th = e.target.dataset && e.target.dataset.th, bt = e.target.dataset && e.target.dataset.bt;
+  if (th) store.set('cyrusTheme', th); if (bt) store.set('cyrusBtn', bt);
+  if (th || bt) { applyLook(); renderCfg(); }
+};
+applyLook();
+
 
 /* =====================================================================
    QR
@@ -377,6 +482,9 @@ class HostGame {
     else if (m.t === 'start' && id === 'h' && this.state === 'lobby') { this.rounds = +m.rounds || this.rounds; this.round(); }
     else if (m.t === 'next' && id === 'h' && this.state === 'result') { this.n >= this.rounds ? this.finish() : this.round(); }
     else if (m.t === 'stop' && this.state === 'play') this.stop(p.name);
+    else if (m.t === 'rej' && id === 'h' && this.state === 'review') this.toggle(m.k);
+    else if (m.t === 'clr' && id === 'h' && this.state === 'review') { this.rej.clear(); this.pushReview(); }
+    else if (m.t === 'ok' && id === 'h' && this.state === 'review') this.confirm();
     else if (m.t === 'ans' && (this.state === 'play' || this.state === 'stopping') && m.n === this.n) {
       this.answers.set(id, (Array.isArray(m.a) ? m.a : []).slice(0, CATS.length).map(x => String(x || '').slice(0, 40)));
       this.check();
@@ -398,22 +506,52 @@ class HostGame {
     const act = [...this.players].filter(([, p]) => !p.gone).map(([id]) => id);
     if (act.every(id => this.answers.has(id))) this.score();
   }
+  // همه پاسخ داده‌اند (یا وقت تمام شد) → مرحله‌ی بررسی توسط مدیر اتاق؛ امتیاز هنوز ثبت نمی‌شود
   score() {
     if (this.state !== 'stopping') return;
-    clearTimeout(this.ft); this.state = 'result';
-    const L = norm(this.letter);
-    const rows = [];
+    clearTimeout(this.ft); this.state = 'review'; this.rej = new Set(); this.rows = [];
     for (const [id, p] of this.players) {
       if (p.gone) continue;
-      rows.push({ id, name: p.name, ans: CATS.map((_, i) => (this.answers.get(id) || [])[i] || ''), pts: [], sum: 0 });
+      this.rows.push({ id, name: p.name, ans: CATS.map((_, i) => (this.answers.get(id) || [])[i] || '') });
     }
+    this.pushReview();
+  }
+  // وضعیت خانه: e خالی · w حرف اشتباه · x ردشده توسط مدیر · s کوتاه · k معتبر
+  calc() {
+    const L = norm(this.letter);
+    const cells = this.rows.map(r => r.ans.map((v, i) => {
+      const a = norm(v); let s = 'k';
+      if (!a) s = 'e'; else if (a.indexOf(L) !== 0) s = 'w'; else if (this.rej.has(i + '.' + r.id)) s = 'x'; else if (a.length < 2) s = 's';
+      return { v, a, s, p: 0 };
+    }));
     CATS.forEach((_, i) => {
-      const valid = rows.map(r => { const a = norm(r.ans[i]); return a.length >= 2 && a.indexOf(L) === 0 ? a : null; });
-      const cnt = {}; valid.forEach(a => { if (a) cnt[a] = (cnt[a] || 0) + 1; });
-      const nv = valid.filter(Boolean).length;
-      rows.forEach((r, k) => { const a = valid[k]; r.pts[i] = !a ? 0 : (nv === 1 ? 15 : (cnt[a] === 1 ? 10 : 5)); });
+      const ok = cells.map(c => c[i].s === 'k' ? c[i].a : null);
+      const cnt = new Map(); ok.forEach(a => { if (a) cnt.set(a, (cnt.get(a) || 0) + 1); });
+      const nv = ok.filter(Boolean).length;
+      cells.forEach((c, k) => { const a = ok[k]; c[i].p = !a ? 0 : (nv === 1 ? 15 : (cnt.get(a) === 1 ? 10 : 5)); });
     });
-    rows.forEach(r => { r.sum = r.pts.reduce((x, y) => x + y, 0); this.players.get(r.id).total += r.sum; });
+    return cells;
+  }
+  pushReview() {
+    const cells = this.calc();
+    const rows = this.rows.map((r, k) => ({ id: r.id, name: r.name, total: this.players.get(r.id).total, sum: cells[k].reduce((x, c) => x + c.p, 0), cells: cells[k].map(c => ({ v: c.v, s: c.s, p: c.p })) }));
+    this.all({ t: 'review', n: this.n, letter: this.letter, cats: CATS, rows });
+  }
+  toggle(k) {
+    const m = /^(\d+)\.(.+)$/.exec(String(k)); if (!m) return;
+    const i = +m[1], id = m[2];
+    if (i < 0 || i >= CATS.length || !this.rows.some(r => r.id === id)) return;
+    const key = i + '.' + id; this.rej.has(key) ? this.rej.delete(key) : this.rej.add(key);
+    this.pushReview();
+  }
+  // مدیر «تأیید امتیازات» را زده → امتیاز نهایی ثبت و برای همه نمایش داده می‌شود
+  confirm() {
+    if (this.state !== 'review') return;
+    const cells = this.calc(); this.state = 'result';
+    const rows = this.rows.map((r, k) => {
+      const sum = cells[k].reduce((x, c) => x + c.p, 0), pl = this.players.get(r.id); if (pl) pl.total += sum;
+      return { id: r.id, name: r.name, ans: r.ans, pts: cells[k].map(c => c.p), st: cells[k].map(c => c.s), sum };
+    });
     const totals = this.list().sort((a, b) => b.total - a.total);
     this.all({ t: 'result', n: this.n, letter: this.letter, cats: CATS, rows, totals, last: this.n >= this.rounds });
   }
@@ -431,6 +569,7 @@ class Client {
       case 'lobby': this.lobby(m); break;
       case 'round': this.round(m); break;
       case 'stopping': this.stopping(m); break;
+      case 'review': this.review(m); break;
       case 'result': this.result(m); break;
       case 'final': this.final(m); break;
     }
@@ -467,12 +606,32 @@ class Client {
     this.tx({ t: 'ans', n: this.n, a: this.vals });
     $('#rBanner').textContent = 'پاسخ‌ها ارسال شد؛ منتظر دیگران…';
   }
+  review(m) {
+    clearInterval(this.cd);
+    const H = this.isHost, X = $('#rvX'), sx = X.scrollLeft;
+    if (!$('#review').classList.contains('on')) show('review');
+    const sy = window.scrollY;
+    $('#rvTitle').textContent = 'بررسی پاسخ‌ها — حرف «' + m.letter + '»';
+    $('#rvHint').textContent = H ? '👑 شما مدیر اتاق هستید: روی پاسخ نادرست یا بی‌معنی بزنید تا ✖ شود و امتیازش حساب نشود (دوباره بزنید تا برگردد). بعد «تأیید امتیازات» را بزنید.' : 'مدیر اتاق در حال بررسی پاسخ‌هاست؛ امتیازها هم‌زمان به‌روز می‌شود.';
+    const head = '<tr><th></th>' + m.rows.map(r => '<th>' + esc(r.name) + (r.id === this.me ? ' (شما)' : '') + '</th>').join('') + '</tr>';
+    const body = m.cats.map((c, i) => '<tr><th>' + esc(c) + '</th>' + m.rows.map(r => {
+      const q = r.cells[i], can = H && (q.s === 'k' || q.s === 'x');
+      const sm = q.s === 'k' ? '<small>+' + q.p + '</small>' : (q.s === 'x' ? '<small>✖ رد شد</small>' : (q.s === 'w' ? '<small>✖ حرف</small>' : (q.s === 's' ? '<small>✖ کوتاه</small>' : '')));
+      return '<td class="c s-' + q.s + (can ? ' can' : '') + '"' + (can ? ' data-k="' + i + '.' + esc(r.id) + '"' : '') + '>' + (can ? '<i class="xm">' + (q.s === 'x' ? '↩' : '✖') + '</i>' : '') + '<span>' + (q.v ? esc(q.v) : '—') + '</span>' + sm + '</td>';
+    }).join('') + '</tr>').join('');
+    const sum = '<tr class="sum"><th>جمع دور</th>' + m.rows.map(r => '<th>' + r.sum + '</th>').join('') + '</tr><tr class="sum"><th>جمع کل</th>' + m.rows.map(r => '<th>' + (r.total + r.sum) + '</th>').join('') + '</tr>';
+    $('#rvTbl').innerHTML = head + body + sum;
+    $('#rvTot').innerHTML = m.rows.map(r => '<div class="ti"><small>' + esc(r.name) + '</small><b>' + (r.total + r.sum) + '</b><em>+' + r.sum + ' این دور</em></div>').join('');
+    $('#btnOk').hidden = !H; $('#btnClr').hidden = !H;
+    $('#rvWait').textContent = H ? '' : '⏳ منتظر تأیید امتیازات توسط مدیر…';
+    X.scrollLeft = sx; window.scrollTo(0, sy);
+  }
   result(m) {
     clearInterval(this.cd); show('result');
     $('#resTitle').textContent = 'نتیجه‌ی دور ' + m.n + ' — حرف «' + m.letter + '»';
     const tot = '<div class="res"><div class="h"><span>جدول امتیاز</span><span></span></div>' + m.totals.map((p, i) => '<div class="chip"><span>' + (i + 1) + '. ' + esc(p.name) + '</span><b>' + p.total + '</b></div>').join('') + '</div>';
     const det = m.rows.map(r => '<div class="res"><div class="h"><span>' + esc(r.name) + '</span><span>+' + r.sum + '</span></div>' +
-      m.cats.map((c, i) => '<div class="chip"><span>' + esc(c) + ': ' + (r.ans[i] ? esc(r.ans[i]) : '—') + '</span><b class="p' + r.pts[i] + '">' + r.pts[i] + '</b></div>').join('') + '</div>').join('');
+      m.cats.map((c, i) => '<div class="chip"><span' + (r.ans[i] && r.st && r.st[i] !== 'k' ? ' class="bad"' : '') + '>' + esc(c) + ': ' + (r.ans[i] ? esc(r.ans[i]) : '—') + '</span><b class="p' + r.pts[i] + '">' + r.pts[i] + '</b></div>').join('') + '</div>').join('');
     $('#resBody').innerHTML = tot + det;
     $('#btnNext').hidden = !this.isHost; $('#btnNext').textContent = m.last ? 'نتیجه‌ی نهایی' : 'دور بعد';
     $('#resWait').textContent = this.isHost ? '' : 'منتظر میزبان…';
@@ -484,6 +643,9 @@ class Client {
 }
 $('#btnStop').onclick = () => { if (!$('#btnStop').disabled) { $('#btnStop').disabled = true; S.client.tx({ t: 'stop' }); } };
 $('#btnNext').onclick = () => S.client.tx({ t: 'next' });
+$('#rvTbl').onclick = e => { const td = e.target.closest('td[data-k]'); if (td && S.client && S.client.isHost) S.client.tx({ t: 'rej', k: td.dataset.k }); };
+$('#btnOk').onclick = () => S.client.tx({ t: 'ok' });
+$('#btnClr').onclick = () => S.client.tx({ t: 'clr' });
 $('#btnStart').onclick = () => S.client.tx({ t: 'start', rounds: +$('#selRounds').value });
 
 function startAsHost(hub) {
