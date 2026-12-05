@@ -95,6 +95,32 @@ small.rd{color:var(--rd)!important}
 #snd{position:absolute;top:calc(4px + env(safe-area-inset-top,0px));width:34px;height:34px;font-size:17px}
 .row2 .btn.s{margin:4px 0}
 .pb{border:0;cursor:pointer;font:inherit;font-size:15px;font-weight:800;padding:4px 14px;margin:2px;color:var(--ink);box-shadow:0 3px 0 var(--line)}.pb.on{background:var(--gd);color:#4a3200;box-shadow:0 3px 0 #b98a00}.pb:active{transform:translateY(2px);box-shadow:none}
+
+/* ===== v2: دکمه‌های سه‌بعدی طلایی، تم‌ها، نوار جمع زنده ===== */
+:root{--gl1:#fff0a8;--gl2:#ffd24a;--gl3:#e8a317;--gsd:#9a6400;--bt:#3a2600}
+.btn,.btn.g{color:var(--bt);border:1px solid rgba(255,255,255,.55);background:linear-gradient(180deg,var(--gl1),var(--gl2) 48%,var(--gl3));box-shadow:0 6px 0 var(--gsd),0 12px 20px rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.7);text-shadow:0 1px 0 rgba(255,255,255,.45)}
+.btn:active,.btn.g:active{transform:translateY(5px);box-shadow:0 1px 0 var(--gsd),0 3px 8px rgba(0,0,0,.25),inset 0 2px 0 rgba(255,255,255,.5)}
+.btn.gh{color:var(--ink);text-shadow:none;background:var(--chip);border:2px solid var(--gl2);box-shadow:0 5px 0 var(--gsd),0 10px 14px rgba(0,0,0,.18),inset 0 2px 0 rgba(255,255,255,.55)}
+.btn.gh:active{box-shadow:0 1px 0 var(--gsd)}
+.btn.rd{color:#fff;border-color:#ffb3b9;background:linear-gradient(180deg,#ff8a93,#ff4d5a 55%,#d4303d);box-shadow:0 6px 0 #8f1420,0 12px 18px rgba(0,0,0,.28),inset 0 2px 0 rgba(255,255,255,.45);text-shadow:0 2px 0 rgba(0,0,0,.2)}
+.card{border:1px solid var(--gl2);box-shadow:0 8px 0 rgba(0,0,0,.08),0 16px 26px -8px rgba(20,40,90,.35),inset 0 1px 0 rgba(255,255,255,.5)}
+.tab.on,.tc.on{background:linear-gradient(180deg,var(--gl1),var(--gl2))}
+td.c{position:relative}
+td.c .xm{position:absolute;top:2px;left:3px;font-style:normal;font-size:11px;font-weight:900;color:#fff;background:var(--rd);border-radius:50%;width:17px;height:17px;line-height:17px;text-align:center;box-shadow:0 2px 0 #8f1420}
+td.s-x .xm{background:var(--gr);box-shadow:0 2px 0 #168a40}
+.stk2{position:sticky;bottom:calc(6px + env(safe-area-inset-bottom,0px));z-index:6;margin-top:12px;background:var(--card);border:2px solid var(--gl2);border-radius:20px;padding:8px;box-shadow:0 -6px 22px rgba(0,0,0,.28),0 6px 0 rgba(0,0,0,.12)}
+.stk2 .tt{display:flex;gap:6px;overflow-x:auto}
+.stk2 .ti{flex:1;min-width:66px;text-align:center;background:var(--chip);border-radius:14px;padding:3px 6px}
+.stk2 .ti small{display:block;font-size:12px;font-weight:800;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stk2 .ti b{font-size:22px;color:#b98a00}
+.stk2 .ti em{display:block;font-style:normal;font-size:11px;color:var(--gr);font-weight:800}
+.stk2 .btn{margin:8px 0 0}
+#cfg{position:absolute;top:calc(4px + env(safe-area-inset-top,0px));left:48px;z-index:50;border:0;border-radius:50%;width:34px;height:34px;font-size:17px;background:var(--chip);color:var(--ink);box-shadow:0 3px 0 var(--line);cursor:pointer}
+#cp{position:fixed;inset:0;z-index:120;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+#cp .sheet{width:100%;max-width:520px;background:var(--card);color:var(--ink);border-radius:26px 26px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));border:2px solid var(--gl2);box-shadow:0 -8px 30px rgba(0,0,0,.4)}
+.sws{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 8px}
+.sw{height:52px;border:3px solid transparent;border-radius:14px;font:inherit;font-size:12.5px;font-weight:800;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7);cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.sw.on{border-color:var(--gl2);outline:3px solid var(--ink)}
 </style>
 </head>
 <body><main id="app"></main>
@@ -131,7 +157,7 @@ const md=r=>MED[r-1]||fa(r);
 function waitCard(t,sub){return '<div class="card cf" style="text-align:center"><div class="sp">⏳</div><p class="big" style="font-size:18px">'+t+'</p>'+(sub?'<p class="mut">'+sub+'</p>':'')+'</div>'}
 function back(){if(NET.on)send({x:'exit'});else lobby()}
 function endBar(){return NET.on&&!NET.host?'':'<div id="endbar"><button class="btn gh" onclick="endAsk()">🏁 پایان بازی</button></div>'}
-function endAsk(){$('endbar').innerHTML='<div class="card cf" style="text-align:center"><p class="big" style="font-size:18px">بازی همین‌جا تمام شود؟</p><p class="mut">دورِ نیمه‌کاره حساب نمی‌شود؛ دورهای قبلی در جدول می‌مانند.</p><div class="row2"><button class="btn" onclick="endGame()">بله، پایان</button><button class="btn gh" onclick="endBack()">ادامه بازی</button></div></div>'}
+function endAsk(){$('endbar').innerHTML='<div class="card cf" style="text-align:center"><p class="big" style="font-size:18px">بازی همین‌جا تمام شود؟</p><p class="mut">دورِ نیمه‌کاره حساب نمی‌شود؛ دورهای قبلی در جدول می‌مانند.</p><div class="row2"><button class="btn rd" onclick="endGame()">بله، پایان</button><button class="btn gh" onclick="endBack()">ادامه بازی</button></div></div>'}
 function endBack(){$('endbar').innerHTML='<button class="btn gh" onclick="endAsk()">🏁 پایان بازی</button>'}
 function endGame(){if(!isH())return;clearInterval(G.iv);clearTimeout(G.pt);if(!G.hist.length){G.ph='end0';G.pq++;end0();bc();return}G.ph='res';G.last=1;G.pq++;resView(true);bc()}
 function end0(){app.innerHTML='<div class="card" style="text-align:center"><h1>🏁 بازی پایان یافت</h1><p class="mut">هنوز هیچ دوری کامل نشده بود.</p></div><button class="btn g" onclick="back()">بازگشت</button>'}
@@ -188,16 +214,21 @@ function valid(j,i){const s=st(j,i);return s==='k'||s==='u'?nm(P[i].a[j]):''}
 function calc(){return CAT.map((c,j)=>{const v=P.map((p,i)=>valid(j,i)),n=v.filter(Boolean).length;return v.map(x=>!x?0:n===1?20:(v.filter(y=>y===x).length===1?10:5))})}
 function review(){G.ph='rev';const w0=$('rvx'),sx=w0?w0.scrollLeft:0,sy=w0?window.scrollY:0,H=isH();
  const pts=calc(),tot=P.map((_,i)=>pts.reduce((s,r)=>s+r[i],0));let nu=0,nx=0;
- const msg=H?'👑 شما داور هستید: روی کلمهٔ نادرست بزنید تا رد شود (دوباره بزنید تا برگردد). خانه‌های 🟧 در فرهنگ‌لغت نیستند؛ با دقت ببینید.':'داور (میزبان) کلمه‌ها را بررسی می‌کند. روی کلمهٔ مشکوک بزنید تا 🚫 برای او نمایان شود.';
+ const msg=H?'👑 شما مدیر (داور) هستید: روی هر پاسخ نادرست یا بی‌معنی بزنید تا ✖ شود و امتیازش حساب نشود (دوباره بزنید تا برگردد). خانه‌های 🟧 در فرهنگ‌لغت نیستند؛ با دقت ببینید.':'مدیر (میزبان) پاسخ‌ها را بررسی می‌کند و امتیازها هم‌زمان به‌روز می‌شود. روی کلمهٔ مشکوک بزنید تا 🚫 برای او نمایان شود.';
  const rows=CAT.map((c,j)=>`<tr><th>${c[0]}<br>${c[1]}</th>${P.map((p,i)=>{const s=st(j,i),k=j+'.'+i,vs=G.votes[k]||[],own=NET.on&&i===NET.me,ok=s==='k'||s==='u';if(s==='u')nu++;if(s==='x')nx++;
-  const t=ok?`<small class="p${pts[j][i]}">+${fa(pts[j][i])}</small>`:s==='x'?'<small class="rd">✖ رد</small>':s==='s'?'<small class="rd">✖ کوتاه</small>':s==='w'?'<small class="rd">✖ حرف</small>':'';
+  const t=ok?`<small class="p${pts[j][i]}">+${fa(pts[j][i])}</small>`:s==='x'?'<small class="rd">✖ رد شد</small>':s==='s'?'<small class="rd">✖ کوتاه</small>':s==='w'?'<small class="rd">✖ حرف</small>':'';
   const can=H?(ok||s==='x'):(NET.on&&!own&&ok);
-  return`<td class="c s-${s}" ${can?`onclick="tg(${j},${i})"`:''}>${p.a[j]?esc(p.a[j]):'—'}${t}${vs.length?`<small class="vt">🚫${fa(vs.length)}${NET.on&&vs.includes(NET.me)?' (تو)':''}</small>`:''}</td>`}).join('')}</tr>`).join('');
+  const xm=H&&can?`<i class="xm">${s==='x'?'↩':'✖'}</i>`:'';
+  return`<td class="c s-${s}" ${can?`onclick="tg(${j},${i})"`:''}>${xm}${p.a[j]?esc(p.a[j]):'—'}${t}${vs.length?`<small class="vt">🚫${fa(vs.length)}${NET.on&&vs.includes(NET.me)?' (تو)':''}</small>`:''}</td>`}).join('')}</tr>`).join('');
+ const bar=`<div class="stk2"><div class="tt">${P.map((p,i)=>`<div class="ti"><small>${esc(p.n)}</small><b>${fa(p.t+tot[i])}</b><em>+${fa(tot[i])} این دور</em></div>`).join('')}</div>${H?'<button class="btn" onclick="res()">✔ تأیید امتیازات</button>':'<p class="mut" style="margin:6px 0 0">⏳ منتظر تأیید امتیازها توسط مدیر…</p>'}</div>`;
  app.innerHTML=`<div class="card"><h1>📝 پاسخ‌ها · حرف «${G.L}»</h1><p class="mut">${msg}</p>
-<div class="xl" id="rvx"><table class="rt"><tr><th></th>${P.map(p=>`<th>${esc(p.n)}</th>`).join('')}</tr>${rows}<tr><th>جمع دور</th>${tot.map(t=>`<th>${fa(t)}</th>`).join('')}</tr></table></div>
-<p class="lg2">🟩 در فرهنگ‌لغت · 🟧 ناشناخته (نظر داور) · 🟥 نامعتبر یا ردشده (۱–۲ حرف، حرف اشتباه)</p>
-<p class="lg2">🟧 ${fa(nu)} کلمهٔ ناشناخته · 🟥 ${fa(nx)} ردشده توسط داور</p></div>${H?'<div class="stk"><button class="btn g" onclick="res()">✔ تأیید نهایی امتیازها</button></div>':'<p class="mut">⏳ منتظر تأیید نهایی امتیازها توسط داور…</p>'}${endBar()}`;
+${H?'<div class="row2"><button class="btn gh s" onclick="rejU()">🟧 رد همهٔ ناشناخته‌ها</button><button class="btn gh s" onclick="rejClr()">↩ بازگردانی همهٔ ✖</button></div>':''}
+<div class="xl" id="rvx"><table class="rt"><tr><th></th>${P.map(p=>`<th>${esc(p.n)}</th>`).join('')}</tr>${rows}<tr><th>جمع دور</th>${tot.map(t=>`<th>${fa(t)}</th>`).join('')}</tr><tr><th>جمع کل</th>${tot.map((t,i)=>`<th>${fa(P[i].t+t)}</th>`).join('')}</tr></table></div>
+<p class="lg2">🟩 در فرهنگ‌لغت · 🟧 ناشناخته (نظر مدیر) · 🟥 نامعتبر یا ردشده (۱–۲ حرف، حرف اشتباه یا ✖ مدیر)</p>
+<p class="lg2">🟧 ${fa(nu)} کلمهٔ ناشناخته · 🟥 ${fa(nx)} ردشده توسط مدیر</p></div>${bar}${endBar()}`;
  const n=$('rvx');if(n)n.scrollLeft=sx;if(w0)window.scrollTo(0,sy)}
+function rejU(){if(!isH()||G.ph!=='rev')return;CAT.forEach((c,j)=>P.forEach((p,i)=>{if(st(j,i)==='u')G.rej.add(j+'.'+i)}));G.vq++;review();bc()}
+function rejClr(){if(!isH()||G.ph!=='rev')return;G.rej.clear();G.vq++;review();bc()}
 // داور (میزبان) مستقیم رد/تأیید می‌کند؛ بقیه فقط علامت 🚫 می‌گذارند تا داور ببیند
 function tg(j,i){const k=j+'.'+i;if(isH()){G.rej.has(k)?G.rej.delete(k):G.rej.add(k);G.vq++;review();bc();return}if(i===NET.me)return;send({to:'host',p:{t:'vote',k}})}
 function vote(w,k){const q=String(k).split('.').map(Number),j=q[0],i=q[1];if(G.ph!=='rev'||!(j>=0&&j<CAT.length)||!P[i]||i===w)return;const a=G.votes[k]||(G.votes[k]=[]),x=a.indexOf(w);x<0?a.push(w):a.splice(x,1);if(!a.length)delete G.votes[k];G.vq++;review();bc()}
@@ -251,6 +282,26 @@ window.netInit=function(o){if(NET.on)return;NET.on=1;NET.me=o.me|0;NET.host=o.ho
 window.onNet=function(idx,str){if(!NET.on)return;let m;try{m=JSON.parse(str)}catch(e){return}if(!m)return;if(NET.host)hostMsg(idx,m);else if(idx===0&&m.t==='S')applySnap(m)};
 window.onGone=function(i,f){if(!NET.on||!NET.host||!P[i])return;f=f?1:0;if(!!P[i].gone===!!f)return;P[i].gone=f;if(f){if(G.ph==='pick'&&G.ch===i)armPick();if(G.ph==='play')checkAll()}if(G.ph==='play')patchPlay();bc()};
 const sb=document.createElement('button');sb.id='snd';sb.textContent='🔊';sb.onclick=()=>{G.mute=!G.mute;sb.textContent=G.mute?'🔇':'🔊'};document.body.appendChild(sb);
+// ---- تنظیمات ظاهر: رنگ صفحه‌ها و دکمه‌ها (ذخیره در حافظهٔ گوشی)
+const ST=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}},SS=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const TH=[['auto','خودکار','linear-gradient(135deg,#7fd0ff,#ffc6e4)',null],
+['sky','آسمانی','linear-gradient(135deg,#7fd0ff,#ffc6e4)',{a:'#7fd0ff',b:'#b9e4ff',c:'#ffc6e4',card:'#fffdf8',ink:'#23304a',mut:'#6b7a96',line:'#d6e4f5',chip:'#e9f3ff',d:0}],
+['night','شب‌آبی','linear-gradient(135deg,#0b1a33,#2a1b46)',{a:'#0b1a33',b:'#12284a',c:'#2a1b46',card:'#18294a',ink:'#f1f4ff',mut:'#9fb0d0',line:'#2b4572',chip:'#1f3760',d:1}],
+['mint','نعنایی','linear-gradient(135deg,#9be7c4,#f5f0b8)',{a:'#9be7c4',b:'#c9f2d8',c:'#f5f0b8',card:'#fbfffb',ink:'#1f3d2e',mut:'#5c7a6a',line:'#cfe8d9',chip:'#e3f6ea',d:0}],
+['rose','صورتی','linear-gradient(135deg,#ffb3d1,#ffe3b8)',{a:'#ffb3d1',b:'#ffd1e3',c:'#ffe3b8',card:'#fffafb',ink:'#4a2338',mut:'#8a6376',line:'#f3cfdc',chip:'#ffe6ef',d:0}],
+['royal','بنفش شاهانه','linear-gradient(135deg,#3b1d6e,#12082b)',{a:'#2a1250',b:'#3b1d6e',c:'#12082b',card:'#2b1a52',ink:'#f5efff',mut:'#b8a6de',line:'#4d3585',chip:'#3a2570',d:1}],
+['ruby','یاقوتی','linear-gradient(135deg,#6b1424,#1d0810)',{a:'#4a0d18',b:'#6b1424',c:'#1d0810',card:'#3a1220',ink:'#fff0f2',mut:'#e0a8b2',line:'#7a2437',chip:'#52192b',d:1}],
+['sand','شنی','linear-gradient(135deg,#f6e3a6,#f2c9a0)',{a:'#f6e3a6',b:'#f9efc9',c:'#f2c9a0',card:'#fffcf2',ink:'#45331a',mut:'#8a7650',line:'#ead9a8',chip:'#fbf0cc',d:0}]];
+const BT=[['gold','طلایی',['#fff0a8','#ffd24a','#e8a317','#9a6400','#3a2600']],['rose','صورتی',['#ffc2dd','#ff7ab8','#e63c88','#a01c5c','#ffffff']],['mint','سبز',['#b6f5cf','#5be08a','#1fa84f','#126b32','#06280f']],['sky','آبی',['#bfe3ff','#5fb4ff','#2f7fe0','#1a4f96','#ffffff']]];
+function applyTh(id){const r=document.documentElement,t=TH.find(x=>x[0]===id)||TH[0],v=t[3];['a','b','c','card','ink','mut','line','chip'].forEach(k=>v?r.style.setProperty('--'+k,v[k]):r.style.removeProperty('--'+k));if(v){r.setAttribute('data-theme',v.d?'dark':'light');r.style.colorScheme=v.d?'dark':'light'}else{r.removeAttribute('data-theme');r.style.removeProperty('color-scheme')}}
+function applyBt(id){const b=BT.find(x=>x[0]===id)||BT[0];['gl1','gl2','gl3','gsd','bt'].forEach((k,i)=>document.documentElement.style.setProperty('--'+k,b[2][i]))}
+function setTh(id){SS('ef_th',id);applyTh(id);cfgOpen()}
+function setBt(id){SS('ef_bt',id);applyBt(id);cfgOpen()}
+function cfgOpen(){let d=$('cp');if(!d){d=document.createElement('div');d.id='cp';d.onclick=e=>{if(e.target===d)d.remove()};document.body.appendChild(d)}
+ const ct=ST('ef_th','auto'),cb=ST('ef_bt','gold');
+ d.innerHTML=`<div class="sheet"><h3>⚙️ تنظیمات ظاهر</h3><p class="lg2" style="text-align:right">🎨 رنگ صفحه‌ها</p><div class="sws">${TH.map(t=>`<button class="sw ${t[0]===ct?'on':''}" style="background:${t[2]}" onclick="setTh('${t[0]}')">${t[1]}</button>`).join('')}</div><p class="lg2" style="text-align:right">✨ رنگ دکمه‌ها</p><div class="sws">${BT.map(b=>`<button class="sw ${b[0]===cb?'on':''}" style="background:linear-gradient(${b[2][0]},${b[2][2]})" onclick="setBt('${b[0]}')">${b[1]}</button>`).join('')}</div><div class="row2"><button class="btn gh s" onclick="G.mute=!G.mute;sb.textContent=G.mute?'🔇':'🔊';cfgOpen()">${G.mute?'🔇 صدا خاموش':'🔊 صدا روشن'}</button><button class="btn gh s" onclick="setTh('auto');setBt('gold')">↺ پیش‌فرض</button></div><button class="btn" onclick="$('cp').remove()">✔ بستن</button></div>`}
+const cb0=document.createElement('button');cb0.id='cfg';cb0.textContent='⚙️';cb0.onclick=cfgOpen;document.body.appendChild(cb0);
+applyTh(ST('ef_th','auto'));applyBt(ST('ef_bt','gold'));
 lobby();
 </script>
 </body>
