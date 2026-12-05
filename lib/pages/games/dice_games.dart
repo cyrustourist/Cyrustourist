@@ -727,7 +727,7 @@ class _LudoMyPrefs extends StatelessWidget {
 
   Future<void> _pickPhoto(BuildContext context) async {
     try {
-      final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 96, maxHeight: 96, imageQuality: 60);
+      final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 72, maxHeight: 72, imageQuality: 50);
       if (f == null) return;
       await LudoPrefs.setAvatar(base64Encode(await f.readAsBytes()));
     } catch (_) {
