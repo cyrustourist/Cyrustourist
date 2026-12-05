@@ -33,7 +33,7 @@ class SkinStore {
 
   /// شماره‌ی طرح انتخاب‌شده (همیشه داخل بازه)
   static int idx(String game, int count) {
-    final v = _sel[game] ?? 0;
+    final v = _sel[game] ?? (game == 'ludo' ? count - 1 : 0); // طرح پیش‌فرض منچ: «سایروس نئونی» (آخرین طرح)
     return v < 0 ? 0 : (v >= count ? 0 : v);
   }
 
@@ -258,6 +258,7 @@ const List<LudoSkin> kLudoSkins = <LudoSkin>[
   LudoSkin('چوب موجی تیره', 350, Color(0xff4a2418), Color(0xff2a120a), Color(0xffe0b070), Color(0xffe3c08a), Color(0xffc89a5a), Color(0xff8a4b2e)),
   LudoSkin('مشکی مدرن', 400, Color(0xff1c1c1c), Color(0xff0a0a0a), Color(0xff9e9e9e), Color(0xff2e2e2e), Color(0xff1a1a1a), Color(0xfff2f2f2)),
   LudoSkin('اژدها رنگارنگ', 500, Color(0xffd8a868), Color(0xff9a6a35), Color(0xffe53935), Color(0xffffe082), Color(0xff81d4fa), Color(0xfff5f5f5)),
+  LudoSkin('سایروس نئونی', 0, Color(0xff1f5bff), Color(0xff0a1f78), Color(0xffffc83d), Color(0xffffffff), Color(0xffe3ebf7), Color(0xfff4f7fc)),
 ];
 
 class _LudoMini extends CustomPainter {
