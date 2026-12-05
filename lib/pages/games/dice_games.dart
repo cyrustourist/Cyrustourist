@@ -825,6 +825,9 @@ Widget _myAvatar(double size, Widget fallback) => ValueListenableBuilder<String>
 
 /// تنظیمات منچ ۴ نفره (یک آیکون برای همه): طرح صفحه، انتخاب تاس، صدا، چت و راهنما.
 Future<void> _showLudoSettings(BuildContext context, {VoidCallback? onBoard, VoidCallback? onChat}) async {
+  final snapName = LudoPrefs.name.value;
+  final snapAv = LudoPrefs.avatar.value;
+  final snapManual = LudoPrefs.manual.value;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -833,12 +836,17 @@ Future<void> _showLudoSettings(BuildContext context, {VoidCallback? onBoard, Voi
     builder: (sheetCtx) => Directionality(
       textDirection: gDir,
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        child: SizedBox(
+          height: MediaQuery.of(sheetCtx).size.height * 0.9,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
               Center(child: Text(GameT.fa ? 'تنظیمات منچ' : 'Ludo settings', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
               const _WalletMarketBar(),
               const _LudoMyPrefs(),
@@ -880,6 +888,56 @@ Future<void> _showLudoSettings(BuildContext context, {VoidCallback? onBoard, Voi
                 child: Text(GameT.fa ? 'راهنمای بازی' : 'How to play', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 15)),
               ),
               Text(_dt('ludo_rule'), style: const TextStyle(color: gMuted, fontSize: 12.5, height: 1.8)),
+                    ],
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                decoration: const BoxDecoration(color: gPanel, border: Border(top: BorderSide(color: gLine))),
+                child: Row(
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: GestureDetector(
+                        onTap: () {
+                          FocusScope.of(sheetCtx).unfocus();
+                          Navigator.of(sheetCtx).pop();
+                        },
+                        child: Container(
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xffffd76a), Color(0xffd9921f)]),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: const Color(0xff7a4a14), width: 2),
+                          ),
+                          child: Text(GameT.fa ? 'ذخیره و بازگشت به بازی' : 'Save & back to game', style: const TextStyle(color: Color(0xff3b1d08), fontWeight: FontWeight.w900, fontSize: 15)),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 1,
+                      child: GestureDetector(
+                        onTap: () async {
+                          FocusScope.of(sheetCtx).unfocus();
+                          await LudoPrefs.setName(snapName);
+                          await LudoPrefs.setAvatar(snapAv);
+                          await LudoPrefs.setManual(snapManual);
+                          if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                        },
+                        child: Container(
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: const Color(0xff5a6b78), borderRadius: BorderRadius.circular(14), border: Border.all(color: gLine, width: 1.5)),
+                          child: Text(GameT.fa ? 'انصراف' : 'Cancel', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -2209,16 +2267,6 @@ class _LudoYardBadgeState extends State<_LudoYardBadge> with TickerProviderState
                     ClipOval(child: SizedBox(width: d * 0.8, height: d * 0.8, child: _myAvatar(d * 0.8, const SizedBox.shrink())))
                   else if (w.avatar.isNotEmpty)
                     ClipOval(child: SizedBox(width: d * 0.8, height: d * 0.8, child: HokmAvatar(avatar: w.avatar, size: d * 0.8))),
-                  if (timed)
-                    Positioned(
-                      right: -d * 0.04,
-                      bottom: -d * 0.04,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                        decoration: BoxDecoration(color: low ? const Color(0xffff6b6b) : gGold, borderRadius: BorderRadius.circular(9)),
-                        child: Text('${w.timeLeft}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 11)),
-                      ),
-                    ),
                   if (w.onBadge != null)
                     Positioned(
                       left: -d * 0.02,
@@ -2278,6 +2326,29 @@ Widget _ludoLamp(bool lit, Color c, double d) {
 /// چیدمان منچ: صفحه تمام‌عرض؛ عکس، نام و چهار چراغ هر بازیکن داخل خانهٔ رنگی خودش.
 /// صفحه طوری می‌چرخد که جایگاه من پایین‌سمت‌راست باشد (جهت چیدمان همیشه چپ‌به‌راست است).
 Widget _ludoArena({
+  required double w,
+  double? h,
+  required List<int> seats,
+  required List<String> names,
+  required List<int> home,
+  required int turn,
+  required bool over,
+  required Widget board,
+  int timeLeft = 0,
+  int timeTotal = 25,
+  List<int> yard = const <int>[],
+  bool mine = false,
+  int meIndex = 0,
+  List<String> avatars = const <String>[],
+  VoidCallback? onMyPieces,
+}) {
+  return ValueListenableBuilder<String>(
+    valueListenable: LudoPrefs.name,
+    builder: (_, __, ___) => _ludoArenaBody(w: w, h: h, seats: seats, names: <String>[for (var k = 0; k < names.length; k++) k == meIndex ? LudoPrefs.display(names[k]) : names[k]], home: home, turn: turn, over: over, board: board, timeLeft: timeLeft, timeTotal: timeTotal, yard: yard, mine: mine, meIndex: meIndex, avatars: avatars, onMyPieces: onMyPieces),
+  );
+}
+
+Widget _ludoArenaBody({
   required double w,
   double? h,
   required List<int> seats,
@@ -2639,6 +2710,23 @@ class _LudoRibbonPainter extends CustomPainter {
   bool shouldRepaint(covariant _LudoRibbonPainter old) => false;
 }
 
+/// ربات‌های منچ: نام و آواتار پیش‌فرض (اندیس آواتار در HokmPrefs.avatars)
+const List<List<String>> _kBotPersonas = <List<String>>[
+  <String>['میترا', 'Mitra', '1'],
+  <String>['ماندا', 'Manda', '3'],
+  <String>['بردیا', 'Bardia', '2'],
+  <String>['داریوش', 'Dariush', '4'],
+  <String>['کوروش', 'Kourosh', '0'],
+];
+
+/// n ربات با نام‌های متفاوت (ثابت در طول یک بازی).
+List<List<String>> _pickBots(int n, Random r) {
+  final l = List<List<String>>.of(_kBotPersonas)..shuffle(r);
+  return l.take(n).toList();
+}
+
+String _botLabel(List<String> b) => '${GameT.fa ? b[0] : b[1]} · ${GameT.t('robot')}';
+
 // ----------------------------------------------------------------- تأیید خروج از بازی (قرمز: بیرون، سبز: ادامه)
 
 /// پرسش «بیرون می‌روید؟» هنگام خروج از بازی در حال انجام. true یعنی خروج.
@@ -2755,29 +2843,34 @@ Widget _ludoRoundBtn(IconData ic, VoidCallback onTap) {
   );
 }
 
-Widget _ludoTimerPill(int tl) {
+/// تایمر باریک زیر روبان: نوار کم‌شونده + عدد؛ زیر ۱۰ ثانیه نارنجی و زیر ۵ ثانیه قرمز.
+Widget _ludoThinTimer(int tl, [int total = 30]) {
   final t = tl < 0 ? 0 : (tl > 99 ? 99 : tl);
-  return Container(
-    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 6),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xff14307a), Color(0xff081a4a)]),
-      borderRadius: BorderRadius.circular(40),
-      border: Border.all(color: const Color(0xfff0b53a), width: 3),
-      boxShadow: const <BoxShadow>[BoxShadow(color: Color(0x88000000), blurRadius: 10, offset: Offset(0, 4))],
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.hourglass_bottom_rounded, color: Color(0xffffc83d), size: 34),
-        const SizedBox(width: 10),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('00:${t.toString().padLeft(2, '0')}', style: TextStyle(color: t <= 5 ? const Color(0xffff6b6b) : const Color(0xffffc83d), fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 1, shadows: const <Shadow>[Shadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 2))])),
-            Text(GameT.fa ? 'زمان حرکت' : 'Move time', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-          ],
-        ),
-      ],
+  final f = total <= 0 ? 0.0 : (t / total).clamp(0.0, 1.0).toDouble();
+  final col = t <= 5 ? const Color(0xffff5a5a) : (t <= 10 ? const Color(0xffff9a3d) : const Color(0xffffc83d));
+  return Directionality(
+    textDirection: TextDirection.ltr,
+    child: SizedBox(
+      width: 230,
+      height: 20,
+      child: Row(
+        children: [
+          Icon(Icons.hourglass_bottom_rounded, color: col, size: 17),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Container(
+              height: 8,
+              decoration: BoxDecoration(color: Colors.black38, borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xfff0b53a), width: 1)),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FractionallySizedBox(widthFactor: f, child: Container(decoration: BoxDecoration(color: col, borderRadius: BorderRadius.circular(6)))),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text('00:${t.toString().padLeft(2, '0')}', style: TextStyle(color: col, fontSize: 13, fontWeight: FontWeight.w900, shadows: const <Shadow>[Shadow(color: Colors.black54, blurRadius: 3)])),
+        ],
+      ),
     ),
   );
 }
@@ -2787,7 +2880,7 @@ String _ludoRanksLine(List<int> order, List<String> names) {
   return <String>[for (var i = 0; i < order.length && i < 4; i++) if (order[i] >= 0 && order[i] < names.length) '${m[i]} ${names[order[i]]}'].join('   ');
 }
 
-/// صفحهٔ تمام‌قد منچ (۹:۱۶): پس‌زمینهٔ رنگی، عنوان، صفحه تمام‌عرض و تایمر پایین.
+/// صفحهٔ تمام‌قد منچ (۹:۱۶): پس‌زمینهٔ رنگی، عنوان، روبان (با پیام راهنما)، تایمر باریک و صفحهٔ کشیده تا پایین.
 Widget _ludoStage({
   required BuildContext context,
   required String status,
@@ -2796,11 +2889,14 @@ Widget _ludoStage({
   required int tl,
   required VoidCallback onSettings,
   required Widget Function(double w, double h) boardBuilder,
+  VoidCallback? onChat,
+  int tlTotal = 30,
   Widget? overlay,
   Widget? bottomLeft,
   Widget? extra,
 }) {
   const shadow = <Shadow>[Shadow(color: Colors.black87, blurRadius: 6, offset: Offset(0, 2))];
+  final sideW = onChat != null ? 94.0 : 44.0;
   return Stack(
     fit: StackFit.expand,
     children: [
@@ -2809,35 +2905,58 @@ Widget _ludoStage({
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+              padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _ludoRoundBtn(Icons.arrow_forward_rounded, () => Navigator.of(context).maybePop()),
+                  SizedBox(width: sideW, child: Align(alignment: AlignmentDirectional.centerStart, child: _ludoRoundBtn(Icons.arrow_forward_rounded, () => Navigator.of(context).maybePop()))),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         ShaderMask(
                           shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xffffe9a0), Color(0xffffb300), Color(0xffd9791f)]).createShader(r),
-                          child: Text(GameT.t('ludo'), style: const TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.w900, height: 1.1, shadows: shadow)),
+                          child: Text(GameT.t('ludo'), style: const TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w900, height: 1.05, shadows: shadow)),
                         ),
-                        Text(status, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, shadows: shadow)),
-                        SizedBox(height: 18, child: Text(msg, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xffbfe6ff), fontSize: 13, fontWeight: FontWeight.w800, shadows: shadow))),
-                        if (ranks.isNotEmpty) Text(ranks, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xffffe08a), fontSize: 13, fontWeight: FontWeight.w800, shadows: shadow)),
+                        Text(status, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900, shadows: shadow)),
+                        if (ranks.isNotEmpty) Text(ranks, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xffffe08a), fontSize: 12.5, fontWeight: FontWeight.w800, shadows: shadow)),
                         const SizedBox(height: 4),
                         SizedBox(
-                          width: 230,
-                          height: 34,
+                          width: 250,
+                          height: 46,
                           child: CustomPaint(
                             painter: const _LudoRibbonPainter(),
-                            child: const Center(child: Text('cyrustourist', style: TextStyle(color: Color(0xff0b2a6b), fontWeight: FontWeight.w900, fontSize: 18))),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 26),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Text('cyrustourist', maxLines: 1, style: TextStyle(color: Color(0xff0b2a6b), fontWeight: FontWeight.w900, fontSize: 16, height: 1.1)),
+                                  if (msg.isNotEmpty)
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(msg, maxLines: 1, style: const TextStyle(color: Color(0xff3b1d08), fontWeight: FontWeight.w800, fontSize: 12, height: 1.15)),
+                                    ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
+                        const SizedBox(height: 5),
+                        _ludoThinTimer(tl, tlTotal),
                       ],
                     ),
                   ),
-                  _ludoRoundBtn(Icons.settings_rounded, onSettings),
+                  SizedBox(
+                    width: sideW,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (onChat != null) ...[_ludoRoundBtn(Icons.chat_bubble_rounded, onChat), const SizedBox(width: 6)],
+                        _ludoRoundBtn(Icons.settings_rounded, onSettings),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -2845,24 +2964,15 @@ Widget _ludoStage({
               child: LayoutBuilder(
                 builder: (ctx, cons) {
                   final aw = cons.maxWidth;
-                  final ah = cons.maxHeight - 4;
-                  final w = max(120.0, ah < aw ? ah : aw);
-                  final h = max(w, min(ah, w * 1.3)); // صفحه بلندتر از پهنایش (مثل ۹:۱۶) تا صفحهٔ نمایش را بهتر پر کند
+                  final ah = cons.maxHeight - 2;
+                  final w = max(120.0, aw);
+                  final h = max(120.0, min(ah, w * 1.9)); // تا جای ممکن از بالا و پایین کشیده می‌شود
                   return Center(child: boardBuilder(w, h));
                 },
               ),
             ),
             if (extra != null) extra,
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
-              child: Row(
-                children: [
-                  SizedBox(width: 48, child: bottomLeft),
-                  Expanded(child: Center(child: _ludoTimerPill(tl))),
-                  const SizedBox(width: 48),
-                ],
-              ),
-            ),
+            if (bottomLeft != null) Padding(padding: const EdgeInsets.fromLTRB(10, 0, 10, 4), child: Align(alignment: AlignmentDirectional.centerStart, child: bottomLeft)),
           ],
         ),
       ),
@@ -3271,6 +3381,8 @@ class _LudoPageState extends State<LudoPage> {
 
   bool get isBot => widget.mode == DiceMode.bot;
   bool get finished => winner >= 0;
+  late final List<List<String>> _bots = isBot ? _pickBots(seats.length - 1, _rnd) : <List<String>>[];
+  List<String> get avatars => isBot ? <String>['', for (final b in _bots) b[2]] : const <String>[];
   @override
   void initState() {
     super.initState();
@@ -3318,7 +3430,7 @@ class _LudoPageState extends State<LudoPage> {
   List<String> get names {
     final n = seats.length;
     if (isBot) {
-      return <String>[GameT.t('you'), for (var k = 1; k < n; k++) n == 2 ? GameT.t('robot') : '${GameT.t('robot')} $k'];
+      return <String>[GameT.t('you'), for (final b in _bots) _botLabel(b)];
     }
     return <String>[for (var k = 1; k <= n; k++) _dt('player_n', <String, String>{'n': '$k'})];
   }
@@ -3554,6 +3666,7 @@ class _LudoPageState extends State<LudoPage> {
           ranks: _ludoRanksLine(order, n),
           tl: _tl,
           onSettings: _openSettings,
+          onChat: isBot ? _openChat : null,
           boardBuilder: (w, h) => _ludoArena(
             w: w,
             h: h,
@@ -3567,6 +3680,7 @@ class _LudoPageState extends State<LudoPage> {
             yard: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 0).length],
             onMyPieces: () => _showPieceShop(context),
             mine: humanTurn,
+            avatars: avatars,
             meIndex: isBot ? 0 : -1,
             board: _buildLudoBoard(
               w: w,
@@ -3589,7 +3703,7 @@ class _LudoPageState extends State<LudoPage> {
                   order: order.isEmpty ? <int>[winner] : order,
                   names: n,
                   colors: <Color>[for (final s in seats) _ludoSeatColors[s]],
-                  avatars: const <String>[],
+                  avatars: avatars,
                   meIndex: isBot ? 0 : -1,
                   gained: gained,
                   onAgain: _restart,
@@ -4629,8 +4743,12 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       msg: ms,
       ranks: _ludoRanksLine(order, pnames),
       tl: secs,
+      tlTotal: ph == 'pick' ? 30 : 25,
       onSettings: _openLudoSettings,
-      bottomLeft: chatOn ? IconButton(onPressed: () => setState(() => _chatUp = !_chatUp), icon: const Icon(Icons.chat_bubble_rounded, color: gGold)) : null,
+      onChat: () => setState(() {
+        chatOn = true;
+        _chatUp = !_chatUp;
+      }),
       extra: (chatOn && _chatUp)
           ? ConstrainedBox(
               constraints: const BoxConstraints(maxHeight: 200),
@@ -7449,10 +7567,12 @@ class _StarLudoPageState extends State<StarLudoPage> {
   List<String> get names {
     final n = seats.length;
     if (isBot) {
-      return <String>[GameT.t('you'), for (var k = 1; k < n; k++) n == 2 ? GameT.t('robot') : '${GameT.t('robot')} $k'];
+      return <String>[LudoPrefs.display(GameT.t('you')), for (final b in _bots) _botLabel(b)];
     }
     return <String>[for (var k = 1; k <= n; k++) _dt('player_n', <String, String>{'n': '$k'})];
   }
+
+  late final List<List<String>> _bots = isBot ? _pickBots(seats.length - 1, Random()) : <List<String>>[];
 
   int _home(int pl) => toks[pl].where((p) => p == _sFin).length;
 
