@@ -489,7 +489,7 @@ class _CenterDieState extends State<_CenterDie> with TickerProviderStateMixin {
                             ),
                           ValueListenableBuilder<String>(
                             valueListenable: DiceSkins.current,
-                            builder: (_, __, ___) => CustomPaint(size: Size(dieS, dieS), painter: _Die3DPainter(widget.die, widget.rolling ? _spin.value : -1)),
+                            builder: (_, __, ___) => CustomPaint(size: Size(dieS, dieS), painter: widget.rolling ? _Die3DPainter(widget.die, _spin.value) : _DiePainter(widget.die)),
                           ),
                         ],
                       ),
@@ -2007,11 +2007,12 @@ class _LudoYardPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final u = size.width / 15;
+    final v = size.height / 15;
     for (var s = 0; s < 4; s++) {
       final pos = (s + q) % 4;
       final c = _ludoSeatColors[s];
       final o = _yardOrigins[pos];
-      final rr = RRect.fromRectAndRadius(Rect.fromLTWH(o.dx * u + 0.45 * u, o.dy * u + 0.45 * u, 5.1 * u, 5.1 * u), Radius.circular(u * 0.9));
+      final rr = RRect.fromRectAndRadius(Rect.fromLTWH(o.dx * u + 0.2 * u, o.dy * v + 0.2 * v, 5.6 * u, 5.6 * v), Radius.circular(u * 1.0));
       if (s == activeSeat) {
         canvas.drawRRect(
           rr,
@@ -2045,12 +2046,12 @@ class _LudoYardPainter extends CustomPainter {
           ..color = Colors.white.withAlpha(70),
       );
       canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(rr.left + 0.3 * u, rr.top + 0.25 * u, rr.width - 0.6 * u, rr.height * 0.36), Radius.circular(u * 0.7)),
+        RRect.fromRectAndRadius(Rect.fromLTWH(rr.left + 0.3 * u, rr.top + 0.25 * v, rr.width - 0.6 * u, rr.height * 0.36), Radius.circular(u * 0.7)),
         Paint()..color = Colors.white.withAlpha(34),
       );
       if (!seats.contains(s)) continue;
       final av = _yardAvatarScreen(pos);
-      final mid = Offset(av.dx * u, av.dy * u);
+      final mid = Offset(av.dx * u, av.dy * v);
       canvas.drawCircle(mid, 1.78 * u, Paint()..color = const Color(0x55000000));
       canvas.drawCircle(
         mid,
@@ -2062,7 +2063,7 @@ class _LudoYardPainter extends CustomPainter {
       );
       for (var li = 0; li < 4; li++) {
         final lp = _yardLampScreen(pos, li);
-        final lc = Offset(lp.dx * u, lp.dy * u);
+        final lc = Offset(lp.dx * u, lp.dy * v);
         canvas.drawCircle(lc, 0.3 * u, Paint()..color = const Color(0x66000000));
         canvas.drawCircle(
           lc,
@@ -2075,7 +2076,7 @@ class _LudoYardPainter extends CustomPainter {
       }
       for (var i = 0; i < 4; i++) {
         final sp = _yardSlotScreen(pos, i);
-        final sc = Offset(sp.dx * u, sp.dy * u);
+        final sc = Offset(sp.dx * u, sp.dy * v);
         canvas.drawCircle(sc, 0.5 * u, Paint()..color = _mix(c, Colors.black, 0.55));
         canvas.drawCircle(
           sc,
@@ -2278,6 +2279,7 @@ Widget _ludoLamp(bool lit, Color c, double d) {
 /// صفحه طوری می‌چرخد که جایگاه من پایین‌سمت‌راست باشد (جهت چیدمان همیشه چپ‌به‌راست است).
 Widget _ludoArena({
   required double w,
+  double? h,
   required List<int> seats,
   required List<String> names,
   required List<int> home,
@@ -2292,7 +2294,9 @@ Widget _ludoArena({
   List<String> avatars = const <String>[],
   VoidCallback? onMyPieces,
 }) {
+  final hh = h ?? w;
   final u = w / 15;
+  final uy = hh / 15;
   final q = (meIndex >= 0 && meIndex < seats.length) ? ((2 - seats[meIndex]) % 4) : 0;
   final kids = <Widget>[board];
   for (var k = 0; k < seats.length && k < names.length; k++) {
@@ -2303,7 +2307,7 @@ Widget _ludoArena({
     kids.add(
       Positioned(
         left: a.dx * u - d / 2,
-        top: a.dy * u - d / 2,
+        top: a.dy * uy - d / 2,
         width: d,
         height: d,
         child: _LudoYardBadge(
@@ -2324,7 +2328,7 @@ Widget _ludoArena({
     kids.add(
       Positioned(
         left: a.dx * u - 1.8 * u,
-        top: (a.dy + 1.55) * u - 0.3 * u,
+        top: (a.dy + 1.55) * uy - 0.3 * u,
         width: 3.6 * u,
         height: 0.6 * u,
         child: IgnorePointer(child: Center(child: _ludoNamePlate(names[k], u))),
@@ -2336,7 +2340,7 @@ Widget _ludoArena({
       kids.add(
         Positioned(
           left: lp.dx * u - 0.27 * u,
-          top: lp.dy * u - 0.27 * u,
+          top: lp.dy * uy - 0.27 * u,
           width: 0.54 * u,
           height: 0.54 * u,
           child: IgnorePointer(child: _ludoLamp(i < hm, col, 0.54 * u)),
@@ -2346,7 +2350,7 @@ Widget _ludoArena({
   }
   return Directionality(
     textDirection: TextDirection.ltr,
-    child: SizedBox(width: w, height: w, child: Stack(clipBehavior: Clip.none, children: kids)),
+    child: SizedBox(width: w, height: hh, child: Stack(clipBehavior: Clip.none, children: kids)),
   );
 }
 
@@ -2692,7 +2696,7 @@ Widget _ludoStage({
   required String ranks,
   required int tl,
   required VoidCallback onSettings,
-  required Widget Function(double w) boardBuilder,
+  required Widget Function(double w, double h) boardBuilder,
   Widget? overlay,
   Widget? bottomLeft,
   Widget? extra,
@@ -2717,18 +2721,18 @@ Widget _ludoStage({
                       children: [
                         ShaderMask(
                           shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xffffe9a0), Color(0xffffb300), Color(0xffd9791f)]).createShader(r),
-                          child: Text(GameT.t('ludo'), style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900, height: 1.1, shadows: shadow)),
+                          child: Text(GameT.t('ludo'), style: const TextStyle(color: Colors.white, fontSize: 48, fontWeight: FontWeight.w900, height: 1.1, shadows: shadow)),
                         ),
-                        Text(status, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, shadows: shadow)),
+                        Text(status, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, shadows: shadow)),
                         SizedBox(height: 18, child: Text(msg, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xffbfe6ff), fontSize: 13, fontWeight: FontWeight.w800, shadows: shadow))),
                         if (ranks.isNotEmpty) Text(ranks, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xffffe08a), fontSize: 13, fontWeight: FontWeight.w800, shadows: shadow)),
                         const SizedBox(height: 4),
                         SizedBox(
-                          width: 190,
-                          height: 28,
+                          width: 230,
+                          height: 34,
                           child: CustomPaint(
                             painter: const _LudoRibbonPainter(),
-                            child: const Center(child: Text('cyrustourist', style: TextStyle(color: Color(0xff0b2a6b), fontWeight: FontWeight.w900, fontSize: 15))),
+                            child: const Center(child: Text('cyrustourist', style: TextStyle(color: Color(0xff0b2a6b), fontWeight: FontWeight.w900, fontSize: 18))),
                           ),
                         ),
                       ],
@@ -2741,8 +2745,11 @@ Widget _ludoStage({
             Expanded(
               child: LayoutBuilder(
                 builder: (ctx, cons) {
-                  final w = max(120.0, min(cons.maxWidth - 8, cons.maxHeight - 4));
-                  return Center(child: boardBuilder(w));
+                  final aw = cons.maxWidth;
+                  final ah = cons.maxHeight - 4;
+                  final w = max(120.0, ah < aw ? ah : aw);
+                  final h = max(w, min(ah, w * 1.3)); // صفحه بلندتر از پهنایش (مثل ۹:۱۶) تا صفحهٔ نمایش را بهتر پر کند
+                  return Center(child: boardBuilder(w, h));
                 },
               ),
             ),
@@ -3006,6 +3013,7 @@ class _LudoPodiumState extends State<_LudoPodium> {
 /// صفحهٔ منچ با مهره‌ها. [movable] مهره‌های قابل انتخابِ بازیکنِ نوبت است (خالی = لمس غیرفعال).
 Widget _buildLudoBoard({
   required double w,
+  double? h,
   required List<int> seats,
   required List<List<int>> toks,
   required int turn,
@@ -3018,7 +3026,9 @@ Widget _buildLudoBoard({
   bool over = false,
   int meIndex = 0,
 }) {
+  final hh = h ?? w;
   final u = w / 15;
+  final uy = hh / 15;
   final q = (meIndex >= 0 && meIndex < seats.length) ? ((2 - seats[meIndex]) % 4) : 0;
   Offset rotU(Offset p) {
     var r = p;
@@ -3049,7 +3059,7 @@ Widget _buildLudoBoard({
     }
   }
   final children = <Widget>[
-    Positioned.fill(child: RepaintBoundary(child: Transform.rotate(angle: q * pi / 2, child: CustomPaint(painter: _LudoPainter(activeSeat: seats[turn]))))),
+    Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _LudoPainter(activeSeat: seats[turn], q: q)))),
     Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _LudoYardPainter(seats: seats, q: q, activeSeat: seats[turn])))),
   ];
   final pieceKids = <MapEntry<double, Widget>>[];
@@ -3075,7 +3085,7 @@ Widget _buildLudoBoard({
         duration: const Duration(milliseconds: 380),
         curve: Curves.easeInOut,
         left: c.dx * u - hit / 2,
-        top: c.dy * u - hit / 2,
+        top: c.dy * uy - hit / 2,
         width: hit,
         height: hit,
         child: IgnorePointer(
@@ -3106,7 +3116,7 @@ Widget _buildLudoBoard({
     children.add(
       Positioned(
         left: 6 * u,
-        top: 6 * u,
+        top: 7.5 * uy - 1.5 * u,
         width: 3 * u,
         height: 3 * u,
         child: _CenterDie(
@@ -3122,7 +3132,7 @@ Widget _buildLudoBoard({
       ),
     );
   }
-  return SizedBox(width: w, height: w, child: Stack(clipBehavior: Clip.none, children: children));
+  return SizedBox(width: w, height: hh, child: Stack(clipBehavior: Clip.none, children: children));
 }
 
 class LudoPage extends StatefulWidget {
@@ -3442,8 +3452,9 @@ class _LudoPageState extends State<LudoPage> {
           ranks: _ludoRanksLine(order, n),
           tl: _tl,
           onSettings: _openSettings,
-          boardBuilder: (w) => _ludoArena(
+          boardBuilder: (w, h) => _ludoArena(
             w: w,
+            h: h,
             seats: seats,
             names: n,
             home: <int>[for (var k = 0; k < seats.length; k++) _home(k)],
@@ -3457,6 +3468,7 @@ class _LudoPageState extends State<LudoPage> {
             meIndex: isBot ? 0 : -1,
             board: _buildLudoBoard(
               w: w,
+              h: h,
               seats: seats,
               toks: toks,
               turn: turn,
@@ -3489,33 +3501,43 @@ class _LudoPageState extends State<LudoPage> {
 }
 
 class _LudoPainter extends CustomPainter {
-  _LudoPainter({required this.activeSeat}) : skin = kLudoSkins[SkinStore.idx('ludo', kLudoSkins.length)];
+  _LudoPainter({required this.activeSeat, this.q = 0}) : skin = kLudoSkins[SkinStore.idx('ludo', kLudoSkins.length) == 0 ? kLudoSkins.length - 1 : SkinStore.idx('ludo', kLudoSkins.length)];
   final int activeSeat;
+  final int q; // چرخش صفحه (۹۰ درجه‌ای) تا جایگاه من پایین‌سمت‌راست باشد
   final LudoSkin skin;
 
   Color _mix(Color a, Color b, double t) => Color.lerp(a, b, t) ?? a;
 
-  /// یک «حفره» روی تخته (مثل تختهٔ چوبی کنده‌کاری‌شده)
-  void _hole(Canvas canvas, Offset o, double r, {Color? ring, Color? tint, bool star = false}) {
+  /// یک «توپ» براق روی مسیر: سفید برای خانه‌های معمولی، رنگی برای ستون پایانی.
+  void _hole(Canvas canvas, Offset o, double r, {Color? ring, Color? tint, bool star = false, bool solid = false, Color? starColor}) {
     final tn = tint ?? skin.hole;
-    canvas.drawCircle(o + Offset(0, r * 0.14), r * 1.05, Paint()..color = const Color(0x66ffffff));
+    canvas.drawCircle(
+      o + Offset(0, r * 0.16),
+      r * 1.02,
+      Paint()
+        ..color = const Color(0x55000000)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.12),
+    );
     final rect = Rect.fromCircle(center: o, radius: r);
     canvas.drawCircle(
       o,
       r,
       Paint()
         ..shader = RadialGradient(
-          center: const Alignment(-0.3, -0.45),
-          colors: <Color>[_mix(tn, Colors.white, 0.16), _mix(tn, Colors.black, 0.34)],
+          center: const Alignment(-0.35, -0.45),
+          colors: solid
+              ? <Color>[_mix(tn, Colors.white, 0.6), tn, _mix(tn, Colors.black, 0.38)]
+              : <Color>[Colors.white, tn, _mix(tn, const Color(0xff8fa3c4), 0.55)],
+          stops: const <double>[0, 0.55, 1],
         ).createShader(rect),
     );
     if (ring != null) {
       canvas.drawCircle(
         o,
-        r * 0.84,
+        r * 0.82,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = r * 0.28
+          ..strokeWidth = r * 0.24
           ..color = ring,
       );
     }
@@ -3524,12 +3546,12 @@ class _LudoPainter extends CustomPainter {
       r,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = r * 0.13
-        ..color = const Color(0x77000000),
+        ..strokeWidth = r * 0.1
+        ..color = const Color(0x55000000),
     );
     if (star) {
       final tp = TextPainter(
-        text: TextSpan(text: '★', style: TextStyle(color: const Color(0xff7a3b22), fontSize: r * 1.25)),
+        text: TextSpan(text: '★', style: TextStyle(color: starColor ?? const Color(0xff9aa6b8), fontSize: r * 1.25)),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(canvas, o - Offset(tp.width / 2, tp.height / 2));
@@ -3538,12 +3560,26 @@ class _LudoPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final u = size.width / 15;
+    // صفحه می‌تواند بلندتر از پهنایش باشد (۹:۱۶): ux عرض هر خانه، uy ارتفاع هر خانه؛ دایره‌ها همیشه گرد می‌مانند.
+    final ux = size.width / 15;
+    final uy = size.height / 15;
     final full = Offset.zero & size;
 
-    // قاب چوبی
+    // نقطهٔ خانه‌ای (در شبکهٔ ۱۵×۱۵) بعد از چرخش صفحه روی پیکسل
+    Offset pt(double x, double y) {
+      var dx = x - 7.5;
+      var dy = y - 7.5;
+      for (var n = 0; n < q; n++) {
+        final t = dx;
+        dx = -dy;
+        dy = t;
+      }
+      return Offset((7.5 + dx) * ux, (7.5 + dy) * uy);
+    }
+
+    // قاب
     canvas.drawRRect(
-      RRect.fromRectAndRadius(full, Radius.circular(u * 0.6)),
+      RRect.fromRectAndRadius(full, Radius.circular(ux * 0.6)),
       Paint()
         ..shader = LinearGradient(
           begin: Alignment.topCenter,
@@ -3552,21 +3588,21 @@ class _LudoPainter extends CustomPainter {
         ).createShader(full),
     );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(full.deflate(u * 0.18), Radius.circular(u * 0.45)),
+      RRect.fromRectAndRadius(full.deflate(ux * 0.18), Radius.circular(ux * 0.45)),
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = u * 0.07
+        ..strokeWidth = ux * 0.07
         ..color = skin.rim.withAlpha(204),
     );
 
-    // صلیب چوبی روشن
+    // صلیب روشن (با چرخش ۹۰ درجه همان صلیب است)
     final plate = Path.combine(
       PathOperation.union,
-      Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0.35 * u, 6 * u, 14.3 * u, 3 * u), Radius.circular(u * 0.5))),
-      Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(6 * u, 0.35 * u, 3 * u, 14.3 * u), Radius.circular(u * 0.5))),
+      Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0.35 * ux, 6 * uy, 14.3 * ux, 3 * uy), Radius.circular(ux * 0.5))),
+      Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(6 * ux, 0.35 * uy, 3 * ux, 14.3 * uy), Radius.circular(ux * 0.5))),
     );
     canvas.drawPath(
-      plate.shift(Offset(0, u * 0.14)),
+      plate.shift(Offset(0, ux * 0.14)),
       Paint()
         ..color = const Color(0x66000000)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
@@ -3581,14 +3617,14 @@ class _LudoPainter extends CustomPainter {
         ).createShader(full),
     );
 
-    // حفره‌های مسیر اصلی
-    final hr = u * 0.4;
+    // خانه‌های مسیر اصلی
+    final hr = ux * 0.4;
     for (var i = 0; i < _Ludo.track.length; i++) {
       final cell = _Ludo.track[i];
-      final o = Offset((cell[1] + 0.5) * u, (cell[0] + 0.5) * u);
+      final o = pt(cell[1] + 0.5, cell[0] + 0.5);
       final startOwner = i % 13 == 0 ? i ~/ 13 : -1;
       if (startOwner >= 0) {
-        _hole(canvas, o, hr, ring: _ludoSeatColors[startOwner], tint: _mix(_ludoSeatColors[startOwner], skin.hole, 0.55));
+        _hole(canvas, o, hr, ring: _ludoSeatColors[startOwner], star: true, starColor: _ludoSeatColors[startOwner]);
       } else {
         _hole(canvas, o, hr, star: _Ludo.safe.contains(i));
       }
@@ -3616,39 +3652,39 @@ class _LudoPainter extends CustomPainter {
             cx = 7.5;
             cy = 14 - n + 0.5;
         }
-        _hole(canvas, Offset(cx * u, cy * u), hr, ring: _ludoSeatColors[k], tint: _mix(_ludoSeatColors[k], Colors.white, 0.35));
+        _hole(canvas, pt(cx, cy), hr, tint: _ludoSeatColors[k], solid: true);
       }
     }
 
     // مرکز: چهار قطاع رنگی
-    final c = Offset(7.5 * u, 7.5 * u);
-    final hub = Rect.fromCircle(center: c, radius: 1.45 * u);
-    canvas.drawCircle(c, 1.58 * u, Paint()..color = const Color(0x66000000));
+    final c = Offset(7.5 * ux, 7.5 * uy);
+    final hub = Rect.fromCircle(center: c, radius: 1.45 * ux);
+    canvas.drawCircle(c, 1.58 * ux, Paint()..color = const Color(0x66000000));
     const starts = <double>[3 * pi / 4, -3 * pi / 4, -pi / 4, pi / 4];
     for (var k = 0; k < 4; k++) {
-      canvas.drawArc(hub, starts[k], pi / 2, true, Paint()..color = _ludoSeatColors[k]);
+      canvas.drawArc(hub, starts[k] + q * pi / 2, pi / 2, true, Paint()..color = _ludoSeatColors[k]);
     }
     canvas.drawCircle(
       c,
-      1.45 * u,
+      1.45 * ux,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = u * 0.12
+        ..strokeWidth = ux * 0.12
         ..color = const Color(0xfff0c36a),
     );
-    canvas.drawCircle(c, 0.42 * u, Paint()..color = const Color(0xfffff3cf));
+    canvas.drawCircle(c, 0.42 * ux, Paint()..color = const Color(0xfffff3cf));
     canvas.drawCircle(
       c,
-      0.42 * u,
+      0.42 * ux,
       Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = u * 0.08
+        ..strokeWidth = ux * 0.08
         ..color = const Color(0xffd9a441),
     );
   }
 
   @override
-  bool shouldRepaint(covariant _LudoPainter old) => old.activeSeat != activeSeat || old.skin != skin;
+  bool shouldRepaint(covariant _LudoPainter old) => old.activeSeat != activeSeat || old.skin != skin || old.q != q;
 }
 
 // ================================================================= منچ جمعی (گوشی‌های نزدیک، بدون اینترنت)
@@ -4498,8 +4534,9 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
               child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: SingleChildScrollView(child: _chatBox())),
             )
           : null,
-      boardBuilder: (w) => _ludoArena(
+      boardBuilder: (w, h) => _ludoArena(
         w: w,
+        h: h,
         seats: seats,
         names: pnames,
         home: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 57).length],
@@ -4512,7 +4549,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         meIndex: me,
         avatars: avs,
         onMyPieces: () => _showPieceShop(context),
-        board: _buildLudoBoard(w: w, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0, meIndex: me),
+        board: _buildLudoBoard(w: w, h: h, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0, meIndex: me),
       ),
       overlay: winner >= 0
           ? _LudoPodium(
