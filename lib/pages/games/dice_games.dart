@@ -2639,6 +2639,105 @@ class _LudoRibbonPainter extends CustomPainter {
   bool shouldRepaint(covariant _LudoRibbonPainter old) => false;
 }
 
+// ----------------------------------------------------------------- تأیید خروج از بازی (قرمز: بیرون، سبز: ادامه)
+
+/// پرسش «بیرون می‌روید؟» هنگام خروج از بازی در حال انجام. true یعنی خروج.
+Future<bool> _ludoConfirmExit(BuildContext context, {bool multi = false, bool host = false}) async {
+  final fa = GameT.fa;
+  final String body;
+  if (multi && host) {
+    body = fa ? 'شما میزبان هستید؛ اگر بیرون بروید، بازی برای همهٔ گوشی‌های اطراف قطع می‌شود.' : 'You are the host. If you leave, the game stops for every nearby phone.';
+  } else if (multi) {
+    body = fa ? 'اگر بیرون بروید، بازی را رها کرده‌اید و بقیهٔ بازیکنان بدون شما ادامه می‌دهند.' : 'If you leave, you abandon the game and the other players continue without you.';
+  } else {
+    body = fa ? 'پیشرفت این بازی از بین می‌رود.' : 'Your progress in this game will be lost.';
+  }
+  final r = await showDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => Directionality(
+      textDirection: gDir,
+      child: Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xff14307a), Color(0xff081a4a)]),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: const Color(0xfff0b53a), width: 3),
+            boxShadow: const <BoxShadow>[BoxShadow(color: Color(0x99000000), blurRadius: 18, offset: Offset(0, 8))],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.exit_to_app_rounded, color: Color(0xffffc83d), size: 44),
+              const SizedBox(height: 8),
+              Text(fa ? 'بیرون می‌روید؟' : 'Leave the game?', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              Text(body, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xffbfe6ff), fontSize: 14, height: 1.6, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(child: _exitBtn(fa ? 'بیرون می‌روم' : 'Leave', const Color(0xffe53935), const Color(0xff9b1c1c), Icons.logout_rounded, () => Navigator.of(ctx).pop(true))),
+                  const SizedBox(width: 12),
+                  Expanded(child: _exitBtn(fa ? 'ادامه می‌دهم' : 'Continue', const Color(0xff43c85a), const Color(0xff1f8a34), Icons.play_arrow_rounded, () => Navigator.of(ctx).pop(false))),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+  return r == true;
+}
+
+Widget _exitBtn(String label, Color top, Color bottom, IconData ic, VoidCallback onTap) {
+  return GestureDetector(
+    onTap: onTap,
+    child: Container(
+      height: 50,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[top, bottom]),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white70, width: 2),
+        boxShadow: const <BoxShadow>[BoxShadow(color: Colors.black45, blurRadius: 6, offset: Offset(0, 3))],
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(ic, color: Colors.white, size: 22),
+          const SizedBox(width: 6),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900))),
+        ],
+      ),
+    ),
+  );
+}
+
+/// دکمهٔ بازگشت سیستم و دکمهٔ بالای صفحه را وقتی [active] است به پرسش خروج می‌برد.
+class _LudoExitGuard extends StatelessWidget {
+  const _LudoExitGuard({required this.active, required this.child, this.multi = false, this.host = false});
+  final bool active;
+  final bool multi;
+  final bool host;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !active,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final out = await _ludoConfirmExit(context, multi: multi, host: host);
+        if (out && context.mounted) Navigator.of(context).pop();
+      },
+      child: child,
+    );
+  }
+}
+
 Widget _ludoRoundBtn(IconData ic, VoidCallback onTap) {
   return GestureDetector(
     onTap: onTap,
@@ -3441,7 +3540,10 @@ class _LudoPageState extends State<LudoPage> {
   @override
   Widget build(BuildContext context) {
     final n = names;
-    return Directionality(
+    return _LudoExitGuard(
+      active: !finished,
+      multi: seats.length > 2,
+      child: Directionality(
       textDirection: gDir,
       child: Scaffold(
         backgroundColor: gBg,
@@ -3496,6 +3598,7 @@ class _LudoPageState extends State<LudoPage> {
               : null,
         ),
       ),
+    ),
     );
   }
 }
@@ -4579,7 +4682,12 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   @override
   Widget build(BuildContext context) {
     if (stage == 'play') {
-      return Directionality(textDirection: gDir, child: Scaffold(backgroundColor: gBg, body: _playStage(context)));
+      return _LudoExitGuard(
+        active: winner < 0,
+        multi: true,
+        host: isHost,
+        child: Directionality(textDirection: gDir, child: Scaffold(backgroundColor: gBg, body: _playStage(context))),
+      );
     }
     Widget body;
     switch (stage) {
@@ -5484,7 +5592,11 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
       default:
         body = _menuBody();
     }
-    return Directionality(
+    return _LudoExitGuard(
+      active: stage == 'play' && winner < 0,
+      multi: true,
+      host: isHost,
+      child: Directionality(
       textDirection: gDir,
       child: Scaffold(
         backgroundColor: gBg,
@@ -5526,6 +5638,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
           ),
         ),
       ),
+    ),
     );
   }
 }
@@ -7545,7 +7658,10 @@ class _StarLudoPageState extends State<StarLudoPage> {
   @override
   Widget build(BuildContext context) {
     final n = names;
-    return Directionality(
+    return _LudoExitGuard(
+      active: !finished,
+      multi: seats.length > 2,
+      child: Directionality(
       textDirection: gDir,
       child: Scaffold(
         backgroundColor: gBg,
@@ -7612,6 +7728,7 @@ class _StarLudoPageState extends State<StarLudoPage> {
           ),
         ),
       ),
+    ),
     );
   }
 }
