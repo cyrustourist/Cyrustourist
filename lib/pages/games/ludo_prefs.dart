@@ -20,8 +20,8 @@ class LudoPrefs {
 
   static String display(String fallback) => name.value.trim().isEmpty ? fallback : name.value.trim();
 
-  /// آواتار برای فرستادن به بقیه؛ عکس خیلی بزرگ فرستاده نمی‌شود.
-  static String get avatarForNet => avatar.value.length > 12000 ? '' : avatar.value;
+  /// آواتار برای فرستادن به بقیه؛ عکس بزرگ فرستاده نمی‌شود (سقف ۴۵۰۰ نویسه).
+  static String get avatarForNet => avatar.value.length > 4500 ? '' : avatar.value; // پیام Nearby حداکثر حدود ۳۲ کیلوبایت است؛ فهرست چند بازیکن با عکس باید زیر آن بماند
 
   static Future<void> setName(String v) async {
     final t = v.trim();
