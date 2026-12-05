@@ -857,6 +857,11 @@ Future<void> _showLudoSettings(BuildContext context, {VoidCallback? onBoard, Voi
                   },
                 ),
               _SheetAction(
+                icon: Icons.wallpaper_rounded,
+                title: GameT.fa ? 'پس‌زمینهٔ صفحه (چند مدل رنگی)' : 'Page background',
+                onTap: () => _showLudoBgPicker(sheetCtx),
+              ),
+              _SheetAction(
                 icon: Icons.volume_up_rounded,
                 title: GameT.fa ? 'صدا و لرزش' : 'Sound & vibration',
                 onTap: () => showGameSoundSheet(sheetCtx),
@@ -1413,13 +1418,29 @@ class _Ludo {
   /// خانهٔ مسیر اصلی برای مهره‌ای با پیشروی p از صندلی seat.
   static int trackIndex(int seat, int p) => (seat * 13 + p - 1) % 52;
 
+  /// true = برای رسیدن به خانهٔ پایانی تاسِ دقیق لازم است؛ false = هر تاسی که به پایان برسد یا از آن بگذرد، مهره را به خانهٔ پایانی می‌رساند.
+  static const bool exactFinish = false;
+
+  /// هر چهار مهره به خانهٔ پایانی رسیده‌اند.
+  static bool done(List<List<int>> t, int pl) => t[pl].every((p) => p == 57);
+
+  /// نوبت بعدی؛ بازیکنانی که کارشان تمام شده رد می‌شوند.
+  static int nextTurn(List<List<int>> t, int cur) {
+    var k = cur;
+    for (var s = 0; s < t.length; s++) {
+      k = (k + 1) % t.length;
+      if (!done(t, k)) return k;
+    }
+    return cur;
+  }
+
   static List<int> legal(List<List<int>> t, int pl, int roll) {
     final out = <int>[];
     for (var i = 0; i < 4; i++) {
       final p = t[pl][i];
       if (p == 0) {
         if (roll == 6) out.add(i);
-      } else if (p + roll <= 57) {
+      } else if (p < 57 && (!exactFinish || p + roll <= 57)) {
         out.add(i);
       }
     }
@@ -1429,7 +1450,7 @@ class _Ludo {
   /// مهره را حرکت می‌دهد (t تغییر می‌کند) و تعداد مهره‌های زده‌شده را برمی‌گرداند.
   static int move(List<List<int>> t, List<int> seats, int pl, int i, int roll) {
     final p = t[pl][i];
-    final np = p == 0 ? 1 : p + roll;
+    final np = p == 0 ? 1 : min(57, p + roll);
     t[pl][i] = np;
     var captured = 0;
     if (np >= 1 && np <= 51) {
@@ -1769,9 +1790,18 @@ Future<void> _showPieceShop(BuildContext context) {
   );
 }
 
-/// فروشگاه/انتخاب مهره: شکل، رنگ و قاب؛ فقط روی همین گوشی ذخیره و نمایش داده می‌شود.
-class _PieceShopSheet extends StatelessWidget {
+/// فروشگاه/انتخاب مهره: شکل، رنگ و قاب؛ تا «ذخیره» نزنید ثبت نمی‌شود، «بازگشت» تغییرات را کنار می‌گذارد. فقط روی همین گوشی دیده می‌شود.
+class _PieceShopSheet extends StatefulWidget {
   const _PieceShopSheet();
+
+  @override
+  State<_PieceShopSheet> createState() => _PieceShopSheetState();
+}
+
+class _PieceShopSheetState extends State<_PieceShopSheet> {
+  late int _p = _starPawn.value;
+  late int _c = _lookColor.value;
+  late int _f = _lookFrame.value;
 
   Widget _row(String title, int count, int cur, void Function(int) on, Widget Function(int i) item) {
     int wrap(int i) => ((i % count) + count) % count;
@@ -1819,71 +1849,87 @@ class _PieceShopSheet extends StatelessWidget {
     );
   }
 
+  Future<void> _save() async {
+    _starPawn.value = _p;
+    _lookColor.value = _c;
+    _lookFrame.value = _f;
+    await SkinStore.set('star_pawn', _p);
+    await SkinStore.set('ludo_color', _c);
+    await SkinStore.set('ludo_frame', _f);
+    if (mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final fa = GameT.fa;
+    final seat = _ludoSeatColors[0];
+    final col = _c == 0 ? seat : _kLookColors[_c - 1];
     return Directionality(
       textDirection: gDir,
       child: SafeArea(
-        child: AnimatedBuilder(
-          animation: Listenable.merge(<Listenable>[_starPawn, _lookColor, _lookFrame]),
-          builder: (_, __) {
-            final seat = _ludoSeatColors[0];
-            final col = _lookColor.value == 0 ? seat : _kLookColors[_lookColor.value - 1];
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(fa ? 'فروشگاه مهره' : 'Piece shop', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 18)),
+              const SizedBox(height: 10),
+              Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xff1e88c8),
+                  border: Border.all(color: const Color(0xfff29a3a), width: 8),
+                  boxShadow: const <BoxShadow>[BoxShadow(color: Color(0x88000000), blurRadius: 12, offset: Offset(0, 4))],
+                ),
+                child: ClipOval(child: CustomPaint(size: const Size(134, 134), painter: _LudoPiecePainter(_p, col, _f, false, 58))),
+              ),
+              _row(fa ? 'مهره' : 'Piece', _kPawnCount, _p, (i) => setState(() => _p = i), (i) => SizedBox(width: 46, height: 58, child: CustomPaint(painter: _LudoPiecePainter(i, col, 0, false, 27)))),
+              _row(fa ? 'رنگ مهره' : 'Colour', _kLookColors.length + 1, _c, (i) => setState(() => _c = i), (i) {
+                if (i == 0) {
+                  return Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2), gradient: const SweepGradient(colors: <Color>[_ludoRed, _ludoGreen, _ludoYellow, _ludoBlue, _ludoRed])),
+                  );
+                }
+                return Container(width: 38, height: 38, decoration: BoxDecoration(shape: BoxShape.circle, color: _kLookColors[i - 1], border: Border.all(color: Colors.white, width: 2)));
+              }),
+              _row(fa ? 'قاب' : 'Frame', _kFrameCols.length, _f, (i) => setState(() => _f = i), (i) {
+                final c = _kFrameCols[i];
+                if (c == null) return const Icon(Icons.block_rounded, color: gGold, size: 34);
+                return Container(width: 40, height: 40, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c, width: 6)));
+              }),
+              const SizedBox(height: 12),
+              Text(
+                '${fa ? _kLookColorFa[_c] : _kLookColorEn[_c]} · ${fa ? _kFrameFa[_f] : _kFrameEn[_f]} · ${fa ? _kPawnFa[_p] : _kPawnEn[_p]}',
+                style: const TextStyle(color: gGold, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 4),
+              Text(fa ? 'با «ذخیره» روی همین گوشی ثبت می‌شود' : 'Press Save to keep it on this phone', style: const TextStyle(color: gMuted, fontSize: 12)),
+              const SizedBox(height: 14),
+              Row(
                 children: [
-                  Text(fa ? 'فروشگاه مهره' : 'Piece shop', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 18)),
-                  const SizedBox(height: 10),
-                  Container(
-                    width: 150,
-                    height: 150,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xff1e88c8),
-                      border: Border.all(color: const Color(0xfff29a3a), width: 8),
-                      boxShadow: const <BoxShadow>[BoxShadow(color: Color(0x88000000), blurRadius: 12, offset: Offset(0, 4))],
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg, padding: const EdgeInsets.symmetric(vertical: 13)),
+                      onPressed: _save,
+                      child: Text(fa ? 'ذخیره' : 'Save', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
                     ),
-                    child: ClipOval(child: CustomPaint(size: const Size(134, 134), painter: _LudoPiecePainter(_starPawn.value, col, _lookFrame.value, false, 58))),
                   ),
-                  _row(fa ? 'مهره' : 'Piece', _kPawnCount, _starPawn.value, (i) {
-                    _starPawn.value = i;
-                    SkinStore.set('star_pawn', i);
-                  }, (i) => SizedBox(width: 46, height: 58, child: CustomPaint(painter: _LudoPiecePainter(i, col, 0, false, 27)))),
-                  _row(fa ? 'رنگ مهره' : 'Colour', _kLookColors.length + 1, _lookColor.value, (i) {
-                    _lookColor.value = i;
-                    SkinStore.set('ludo_color', i);
-                  }, (i) {
-                    if (i == 0) {
-                      return Container(
-                        width: 38,
-                        height: 38,
-                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2), gradient: const SweepGradient(colors: <Color>[_ludoRed, _ludoGreen, _ludoYellow, _ludoBlue, _ludoRed])),
-                      );
-                    }
-                    return Container(width: 38, height: 38, decoration: BoxDecoration(shape: BoxShape.circle, color: _kLookColors[i - 1], border: Border.all(color: Colors.white, width: 2)));
-                  }),
-                  _row(fa ? 'قاب' : 'Frame', _kFrameCols.length, _lookFrame.value, (i) {
-                    _lookFrame.value = i;
-                    SkinStore.set('ludo_frame', i);
-                  }, (i) {
-                    final c = _kFrameCols[i];
-                    if (c == null) return const Icon(Icons.block_rounded, color: gGold, size: 34);
-                    return Container(width: 40, height: 40, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: c, width: 6)));
-                  }),
-                  const SizedBox(height: 12),
-                  Text(
-                    '${fa ? _kLookColorFa[_lookColor.value] : _kLookColorEn[_lookColor.value]} · ${fa ? _kFrameFa[_lookFrame.value] : _kFrameEn[_lookFrame.value]} · ${fa ? _kPawnFa[_starPawn.value] : _kPawnEn[_starPawn.value]}',
-                    style: const TextStyle(color: gGold, fontWeight: FontWeight.w800),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), padding: const EdgeInsets.symmetric(vertical: 13)),
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(fa ? 'بازگشت' : 'Back', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(fa ? 'انتخاب شد؛ فقط روی همین گوشی دیده می‌شود' : 'Saved; shown on this phone only', style: const TextStyle(color: gMuted, fontSize: 12)),
                 ],
               ),
-            );
-          },
+            ],
+          ),
         ),
       ),
     );
@@ -1928,13 +1974,130 @@ List<int> _ludoSeats(int n) {
 
 const double _kSeatH = 124;
 
-/// کارت بازیکن در گوشهٔ صفحهٔ منچ: آواتار رنگی، نام، مهره‌های رسیده؛ در نوبتِ او چشمک می‌زند و تایمر دور آواتار می‌چرخد.
-class _LudoSeatCard extends StatefulWidget {
-  const _LudoSeatCard({
-    this.isMe = false,
+// ================================================================= ظاهر جدید منچ: تمام‌صفحه ۹:۱۶، آواتار و چراغ‌ها داخل خانهٔ رنگی
+
+bool _yardInner(int pos) => pos == 0 || pos == 3;
+
+/// جای مهره‌های خانهٔ شروع روی صفحهٔ نمایش (بعد از چرخش صفحه): ستونی کنار لبهٔ نزدیک مرکز.
+Offset _yardSlotScreen(int pos, int i) {
+  final o = _yardOrigins[pos];
+  return Offset(o.dx + (_yardInner(pos) ? 4.8 : 1.2), o.dy + 1.1 + i * 1.3);
+}
+
+/// مرکز دایرهٔ عکس بازیکن داخل خانهٔ رنگی.
+Offset _yardAvatarScreen(int pos) {
+  final o = _yardOrigins[pos];
+  return Offset(o.dx + (_yardInner(pos) ? 2.5 : 3.5), o.dy + 2.7);
+}
+
+/// چهار چراغِ زیر عکس؛ با رسیدن هر مهره به خانهٔ پایانی یکی روشن می‌شود.
+Offset _yardLampScreen(int pos, int i) {
+  final a = _yardAvatarScreen(pos);
+  return Offset(a.dx + (i - 1.5) * 0.85, _yardOrigins[pos].dy + 5.15);
+}
+
+class _LudoYardPainter extends CustomPainter {
+  const _LudoYardPainter({required this.seats, required this.q, required this.activeSeat});
+  final List<int> seats;
+  final int q;
+  final int activeSeat;
+
+  Color _mix(Color a, Color b, double t) => Color.lerp(a, b, t) ?? a;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final u = size.width / 15;
+    for (var s = 0; s < 4; s++) {
+      final pos = (s + q) % 4;
+      final c = _ludoSeatColors[s];
+      final o = _yardOrigins[pos];
+      final rr = RRect.fromRectAndRadius(Rect.fromLTWH(o.dx * u + 0.45 * u, o.dy * u + 0.45 * u, 5.1 * u, 5.1 * u), Radius.circular(u * 0.9));
+      if (s == activeSeat) {
+        canvas.drawRRect(
+          rr,
+          Paint()
+            ..color = c.withAlpha(200)
+            ..maskFilter = MaskFilter.blur(BlurStyle.outer, u * 0.8),
+        );
+      }
+      canvas.drawRRect(
+        rr,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: <Color>[_mix(c, Colors.white, 0.28), c, _mix(c, Colors.black, 0.4)],
+            stops: const <double>[0, 0.45, 1],
+          ).createShader(rr.outerRect),
+      );
+      canvas.drawRRect(
+        rr,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = u * 0.13
+          ..color = const Color(0xfff0c36a),
+      );
+      canvas.drawRRect(
+        rr.deflate(u * 0.28),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = u * 0.06
+          ..color = Colors.white.withAlpha(70),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(rr.left + 0.3 * u, rr.top + 0.25 * u, rr.width - 0.6 * u, rr.height * 0.36), Radius.circular(u * 0.7)),
+        Paint()..color = Colors.white.withAlpha(34),
+      );
+      if (!seats.contains(s)) continue;
+      final av = _yardAvatarScreen(pos);
+      final mid = Offset(av.dx * u, av.dy * u);
+      canvas.drawCircle(mid, 1.78 * u, Paint()..color = const Color(0x55000000));
+      canvas.drawCircle(
+        mid,
+        1.7 * u,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = u * 0.14
+          ..color = const Color(0xfff0c36a),
+      );
+      for (var li = 0; li < 4; li++) {
+        final lp = _yardLampScreen(pos, li);
+        final lc = Offset(lp.dx * u, lp.dy * u);
+        canvas.drawCircle(lc, 0.3 * u, Paint()..color = const Color(0x66000000));
+        canvas.drawCircle(
+          lc,
+          0.3 * u,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = u * 0.06
+            ..color = Colors.white.withAlpha(120),
+        );
+      }
+      for (var i = 0; i < 4; i++) {
+        final sp = _yardSlotScreen(pos, i);
+        final sc = Offset(sp.dx * u, sp.dy * u);
+        canvas.drawCircle(sc, 0.5 * u, Paint()..color = _mix(c, Colors.black, 0.55));
+        canvas.drawCircle(
+          sc,
+          0.5 * u,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = u * 0.1
+            ..color = _mix(c, Colors.white, 0.35),
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LudoYardPainter old) => old.q != q || old.activeSeat != activeSeat || old.seats.length != seats.length;
+}
+
+/// دایرهٔ عکسِ بازیکن داخل خانهٔ رنگی: در نوبت او با نور رنگی چشمک می‌زند، تایمر دورش می‌چرخد و با خورده شدن مهره می‌لرزد.
+class _LudoYardBadge extends StatefulWidget {
+  const _LudoYardBadge({
     required this.name,
     required this.color,
-    required this.home,
     required this.active,
     required this.timeLeft,
     required this.timeTotal,
@@ -1942,44 +2105,42 @@ class _LudoSeatCard extends StatefulWidget {
     required this.over,
     required this.alert,
     this.avatar = '',
-    this.left = true,
+    this.isMe = false,
     this.onBadge,
   });
-  final String avatar;
-  final bool left;
-  final VoidCallback? onBadge; // فقط روی کارت خودم: باز کردن فروشگاه مهره
   final String name;
   final Color color;
-  final int home;
   final bool active;
   final int timeLeft;
   final int timeTotal;
-  final int yard; // مهره‌های داخل خانهٔ شروع؛ اگر وسط بازی زیاد شود یعنی مهره‌ای خورده شده
+  final int yard;
   final bool over;
-  final bool alert; // نوبتِ همین گوشی/کاربرِ انسانی است
+  final bool alert;
+  final String avatar;
   final bool isMe;
+  final VoidCallback? onBadge;
 
   @override
-  State<_LudoSeatCard> createState() => _LudoSeatCardState();
+  State<_LudoYardBadge> createState() => _LudoYardBadgeState();
 }
 
-class _LudoSeatCardState extends State<_LudoSeatCard> with TickerProviderStateMixin {
+class _LudoYardBadgeState extends State<_LudoYardBadge> with TickerProviderStateMixin {
   late final AnimationController _c;
   late final AnimationController _s;
 
   @override
   void initState() {
     super.initState();
-    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 650));
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
     _s = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
     if (widget.active) _c.repeat(reverse: true);
   }
 
   @override
-  void didUpdateWidget(covariant _LudoSeatCard old) {
+  void didUpdateWidget(covariant _LudoYardBadge old) {
     super.didUpdateWidget(old);
-    if (widget.alert && !old.alert) GameFx.move(); // نوبت خودت شد: صدا و لرزش کوتاه
-    if (widget.yard > old.yard && !old.over && !widget.over) _s.forward(from: 0); // مهره‌ات خورد: کارت می‌لرزد
+    if (widget.alert && !old.alert) GameFx.move();
+    if (widget.yard > old.yard && !old.over && !widget.over) _s.forward(from: 0);
     if (widget.active && !_c.isAnimating) {
       _c.repeat(reverse: true);
     } else if (!widget.active && _c.isAnimating) {
@@ -1999,102 +2160,122 @@ class _LudoSeatCardState extends State<_LudoSeatCard> with TickerProviderStateMi
   Widget build(BuildContext context) {
     final w = widget;
     final timed = w.active && w.timeLeft > 0 && w.timeTotal > 0;
-    final f = timed ? (w.timeLeft / w.timeTotal).clamp(0.0, 1.0) : 0.0;
+    final f = timed ? (w.timeLeft / w.timeTotal).clamp(0.0, 1.0).toDouble() : 0.0;
     final low = timed && f < 0.3;
     final init = w.name.isEmpty ? '?' : String.fromCharCode(w.name.runes.first);
-    return AnimatedBuilder(
-      animation: Listenable.merge(<Listenable>[_c, _s]),
-      builder: (_, __) {
-        final t = _c.value;
-        final hit = _s.isAnimating;
-        final sh = hit ? sin(_s.value * pi * 7) * 7 * (1 - _s.value) : 0.0;
-        final ring = hit ? const Color(0xffff4d5a) : (w.active ? Color.lerp(w.color, gGold, t)! : const Color(0xffe3a93b));
-        return Transform.translate(
-          offset: Offset(sh, 0),
-          child: Align(
-            alignment: w.left ? Alignment.centerLeft : Alignment.centerRight,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 84,
-                  height: 84,
-                  child: Stack(
+    return LayoutBuilder(
+      builder: (ctx, cons) {
+        final d = cons.maxWidth;
+        return AnimatedBuilder(
+          animation: Listenable.merge(<Listenable>[_c, _s]),
+          builder: (_, __) {
+            final t = _c.value;
+            final hit = _s.isAnimating;
+            final sh = hit ? sin(_s.value * pi * 7) * 7 * (1 - _s.value) : 0.0;
+            final lit = w.active || hit;
+            final glowCol = hit ? const Color(0xffff4d5a) : Color.lerp(w.color, gGold, t)!;
+            return Transform.translate(
+              offset: Offset(sh, 0),
+              child: Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: d,
+                    height: d,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: <Color>[Color(0xfff7c65a), Color(0xffb8721d)]),
+                      border: Border.all(color: lit ? glowCol : const Color(0xffe3a93b), width: lit ? d * 0.07 : d * 0.04),
+                      boxShadow: <BoxShadow>[
+                        BoxShadow(
+                          color: (lit ? glowCol : Colors.black).withAlpha(lit ? (120 + 120 * t).round() : 90),
+                          blurRadius: w.active ? d * (0.25 + 0.3 * t) : d * 0.12,
+                          spreadRadius: w.active ? d * 0.03 * (1 + t) : 0,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (timed) SizedBox(width: d, height: d, child: CircularProgressIndicator(value: f, strokeWidth: d * 0.06, backgroundColor: Colors.black26, color: low ? const Color(0xffff6b6b) : Colors.white)),
+                  Container(
+                    width: d * 0.8,
+                    height: d * 0.8,
                     alignment: Alignment.center,
-                    children: [
-                      Container(
-                        width: 84,
-                        height: 84,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: <Color>[Color(0xfff7c65a), Color(0xffb8721d)]),
-                          border: Border.all(color: ring, width: (w.active || hit) ? 3.4 : 2),
-                          boxShadow: <BoxShadow>[BoxShadow(color: (w.active ? w.color : Colors.black).withAlpha(w.active ? (90 + 110 * t).round() : 90), blurRadius: w.active ? 10 + 10 * t : 6)],
+                    decoration: BoxDecoration(color: w.color, shape: BoxShape.circle, border: Border.all(color: const Color(0xff7a4a14), width: 2)),
+                    child: Text(init, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: d * 0.34)),
+                  ),
+                  if (w.isMe)
+                    ClipOval(child: SizedBox(width: d * 0.8, height: d * 0.8, child: _myAvatar(d * 0.8, const SizedBox.shrink())))
+                  else if (w.avatar.isNotEmpty)
+                    ClipOval(child: SizedBox(width: d * 0.8, height: d * 0.8, child: HokmAvatar(avatar: w.avatar, size: d * 0.8))),
+                  if (timed)
+                    Positioned(
+                      right: -d * 0.04,
+                      bottom: -d * 0.04,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(color: low ? const Color(0xffff6b6b) : gGold, borderRadius: BorderRadius.circular(9)),
+                        child: Text('${w.timeLeft}', style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w900, fontSize: 11)),
+                      ),
+                    ),
+                  if (w.onBadge != null)
+                    Positioned(
+                      left: -d * 0.02,
+                      top: -d * 0.02,
+                      child: GestureDetector(
+                        onTap: w.onBadge,
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xff6d3a22), border: Border.all(color: const Color(0xffe3a93b), width: 2)),
+                          child: const Icon(Icons.palette_rounded, size: 16, color: Colors.white),
                         ),
                       ),
-                      if (timed) SizedBox(width: 84, height: 84, child: CircularProgressIndicator(value: f, strokeWidth: 5, backgroundColor: Colors.black26, color: low ? const Color(0xffff6b6b) : Colors.white)),
-                      Container(
-                        width: 64,
-                        height: 64,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: w.color, shape: BoxShape.circle, border: Border.all(color: const Color(0xff7a4a14), width: 2)),
-                        child: Text(timed ? '${w.timeLeft}' : init, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: timed ? 22 : 26)),
-                      ),
-                      if (!timed) (w.isMe ? _myAvatar(64, const SizedBox.shrink()) : (w.avatar.isEmpty ? const SizedBox.shrink() : HokmAvatar(avatar: w.avatar, size: 64))),
-                      if (w.onBadge != null)
-                        Positioned(
-                          right: w.left ? 0 : null,
-                          left: w.left ? null : 0,
-                          top: 0,
-                          child: GestureDetector(
-                            onTap: w.onBadge,
-                            child: Container(
-                              width: 30,
-                              height: 30,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: const Color(0xff6d3a22), border: Border.all(color: const Color(0xffe3a93b), width: 2)),
-                              child: const Icon(Icons.palette_rounded, size: 17, color: Colors.white),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  constraints: const BoxConstraints(minWidth: 96, maxWidth: 170),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xff7a4328), Color(0xff4a2216)]),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xffe3a93b).withAlpha(210)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(child: Text(w.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13))),
-                      const SizedBox(width: 6),
-                      for (var i = 0; i < 4; i++)
-                        Container(
-                          width: 8,
-                          height: 8,
-                          margin: const EdgeInsets.only(left: 2),
-                          decoration: BoxDecoration(shape: BoxShape.circle, color: i < w.home ? w.color : Colors.transparent, border: Border.all(color: i < w.home ? Colors.white : Colors.white54, width: 1.2)),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+                    ),
+                ],
+              ),
+            );
+          },
         );
       },
     );
   }
 }
 
-/// چیدمان منچ مثل بازی‌های حرفه‌ای: بازیکن‌ها در چهار گوشهٔ صفحه (هر کس در گوشهٔ خانهٔ رنگی خودش: ۰ بالا‌چپ، ۱ بالا‌راست، ۲ پایین‌راست، ۳ پایین‌چپ) و صفحه وسط.
-/// جهت چیدمان همیشه چپ‌به‌راست است تا با گوشه‌های صفحه یکی باشد (در فارسی هم جابه‌جا نشود).
+Widget _ludoNamePlate(String name, double u) {
+  return Container(
+    padding: EdgeInsets.symmetric(horizontal: u * 0.4),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xff1b3f9a), Color(0xff0b1d55)]),
+      borderRadius: BorderRadius.circular(u * 0.3),
+      border: Border.all(color: const Color(0xffe3a93b).withAlpha(220), width: 1.2),
+    ),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(name, maxLines: 1, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+    ),
+  );
+}
+
+/// چراغ زیر عکس؛ وقتی مهره‌ای به خانهٔ پایانی برسد روشن می‌شود.
+Widget _ludoLamp(bool lit, Color c, double d) {
+  return AnimatedContainer(
+    duration: const Duration(milliseconds: 450),
+    width: d,
+    height: d,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: lit
+          ? RadialGradient(center: const Alignment(-0.3, -0.4), colors: <Color>[Colors.white, c, Color.lerp(c, Colors.black, 0.35)!])
+          : const RadialGradient(colors: <Color>[Color(0xff2b3350), Color(0xff131a2e)]),
+      border: Border.all(color: lit ? Colors.white : Colors.white30, width: 1.3),
+      boxShadow: lit ? <BoxShadow>[BoxShadow(color: c.withAlpha(230), blurRadius: d, spreadRadius: d * 0.15)] : const <BoxShadow>[],
+    ),
+  );
+}
+
+/// چیدمان منچ: صفحه تمام‌عرض؛ عکس، نام و چهار چراغ هر بازیکن داخل خانهٔ رنگی خودش.
+/// صفحه طوری می‌چرخد که جایگاه من پایین‌سمت‌راست باشد (جهت چیدمان همیشه چپ‌به‌راست است).
 Widget _ludoArena({
   required double w,
   required List<int> seats,
@@ -2109,51 +2290,717 @@ Widget _ludoArena({
   bool mine = false,
   int meIndex = 0,
   List<String> avatars = const <String>[],
-  double? bandH,
   VoidCallback? onMyPieces,
 }) {
-  // صفحه طوری می‌چرخد که جایگاه من همیشه پایین‌سمت‌راست باشد
+  final u = w / 15;
   final q = (meIndex >= 0 && meIndex < seats.length) ? ((2 - seats[meIndex]) % 4) : 0;
-  Widget slot(int pos) {
-    final seat = ((pos - q) % 4 + 4) % 4;
-    final k = seats.indexOf(seat);
-    if (k < 0 || k >= names.length) return const Expanded(child: SizedBox());
-    return Expanded(
-      child: _LudoSeatCard(
-        left: pos == 0 || pos == 3,
-        onBadge: k == meIndex ? onMyPieces : null,
-        isMe: k == meIndex,
-        avatar: k < avatars.length ? avatars[k] : '',
-        name: names[k],
-        color: _ludoSeatColors[seats[k]],
-        home: k < home.length ? home[k] : 0,
-        active: !over && turn == k,
-        timeLeft: timeLeft,
-        timeTotal: timeTotal,
-        yard: k < yard.length ? yard[k] : 0,
-        over: over,
-        alert: mine && !over && turn == k,
+  final kids = <Widget>[board];
+  for (var k = 0; k < seats.length && k < names.length; k++) {
+    final pos = (seats[k] + q) % 4;
+    final col = _ludoSeatColors[seats[k]];
+    final a = _yardAvatarScreen(pos);
+    final d = 3.3 * u;
+    kids.add(
+      Positioned(
+        left: a.dx * u - d / 2,
+        top: a.dy * u - d / 2,
+        width: d,
+        height: d,
+        child: _LudoYardBadge(
+          name: names[k],
+          color: col,
+          active: !over && turn == k,
+          timeLeft: timeLeft,
+          timeTotal: timeTotal,
+          yard: k < yard.length ? yard[k] : 0,
+          over: over,
+          alert: mine && !over && turn == k,
+          avatar: k < avatars.length ? avatars[k] : '',
+          isMe: k == meIndex,
+          onBadge: k == meIndex ? onMyPieces : null,
+        ),
+      ),
+    );
+    kids.add(
+      Positioned(
+        left: a.dx * u - 1.8 * u,
+        top: (a.dy + 1.55) * u - 0.3 * u,
+        width: 3.6 * u,
+        height: 0.6 * u,
+        child: IgnorePointer(child: Center(child: _ludoNamePlate(names[k], u))),
+      ),
+    );
+    final hm = k < home.length ? home[k] : 0;
+    for (var i = 0; i < 4; i++) {
+      final lp = _yardLampScreen(pos, i);
+      kids.add(
+        Positioned(
+          left: lp.dx * u - 0.27 * u,
+          top: lp.dy * u - 0.27 * u,
+          width: 0.54 * u,
+          height: 0.54 * u,
+          child: IgnorePointer(child: _ludoLamp(i < hm, col, 0.54 * u)),
+        ),
+      );
+    }
+  }
+  return Directionality(
+    textDirection: TextDirection.ltr,
+    child: SizedBox(width: w, height: w, child: Stack(clipBehavior: Clip.none, children: kids)),
+  );
+}
+
+/// دایرهٔ نورانیِ چشمک‌زن دور مهره‌ای که می‌شود با آن حرکت کرد.
+class _LudoBlinkRing extends StatefulWidget {
+  const _LudoBlinkRing({required this.d, required this.color});
+  final double d;
+  final Color color;
+
+  @override
+  State<_LudoBlinkRing> createState() => _LudoBlinkRingState();
+}
+
+class _LudoBlinkRingState extends State<_LudoBlinkRing> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 520))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, __) {
+          final t = _c.value;
+          return Opacity(
+            opacity: 0.2 + 0.8 * t,
+            child: Container(
+              width: widget.d,
+              height: widget.d,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Color.lerp(widget.color, Colors.white, t)!, width: 3),
+                boxShadow: <BoxShadow>[BoxShadow(color: widget.color.withAlpha((80 + 170 * t).round()), blurRadius: 10 + 8 * t, spreadRadius: 2)],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ----------------------------------------------------------------- پس‌زمینه‌های صفحه (چند مدل رنگی)
+
+class _LudoBg {
+  const _LudoBg(this.fa, this.en, this.colors, this.star, this.glow);
+  final String fa;
+  final String en;
+  final List<Color> colors;
+  final Color star;
+  final Color glow;
+}
+
+const List<_LudoBg> _kLudoBgs = <_LudoBg>[
+  _LudoBg('آسمان سایروس', 'Cyrus sky', <Color>[Color(0xff2a6bff), Color(0xff0f2f9a), Color(0xff050f45)], Color(0xffffffff), Color(0xff3ea0ff)),
+  _LudoBg('غروب', 'Sunset', <Color>[Color(0xffff8a3d), Color(0xffc2185b), Color(0xff2e0a52)], Color(0xffffe0b2), Color(0xffff6e40)),
+  _LudoBg('جنگل', 'Forest', <Color>[Color(0xff43a047), Color(0xff0f5a2e), Color(0xff03200f)], Color(0xffe8f5e9), Color(0xff69f0ae)),
+  _LudoBg('شب طلایی', 'Golden night', <Color>[Color(0xff22223b), Color(0xff14142b), Color(0xff07070f)], Color(0xffffd54f), Color(0xffb8860b)),
+  _LudoBg('اقیانوس', 'Ocean', <Color>[Color(0xff26c6da), Color(0xff0277bd), Color(0xff01214f)], Color(0xffe0f7fa), Color(0xff00e5ff)),
+  _LudoBg('ارغوانی', 'Purple', <Color>[Color(0xffab47bc), Color(0xff4a148c), Color(0xff16042f)], Color(0xfff3e5f5), Color(0xffe040fb)),
+  _LudoBg('گل‌رز', 'Rose', <Color>[Color(0xffff80ab), Color(0xffc2185b), Color(0xff4a0020)], Color(0xfffff0f5), Color(0xffff4081)),
+  _LudoBg('بیابان', 'Desert', <Color>[Color(0xffffcc80), Color(0xffe65100), Color(0xff3e1500)], Color(0xfffff3e0), Color(0xffffab40)),
+  _LudoBg('یخی', 'Ice', <Color>[Color(0xffb3e5fc), Color(0xff2979ff), Color(0xff0a2a6b)], Color(0xffffffff), Color(0xff82b1ff)),
+];
+
+final ValueNotifier<int> _ludoBgIdx = ValueNotifier<int>(0);
+bool _ludoBgLoaded = false;
+
+Future<void> _ludoBgLoad() async {
+  if (_ludoBgLoaded) return;
+  await SkinStore.load();
+  _ludoBgIdx.value = SkinStore.idx('ludo_bg', _kLudoBgs.length);
+  _ludoBgLoaded = true;
+}
+
+class _LudoSkyPainter extends CustomPainter {
+  const _LudoSkyPainter(this.star, this.glow);
+  final Color star;
+  final Color glow;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Random(11);
+    for (var i = 0; i < 90; i++) {
+      final x = r.nextDouble() * size.width;
+      final y = r.nextDouble() * size.height * 0.75;
+      final s = 0.6 + r.nextDouble() * 1.8;
+      canvas.drawCircle(Offset(x, y), s, Paint()..color = star.withAlpha(60 + r.nextInt(160)));
+    }
+    final top = Offset(size.width * 0.5, size.height * 0.1);
+    canvas.drawCircle(
+      top,
+      size.width * 0.4,
+      Paint()..shader = RadialGradient(colors: <Color>[glow.withAlpha(80), glow.withAlpha(0)]).createShader(Rect.fromCircle(center: top, radius: size.width * 0.4)),
+    );
+    final c = Offset(size.width * 0.5, size.height * 1.02);
+    canvas.drawCircle(
+      c,
+      size.width * 0.95,
+      Paint()
+        ..shader = RadialGradient(
+          colors: <Color>[glow.withAlpha(210), glow.withAlpha(70), glow.withAlpha(0)],
+          stops: const <double>[0, 0.6, 1],
+        ).createShader(Rect.fromCircle(center: c, radius: size.width * 0.95)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _LudoSkyPainter old) => old.star != star || old.glow != glow;
+}
+
+class _LudoBackdrop extends StatefulWidget {
+  const _LudoBackdrop();
+
+  @override
+  State<_LudoBackdrop> createState() => _LudoBackdropState();
+}
+
+class _LudoBackdropState extends State<_LudoBackdrop> {
+  @override
+  void initState() {
+    super.initState();
+    _ludoBgLoad();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: _ludoBgIdx,
+      builder: (_, i, __) {
+        final t = _kLudoBgs[i];
+        return RepaintBoundary(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: t.colors, stops: const <double>[0, 0.55, 1]))),
+              CustomPaint(painter: _LudoSkyPainter(t.star, t.glow)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// انتخاب پس‌زمینهٔ صفحه؛ تا «ذخیره» نزنید ثبت نمی‌شود و «بازگشت» تغییرات را کنار می‌گذارد.
+Future<void> _showLudoBgPicker(BuildContext context) async {
+  await _ludoBgLoad();
+  var sel = _ludoBgIdx.value;
+  if (!context.mounted) return;
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: gPanel,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (sheetCtx) => StatefulBuilder(
+      builder: (c, setS) {
+        final cur = _kLudoBgs[sel];
+        return Directionality(
+          textDirection: gDir,
+          child: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(child: Text(GameT.fa ? 'پس‌زمینهٔ صفحه' : 'Page background', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17))),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    height: 120,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: cur.colors, stops: const <double>[0, 0.55, 1]))),
+                          CustomPaint(painter: _LudoSkyPainter(cur.star, cur.glow)),
+                          Center(child: Text(GameT.fa ? cur.fa : cur.en, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18, shadows: <Shadow>[Shadow(color: Colors.black54, blurRadius: 6)]))),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      for (var i = 0; i < _kLudoBgs.length; i++)
+                        GestureDetector(
+                          onTap: () => setS(() => sel = i),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 62,
+                                height: 62,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(16),
+                                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: _kLudoBgs[i].colors),
+                                  border: Border.all(color: sel == i ? gGold : gLine, width: sel == i ? 3 : 1),
+                                ),
+                                child: sel == i ? const Icon(Icons.check_rounded, color: Colors.white, size: 28) : null,
+                              ),
+                              const SizedBox(height: 4),
+                              SizedBox(width: 70, child: Text(GameT.fa ? _kLudoBgs[i].fa : _kLudoBgs[i].en, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: gMuted, fontSize: 11))),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg, padding: const EdgeInsets.symmetric(vertical: 13)),
+                          onPressed: () async {
+                            _ludoBgIdx.value = sel;
+                            await SkinStore.set('ludo_bg', sel);
+                            if (c.mounted) Navigator.of(c).pop();
+                          },
+                          child: Text(GameT.fa ? 'ذخیره' : 'Save', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: gLine), padding: const EdgeInsets.symmetric(vertical: 13)),
+                          onPressed: () => Navigator.of(c).pop(),
+                          child: Text(GameT.fa ? 'بازگشت' : 'Back', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+// ----------------------------------------------------------------- قاب تمام‌صفحه: عنوان، روبان، تایمر
+
+class _LudoRibbonPainter extends CustomPainter {
+  const _LudoRibbonPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(w, 0)
+      ..lineTo(w - h * 0.45, h / 2)
+      ..lineTo(w, h)
+      ..lineTo(0, h)
+      ..lineTo(h * 0.45, h / 2)
+      ..close();
+    canvas.drawPath(path.shift(const Offset(0, 2)), Paint()..color = const Color(0x66000000));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xffffe08a), Color(0xffe3a93b), Color(0xffb8721d)]).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = const Color(0xff7a4a14),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _LudoRibbonPainter old) => false;
+}
+
+Widget _ludoRoundBtn(IconData ic, VoidCallback onTap) {
+  return GestureDetector(
+    onTap: onTap,
+    child: Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xffffd76a), Color(0xffd9921f)]),
+        border: Border.all(color: const Color(0xff7a4a14), width: 2),
+        boxShadow: const <BoxShadow>[BoxShadow(color: Colors.black45, blurRadius: 6, offset: Offset(0, 3))],
+      ),
+      child: Icon(ic, color: const Color(0xff3b1d08), size: 26),
+    ),
+  );
+}
+
+Widget _ludoTimerPill(int tl) {
+  final t = tl < 0 ? 0 : (tl > 99 ? 99 : tl);
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 6),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xff14307a), Color(0xff081a4a)]),
+      borderRadius: BorderRadius.circular(40),
+      border: Border.all(color: const Color(0xfff0b53a), width: 3),
+      boxShadow: const <BoxShadow>[BoxShadow(color: Color(0x88000000), blurRadius: 10, offset: Offset(0, 4))],
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.hourglass_bottom_rounded, color: Color(0xffffc83d), size: 34),
+        const SizedBox(width: 10),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('00:${t.toString().padLeft(2, '0')}', style: TextStyle(color: t <= 5 ? const Color(0xffff6b6b) : const Color(0xffffc83d), fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 1, shadows: const <Shadow>[Shadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 2))])),
+            Text(GameT.fa ? 'زمان حرکت' : 'Move time', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+String _ludoRanksLine(List<int> order, List<String> names) {
+  const m = <String>['🥇', '🥈', '🥉', '4️⃣'];
+  return <String>[for (var i = 0; i < order.length && i < 4; i++) if (order[i] >= 0 && order[i] < names.length) '${m[i]} ${names[order[i]]}'].join('   ');
+}
+
+/// صفحهٔ تمام‌قد منچ (۹:۱۶): پس‌زمینهٔ رنگی، عنوان، صفحه تمام‌عرض و تایمر پایین.
+Widget _ludoStage({
+  required BuildContext context,
+  required String status,
+  required String msg,
+  required String ranks,
+  required int tl,
+  required VoidCallback onSettings,
+  required Widget Function(double w) boardBuilder,
+  Widget? overlay,
+  Widget? bottomLeft,
+  Widget? extra,
+}) {
+  const shadow = <Shadow>[Shadow(color: Colors.black87, blurRadius: 6, offset: Offset(0, 2))];
+  return Stack(
+    fit: StackFit.expand,
+    children: [
+      const _LudoBackdrop(),
+      SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _ludoRoundBtn(Icons.arrow_forward_rounded, () => Navigator.of(context).maybePop()),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ShaderMask(
+                          shaderCallback: (r) => const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xffffe9a0), Color(0xffffb300), Color(0xffd9791f)]).createShader(r),
+                          child: Text(GameT.t('ludo'), style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900, height: 1.1, shadows: shadow)),
+                        ),
+                        Text(status, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, shadows: shadow)),
+                        SizedBox(height: 18, child: Text(msg, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xffbfe6ff), fontSize: 13, fontWeight: FontWeight.w800, shadows: shadow))),
+                        if (ranks.isNotEmpty) Text(ranks, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xffffe08a), fontSize: 13, fontWeight: FontWeight.w800, shadows: shadow)),
+                        const SizedBox(height: 4),
+                        SizedBox(
+                          width: 190,
+                          height: 28,
+                          child: CustomPaint(
+                            painter: const _LudoRibbonPainter(),
+                            child: const Center(child: Text('cyrustourist', style: TextStyle(color: Color(0xff0b2a6b), fontWeight: FontWeight.w900, fontSize: 15))),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  _ludoRoundBtn(Icons.settings_rounded, onSettings),
+                ],
+              ),
+            ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (ctx, cons) {
+                  final w = max(120.0, min(cons.maxWidth - 8, cons.maxHeight - 4));
+                  return Center(child: boardBuilder(w));
+                },
+              ),
+            ),
+            if (extra != null) extra,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+              child: Row(
+                children: [
+                  SizedBox(width: 48, child: bottomLeft),
+                  Expanded(child: Center(child: _ludoTimerPill(tl))),
+                  const SizedBox(width: 48),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (overlay != null) Positioned.fill(child: overlay),
+    ],
+  );
+}
+
+// ----------------------------------------------------------------- پایان بازی: رتبه‌بندی، والتر مارک سایروس‌توریست، برگ‌های رنگی
+
+class _LudoConfetti extends StatefulWidget {
+  const _LudoConfetti();
+
+  @override
+  State<_LudoConfetti> createState() => _LudoConfettiState();
+}
+
+class _LudoConfettiState extends State<_LudoConfetti> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 7))..repeat();
+  final Random _r = Random(5);
+  late final List<List<double>> _p = List<List<double>>.generate(
+    70,
+    (_) => <double>[_r.nextDouble(), _r.nextDouble(), (1 + _r.nextInt(2)).toDouble(), 7 + _r.nextDouble() * 9, _r.nextDouble() * 6.28, _r.nextDouble(), _r.nextDouble() * 2],
+  );
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, __) => CustomPaint(size: Size.infinite, painter: _LudoConfettiPainter(_c.value, _p)),
+    );
+  }
+}
+
+class _LudoConfettiPainter extends CustomPainter {
+  const _LudoConfettiPainter(this.t, this.p);
+  final double t;
+  final List<List<double>> p;
+  static const List<Color> _cols = <Color>[Color(0xffffc83d), Color(0xff4cd964), Color(0xffff5a5a), Color(0xff4fc3f7), Color(0xffff9800), Color(0xffba68c8), Colors.white];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final e in p) {
+      final y = (((t * e[2]) + e[1]) % 1.0) * (size.height + 60) - 30;
+      final x = e[0] * size.width + sin(t * 6.28 * 2 + e[4]) * 22;
+      canvas.save();
+      canvas.translate(x, y);
+      canvas.rotate(e[4] + t * 6.28 * (1 + e[6]));
+      final c = _cols[(e[5] * _cols.length).floor() % _cols.length];
+      final s = e[3];
+      if (e[5] < 0.55) {
+        final leaf = Path()
+          ..moveTo(0, -s)
+          ..quadraticBezierTo(s * 0.9, -s * 0.2, 0, s)
+          ..quadraticBezierTo(-s * 0.9, -s * 0.2, 0, -s)
+          ..close();
+        canvas.drawPath(leaf, Paint()..color = c);
+        canvas.drawLine(Offset(0, -s), Offset(0, s), Paint()..color = Colors.black26..strokeWidth = 1);
+      } else {
+        canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: s, height: s * 0.5), Paint()..color = c);
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LudoConfettiPainter old) => old.t != t;
+}
+
+class _LudoPodium extends StatefulWidget {
+  const _LudoPodium({
+    required this.order,
+    required this.names,
+    required this.colors,
+    required this.avatars,
+    required this.meIndex,
+    required this.gained,
+    required this.onAgain,
+    required this.onBack,
+    this.footer,
+  });
+  final List<int> order;
+  final List<String> names;
+  final List<Color> colors;
+  final List<String> avatars;
+  final int meIndex;
+  final int gained;
+  final VoidCallback onAgain;
+  final VoidCallback onBack;
+  final Widget? footer;
+
+  @override
+  State<_LudoPodium> createState() => _LudoPodiumState();
+}
+
+class _LudoPodiumState extends State<_LudoPodium> {
+  @override
+  void initState() {
+    super.initState();
+    // آهنگ شادی پیروزی
+    Future<void>.delayed(const Duration(milliseconds: 900), () {
+      if (mounted) GameFx.win();
+    });
+    Future<void>.delayed(const Duration(milliseconds: 1900), () {
+      if (mounted) GameFx.win();
+    });
+  }
+
+  Widget _avatar(int k, double s) {
+    final name = k < widget.names.length ? widget.names[k] : '?';
+    final col = k < widget.colors.length ? widget.colors[k] : gGold;
+    final init = name.isEmpty ? '?' : String.fromCharCode(name.runes.first);
+    final Widget photo = k == widget.meIndex ? _myAvatar(s, const SizedBox.shrink()) : (k < widget.avatars.length && widget.avatars[k].isNotEmpty ? HokmAvatar(avatar: widget.avatars[k], size: s) : const SizedBox.shrink());
+    return SizedBox(
+      width: s,
+      height: s,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(
+            width: s,
+            height: s,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: col, shape: BoxShape.circle, border: Border.all(color: Colors.white, width: 2)),
+            child: Text(init, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: s * 0.45)),
+          ),
+          ClipOval(child: SizedBox(width: s, height: s, child: photo)),
+        ],
       ),
     );
   }
 
-  final bh = bandH ?? _kSeatH;
-  Widget row(int a, int b) => SizedBox(height: bh, child: Row(children: <Widget>[slot(a), const SizedBox(width: 8), slot(b)]));
-  return Directionality(
-    textDirection: TextDirection.ltr,
-    child: Container(
-      width: w,
+  Widget _row(int i, List<int> order) {
+    const medals = <String>['🥇', '🥈', '🥉', '4️⃣'];
+    final k = order[i];
+    final name = k < widget.names.length ? widget.names[k] : '?';
+    final first = i == 0;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: first ? 10 : 6),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xff8a4a2a), Color(0xff5a2c18), Color(0xff8a4a2a)]),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xffe3a93b).withAlpha(140), width: 1.5),
+        color: first ? const Color(0x33ffd23f) : const Color(0x22ffffff),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: first ? gGold : Colors.white24, width: first ? 2 : 1),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[row(0, 1), const SizedBox(height: 6), board, const SizedBox(height: 6), row(3, 2)],
+      child: Row(
+        children: [
+          Text(medals[i < 4 ? i : 3], style: TextStyle(fontSize: first ? 30 : 24)),
+          const SizedBox(width: 10),
+          _avatar(k, first ? 46 : 38),
+          const SizedBox(width: 10),
+          Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: first ? 17 : 14))),
+          if (k == widget.meIndex) Text(GameT.fa ? 'شما' : 'You', style: const TextStyle(color: gGold, fontWeight: FontWeight.w800)),
+        ],
       ),
-    ),
-  );
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final order = widget.order.isEmpty ? <int>[0] : widget.order;
+    return Stack(
+      children: [
+        Positioned.fill(child: Container(color: const Color(0xb3050b24))),
+        const Positioned.fill(child: IgnorePointer(child: _LudoConfetti())),
+        Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(18),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 400),
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xff1b3f9a), Color(0xff0b1d55)]),
+                  borderRadius: BorderRadius.circular(26),
+                  border: Border.all(color: const Color(0xfff0b53a), width: 3),
+                  boxShadow: const <BoxShadow>[BoxShadow(color: Color(0xaa000000), blurRadius: 24, offset: Offset(0, 8))],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(23),
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: Center(
+                            child: Transform.rotate(
+                              angle: -0.45,
+                              child: const Text('cyrustourist', style: TextStyle(color: Color(0x22ffffff), fontSize: 46, fontWeight: FontWeight.w900, letterSpacing: 2)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text('🏆', style: TextStyle(fontSize: 54)),
+                            Text(GameT.fa ? 'پایان بازی' : 'Game over', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 20)),
+                            for (var i = 0; i < order.length && i < 4; i++) _row(i, order),
+                            const SizedBox(height: 10),
+                            Text(
+                              widget.gained > 0 ? '🪙 ${GameT.t('gained', <String, String>{'n': '${widget.gained}'})}' : GameT.t('no_reward'),
+                              style: const TextStyle(color: Colors.white70, fontSize: 13),
+                            ),
+                            if (widget.footer != null) widget.footer!,
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: FilledButton(
+                                    style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg, padding: const EdgeInsets.symmetric(vertical: 12)),
+                                    onPressed: widget.onAgain,
+                                    child: Text(GameT.t('play_again'), style: const TextStyle(fontWeight: FontWeight.w900)),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: OutlinedButton(
+                                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), padding: const EdgeInsets.symmetric(vertical: 12)),
+                                    onPressed: widget.onBack,
+                                    child: Text(GameT.t('back')),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 /// صفحهٔ منچ با مهره‌ها. [movable] مهره‌های قابل انتخابِ بازیکنِ نوبت است (خالی = لمس غیرفعال).
@@ -2203,13 +3050,14 @@ Widget _buildLudoBoard({
   }
   final children = <Widget>[
     Positioned.fill(child: RepaintBoundary(child: Transform.rotate(angle: q * pi / 2, child: CustomPaint(painter: _LudoPainter(activeSeat: seats[turn]))))),
+    Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _LudoYardPainter(seats: seats, q: q, activeSeat: seats[turn])))),
   ];
   final pieceKids = <MapEntry<double, Widget>>[];
   for (var id = 0; id < count; id++) {
     final pl = id ~/ 4;
     final i = id % 4;
     final p = toks[pl][i];
-    var c = rotU(_Ludo.unit(seats, pl, i, p));
+    var c = p == 0 ? _yardSlotScreen((seats[pl] + q) % 4, i) : rotU(_Ludo.unit(seats, pl, i, p));
     final grp = groups[keys[id]]!;
     if (grp.length > 1) {
       final a = 2 * pi * grp.indexOf(id) / grp.length;
@@ -2235,9 +3083,16 @@ Widget _buildLudoBoard({
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => onTap(pl, i),
-            child: AnimatedBuilder(
-              animation: Listenable.merge(<Listenable>[_lookColor, _lookFrame]),
-              builder: (_, __) => Center(child: _ludoPiece(isMe ? _myPieceColor(baseCol) : baseCol, d, glow: canTap, frame: isMe ? _lookFrame.value : 0)),
+            child: Stack(
+              alignment: Alignment.center,
+              clipBehavior: Clip.none,
+              children: [
+                if (canTap) _LudoBlinkRing(d: hit * 1.05, color: gGold),
+                AnimatedBuilder(
+                  animation: Listenable.merge(<Listenable>[_lookColor, _lookFrame]),
+                  builder: (_, __) => Center(child: _ludoPiece(isMe ? _myPieceColor(baseCol) : baseCol, d, glow: canTap, frame: isMe ? _lookFrame.value : 0)),
+                ),
+              ],
             ),
           ),
         ),
@@ -2300,6 +3155,10 @@ class _LudoPageState extends State<LudoPage> {
   int gained = 0;
   bool resultReady = false;
   int _gen = 0;
+  final List<int> order = <int>[]; // ترتیب تمام کردن بازیکن‌ها (رتبه ۱، ۲، ۳ …)
+  int _tl = 30; // ثانیهٔ باقی‌ماندهٔ نوبتِ بازیکن انسانی
+  Timer? _tm;
+  String _tk = '';
 
   bool get isBot => widget.mode == DiceMode.bot;
   bool get finished => winner >= 0;
@@ -2313,6 +3172,35 @@ class _LudoPageState extends State<LudoPage> {
     SkinStore.load().then((_) {
       if (mounted) setState(() {});
     });
+    _tm = Timer.periodic(const Duration(seconds: 1), (_) => _clock());
+  }
+
+  @override
+  void dispose() {
+    _tm?.cancel();
+    super.dispose();
+  }
+
+  /// تایمر نوبت: اگر بازیکن در ۳۰ ثانیه تاس نزند یا مهره انتخاب نکند، خودکار انجام می‌شود.
+  void _clock() {
+    if (!mounted || finished) return;
+    final key = '$turn|$awaiting|$busy|$rolling';
+    if (key != _tk) {
+      _tk = key;
+      setState(() => _tl = 30);
+      return;
+    }
+    if (!humanTurn || (busy && !awaiting)) return;
+    setState(() => _tl--);
+    if (_tl <= 0) {
+      _tl = 30;
+      if (awaiting) {
+        final i = _Ludo.botPick(toks, seats, turn, pendingRoll, BotLevel.easy, _rnd);
+        _onTokenTap(turn, i);
+      } else {
+        _roll();
+      }
+    }
   }
 
   bool isBotSeat(int pl) => isBot && pl != 0;
@@ -2374,6 +3262,8 @@ class _LudoPageState extends State<LudoPage> {
       msg = '';
       gained = 0;
       resultReady = false;
+      order.clear();
+      _tl = 30;
     });
   }
 
@@ -2414,7 +3304,7 @@ class _LudoPageState extends State<LudoPage> {
           yardTries++;
         } else {
           yardTries = 0;
-          turn = (turn + 1) % seats.length;
+          turn = _Ludo.nextTurn(toks, turn);
         }
         busy = false;
         msg = '';
@@ -2470,17 +3360,30 @@ class _LudoPageState extends State<LudoPage> {
     await Future<void>.delayed(const Duration(milliseconds: 650));
     if (!mounted || gen != _gen) return;
     if (_home(who) == 4) {
+      order.add(who);
+      final alive = <int>[for (var k = 0; k < seats.length; k++) if (!_Ludo.done(toks, k)) k];
       GameFx.win();
+      if (alive.length <= 1) {
+        if (alive.length == 1) order.add(alive.first);
+        setState(() {
+          winner = order.first;
+          busy = false;
+        });
+        _finish();
+        return;
+      }
       setState(() {
-        winner = who;
+        turn = _Ludo.nextTurn(toks, who);
+        yardTries = 0;
         busy = false;
+        msg = '🏁 ${names[who]} · ${GameT.fa ? 'رتبه ${order.length}' : 'rank ${order.length}'}';
       });
-      _finish();
+      _maybeBot(gen);
       return;
     }
     final extra = r == 6 || cap > 0 || toks[who][i] == 57;
     setState(() {
-      if (!extra) turn = (turn + 1) % seats.length;
+      if (!extra) turn = _Ludo.nextTurn(toks, turn);
       yardTries = 0;
       busy = false;
       if (extra) msg = _dt('extra');
@@ -2532,80 +3435,53 @@ class _LudoPageState extends State<LudoPage> {
       textDirection: gDir,
       child: Scaffold(
         backgroundColor: gBg,
-        appBar: AppBar(
-          backgroundColor: gBg,
-          elevation: 0,
-          centerTitle: true,
-          iconTheme: const IconThemeData(color: gGold),
-          title: Text(GameT.t('ludo'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
-          actions: [
-            IconButton(
-              tooltip: GameT.fa ? 'تنظیمات' : 'Settings',
-              onPressed: _openSettings,
-              icon: const Icon(Icons.settings_rounded, color: gGold),
-            ),
-          ],
-        ),
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-                child: Column(
-                  children: [
-                    Text(_statusText(), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
-                    SizedBox(
-                      height: 20,
-                      child: Text(msg, style: const TextStyle(color: gSky, fontSize: 12.5, fontWeight: FontWeight.w700)),
-                    ),
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (ctx, cons) {
-                          final w = max(120.0, min(cons.maxWidth, cons.maxHeight - 2 * _kSeatH - 12));
-                          final band = ((cons.maxHeight - w - 12) / 2).clamp(_kSeatH, 190.0).toDouble();
-                          return Center(
-                            child: _ludoArena(
-                              w: w,
-                              seats: seats,
-                              names: n,
-                              home: <int>[for (var k = 0; k < seats.length; k++) _home(k)],
-                              turn: turn,
-                              over: finished,
-                              yard: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 0).length],
-                              bandH: band,
-                              onMyPieces: () => _showPieceShop(context),
-                              mine: humanTurn,
-                              board: _buildLudoBoard(
-                                w: w,
-                                seats: seats,
-                                toks: toks,
-                                turn: turn,
-                                movable: awaiting ? movable : const <int>[],
-                                onTap: _onTokenTap,
-                                die: die,
-                                rolling: rolling,
-                                canRoll: humanTurn && !busy && !awaiting,
-                                onRoll: _roll,
-                                over: finished,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    if (finished && resultReady)
-                      _diceResultCard(
-                        title: _statusText(),
-                        gained: gained,
-                        onAgain: _restart,
-                        onBack: () => Navigator.of(context).pop(),
-                      ),
-                  ],
-                ),
-              ),
+        body: _ludoStage(
+          context: context,
+          status: _statusText(),
+          msg: msg,
+          ranks: _ludoRanksLine(order, n),
+          tl: _tl,
+          onSettings: _openSettings,
+          boardBuilder: (w) => _ludoArena(
+            w: w,
+            seats: seats,
+            names: n,
+            home: <int>[for (var k = 0; k < seats.length; k++) _home(k)],
+            turn: turn,
+            over: finished,
+            timeLeft: humanTurn ? _tl : 0,
+            timeTotal: 30,
+            yard: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 0).length],
+            onMyPieces: () => _showPieceShop(context),
+            mine: humanTurn,
+            meIndex: isBot ? 0 : -1,
+            board: _buildLudoBoard(
+              w: w,
+              seats: seats,
+              toks: toks,
+              turn: turn,
+              movable: awaiting ? movable : const <int>[],
+              onTap: _onTokenTap,
+              die: die,
+              rolling: rolling,
+              canRoll: humanTurn && !busy && !awaiting,
+              onRoll: _roll,
+              over: finished,
+              meIndex: isBot ? 0 : -1,
             ),
           ),
+          overlay: finished
+              ? _LudoPodium(
+                  order: order.isEmpty ? <int>[winner] : order,
+                  names: n,
+                  colors: <Color>[for (final s in seats) _ludoSeatColors[s]],
+                  avatars: const <String>[],
+                  meIndex: isBot ? 0 : -1,
+                  gained: gained,
+                  onAgain: _restart,
+                  onBack: () => Navigator.of(context).pop(),
+                )
+              : null,
         ),
       ),
     );
@@ -2682,44 +3558,6 @@ class _LudoPainter extends CustomPainter {
         ..strokeWidth = u * 0.07
         ..color = skin.rim.withAlpha(204),
     );
-
-    // چهار خانهٔ رنگی گوشه‌ها
-    for (var k = 0; k < 4; k++) {
-      final c = _ludoSeatColors[k];
-      final o = _yardOrigins[k];
-      final rr = RRect.fromRectAndRadius(Rect.fromLTWH(o.dx * u + 0.45 * u, o.dy * u + 0.45 * u, 5.1 * u, 5.1 * u), Radius.circular(u * 0.9));
-      if (k == activeSeat) {
-        canvas.drawRRect(
-          rr,
-          Paint()
-            ..color = c.withAlpha(190)
-            ..maskFilter = MaskFilter.blur(BlurStyle.outer, u * 0.7),
-        );
-      }
-      canvas.drawRRect(
-        rr,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: <Color>[_mix(c, Colors.white, 0.18), _mix(c, Colors.black, 0.4)],
-          ).createShader(rr.outerRect),
-      );
-      final mid = Offset((o.dx + 3) * u, (o.dy + 3) * u);
-      canvas.drawCircle(mid, 2.15 * u, Paint()..color = const Color(0x40000000));
-      canvas.drawCircle(
-        mid,
-        2.15 * u,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = u * 0.08
-          ..color = const Color(0x55ffffff),
-      );
-      for (var si = 0; si < 4; si++) {
-        final sp = _yardSlot(k, si);
-        _hole(canvas, Offset(sp.dx * u, sp.dy * u), u * 0.5, ring: _mix(c, Colors.white, 0.25), tint: _mix(c, Colors.black, 0.55));
-      }
-    }
 
     // صلیب چوبی روشن
     final plate = Path.combine(
@@ -2865,6 +3703,8 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
 
   // چت بین بازیکنان
   bool chatOn = true;
+  bool _chatUp = false;
+  final List<int> order = <int>[]; // ترتیب تمام کردن بازیکن‌ها
   final List<_ChatMsg> chat = <_ChatMsg>[];
   int _lastChatMs = 0;
 
@@ -3188,6 +4028,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         'mov': movable,
         'msg': msgKey,
         'win': winner,
+        'ord': order,
         'seq': seq,
         'tl': _tlNow(),
       };
@@ -3233,6 +4074,9 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       movable = (m['mov'] as List<dynamic>).map((e) => (e as num).toInt()).toList();
       msgKey = '${m['msg']}';
       winner = (m['win'] as num).toInt();
+      order
+        ..clear()
+        ..addAll(((m['ord'] as List<dynamic>?) ?? const <dynamic>[]).map((e) => (e as num).toInt()));
       if (winner < 0) {
         reported = false;
         resultReady = false;
@@ -3300,6 +4144,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     movable = <int>[];
     msgKey = '';
     winner = -1;
+    order.clear();
     yardTries = 0;
     busy = false;
     reported = false;
@@ -3353,7 +4198,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         yardTries++;
       } else {
         yardTries = 0;
-        turn = (turn + 1) % seats.length;
+        turn = _Ludo.nextTurn(toks, turn);
       }
       ph = 'roll';
       msgKey = '';
@@ -3410,16 +4255,29 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     await Future<void>.delayed(const Duration(milliseconds: 650));
     if (!mounted || gen != _gen) return;
     if (toks[who].every((p) => p == 57)) {
-      winner = who;
-      ph = 'over';
-      busy = false;
+      order.add(who);
+      final alive = <int>[for (var k = 0; k < seats.length; k++) if (!_Ludo.done(toks, k)) k];
       GameFx.win();
+      if (alive.length <= 1) {
+        if (alive.length == 1) order.add(alive.first);
+        winner = order.first;
+        ph = 'over';
+        busy = false;
+        _push();
+        _report();
+        return;
+      }
+      turn = _Ludo.nextTurn(toks, who);
+      yardTries = 0;
+      ph = 'roll';
+      msgKey = '';
+      busy = false;
       _push();
-      _report();
+      _maybeAuto();
       return;
     }
     final extra = r == 6 || cap > 0 || toks[who][i] == 57;
-    if (!extra) turn = (turn + 1) % seats.length;
+    if (!extra) turn = _Ludo.nextTurn(toks, turn);
     yardTries = 0;
     ph = 'roll';
     msgKey = extra ? 'extra' : '';
@@ -3610,60 +4468,82 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     );
   }
 
-  Widget _playBody(double w) {
+  void _openLudoSettings() {
+    _showLudoSettings(
+      context,
+      onBoard: () => showSkinSheet(context, game: 'ludo', title: 'طرح صفحه منچ', names: <String>[for (final k in kLudoSkins) k.name], prices: <int>[for (final k in kLudoSkins) k.price], preview: ludoPreview, onChanged: () => setState(() {})),
+      onChat: () => setState(() => chatOn = !chatOn),
+    );
+  }
+
+  Widget _playStage(BuildContext context) {
     final canRoll = ph == 'roll' && turn == me && winner < 0 && !lost;
     final pickable = ph == 'pick' && turn == me && !lost ? movable : const <int>[];
     final shownDie = ph == 'rolling' ? 1 + (DateTime.now().millisecond ~/ 170) % 6 : die;
-    return Column(
-      children: [
-        Text(_status(), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
-        SizedBox(
-          height: 20,
-          child: Text(lost ? _dt('lu_lost') : (msgKey.isEmpty ? '' : _dt(msgKey)), style: const TextStyle(color: gSky, fontSize: 12.5, fontWeight: FontWeight.w700)),
-        ),
-        const SizedBox(height: 2),
-        _ludoArena(
-          w: w,
-          seats: seats,
-          names: pnames,
-          home: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 57).length],
-          turn: turn,
-          over: winner >= 0,
-          timeLeft: (winner < 0 && (ph == 'roll' || ph == 'pick')) ? _secsLeft() : 0,
-          timeTotal: ph == 'pick' ? 30 : 25,
-          yard: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 0).length],
-          mine: turn == me,
-          meIndex: me,
-          avatars: <String>[for (final id in ids) avOf[id] ?? ''],
-          onMyPieces: () => _showPieceShop(context),
-          board: _buildLudoBoard(w: w, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0, meIndex: me),
-        ),
-        const SizedBox(height: 10),
-        _chatBox(),
-        if (winner >= 0 && resultReady) ...<Widget>[
-          _diceResultCard(
-            title: _status(),
-            gained: gained,
-            onAgain: _rematch,
-            onBack: () => Navigator.of(context).pop(),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              isHost
-                  ? (rmVotes.isEmpty ? '' : (GameT.fa ? '${rmVotes.length} نفر بازی دوباره می‌خواهند' : '${rmVotes.length} want a rematch'))
-                  : (rmSent ? (GameT.fa ? 'درخواست بازی دوباره ارسال شد؛ منتظر میزبان…' : 'Rematch requested; waiting for the host…') : ''),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: gSky, fontSize: 12.5),
-            ),
-          ),
-        ],
-      ],
+    final waiting = winner < 0 && (ph == 'roll' || ph == 'pick');
+    final secs = waiting ? _secsLeft() : (ph == 'pick' ? 30 : 25);
+    final ms = lost ? _dt('lu_lost') : (msgKey.isEmpty ? '' : _dt(msgKey));
+    final avs = <String>[for (final id in ids) avOf[id] ?? ''];
+    return _ludoStage(
+      context: context,
+      status: _status(),
+      msg: ms,
+      ranks: _ludoRanksLine(order, pnames),
+      tl: secs,
+      onSettings: _openLudoSettings,
+      bottomLeft: chatOn ? IconButton(onPressed: () => setState(() => _chatUp = !_chatUp), icon: const Icon(Icons.chat_bubble_rounded, color: gGold)) : null,
+      extra: (chatOn && _chatUp)
+          ? ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 200),
+              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: SingleChildScrollView(child: _chatBox())),
+            )
+          : null,
+      boardBuilder: (w) => _ludoArena(
+        w: w,
+        seats: seats,
+        names: pnames,
+        home: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 57).length],
+        turn: turn,
+        over: winner >= 0,
+        timeLeft: waiting ? _secsLeft() : 0,
+        timeTotal: ph == 'pick' ? 30 : 25,
+        yard: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 0).length],
+        mine: turn == me,
+        meIndex: me,
+        avatars: avs,
+        onMyPieces: () => _showPieceShop(context),
+        board: _buildLudoBoard(w: w, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0, meIndex: me),
+      ),
+      overlay: winner >= 0
+          ? _LudoPodium(
+              order: order.isEmpty ? <int>[winner] : order,
+              names: pnames,
+              colors: <Color>[for (final s in seats) _ludoSeatColors[s]],
+              avatars: avs,
+              meIndex: me,
+              gained: gained,
+              onAgain: _rematch,
+              onBack: () => Navigator.of(context).pop(),
+              footer: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  isHost
+                      ? (rmVotes.isEmpty ? '' : (GameT.fa ? '${rmVotes.length} نفر بازی دوباره می‌خواهند' : '${rmVotes.length} want a rematch'))
+                      : (rmSent ? (GameT.fa ? 'درخواست بازی دوباره ارسال شد؛ منتظر میزبان…' : 'Rematch requested; waiting for the host…') : ''),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: gSky, fontSize: 12.5),
+                ),
+              ),
+            )
+          : null,
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (stage == 'play') {
+      return Directionality(textDirection: gDir, child: Scaffold(backgroundColor: gBg, body: _playStage(context)));
+    }
     Widget body;
     switch (stage) {
       case 'host':
@@ -3709,7 +4589,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
                 child: Center(
                   child: SizedBox(
                     width: w,
-                    child: stage == 'play' ? _playBody(w) : body,
+                    child: body,
                   ),
                 ),
               );
