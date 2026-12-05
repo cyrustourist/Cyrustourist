@@ -26,9 +26,9 @@ jobs:
       APK64_NAME: Cyrustourist.ir.apk
       APK32_NAME: Cyrustourist32.ir.apk
       # کلید روشن/خاموش هر خروجی ("true" یا "false"). حداقل یکی باید روشن باشد.
-      # الان: هر دو خروجی (۶۴ بیتی و ۳۲ بیتی) ساخته می‌شود.
+      # الان: فقط ۶۴ بیتی ساخته می‌شود (برای سرعت)؛ برای ۳۲ بیتی BUILD_32 را "true" کنید.
       BUILD_64: "true"
-      BUILD_32: "true"
+      BUILD_32: "false"
 
     steps:
       - name: Checkout
