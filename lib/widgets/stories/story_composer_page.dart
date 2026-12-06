@@ -11,6 +11,7 @@ import '../../core/language/new_texts.dart';
 import '../../services/story_service.dart';
 import '../../services/story_video_service.dart';
 import 'story_photo_editor_page.dart';
+import 'story_video_trim_page.dart';
 
 const Color _bg = Color(0xff071722);
 const Color _card = Color(0xff0e2433);
@@ -31,6 +32,8 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
   bool _isText = false;
   bool _isVideo = false;
   PreparedVideo? _video;
+  String? _srcPath; // ویدیوی انتخاب‌شده (برای برش دوباره)
+  StoryTrimResult? _trim;
   bool _preparing = false;
   int _bgIdx = 0;
   Uint8List? _bytes;
@@ -110,26 +113,44 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
     try {
       final f = await _picker.pickVideo(source: src, maxDuration: Duration(milliseconds: maxMs));
       if (f == null) return;
-      setState(() => _preparing = true);
-      final v = await StoryVideoService.prepare(
-        f.path,
-        maxMs: maxMs,
-        ladder: _me?.videoLadder ?? const [],
-        fps: _me?.videoFps ?? 24,
-        targetBytes: _me?.videoTargetBytes ?? StoryVideoService.defaultMaxBytes,
-      );
-      if (!mounted) {
-        StoryVideoService.discard(v);
-        return;
-      }
-      setState(() => _preparing = false);
-      if (v == null) return _snack(SV.t('fail'));
-      StoryVideoService.discard(_video);
-      setState(() => _video = v);
+      await _trimAndPrepare(f.path, null);
     } catch (_) {
       if (mounted) setState(() => _preparing = false);
       _snack(SV.t('fail'));
     }
+  }
+
+  /// صفحهٔ برش (مثل واتساپ) و بعد فشرده‌سازی روی گوشی
+  Future<void> _trimAndPrepare(String path, StoryTrimResult? initial) async {
+    if (!mounted) return;
+    final maxMs = _me?.videoMaxMs ?? 15000;
+    final target = _me?.videoTargetBytes ?? StoryVideoService.defaultMaxBytes;
+    final t = await Navigator.of(context).push<StoryTrimResult>(
+      MaterialPageRoute(builder: (_) => StoryVideoTrimPage(path: path, maxMs: maxMs, targetBytes: target, initial: initial)),
+    );
+    if (t == null || !mounted) return;
+    _srcPath = path;
+    _trim = t;
+    setState(() => _preparing = true);
+    final v = await StoryVideoService.prepare(
+      path,
+      startMs: t.startMs,
+      endMs: t.endMs,
+      maxMs: maxMs,
+      mute: t.mute,
+      quality: t.quality,
+      ladder: _me?.videoLadder ?? const [],
+      fps: _me?.videoFps ?? 24,
+      targetBytes: target,
+    );
+    if (!mounted) {
+      StoryVideoService.discard(v);
+      return;
+    }
+    setState(() => _preparing = false);
+    if (v == null) return _snack(StoryVideoService.failMessage());
+    StoryVideoService.discard(_video);
+    setState(() => _video = v);
   }
 
   Future<void> _publishVideo() async {
@@ -287,6 +308,18 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
         style: const TextStyle(color: Colors.white60, fontSize: 12.5),
       ),
       const SizedBox(height: 12),
+      if (_srcPath != null && !_preparing) ...[
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: _card, foregroundColor: _gold, side: BorderSide(color: _gold.withValues(alpha: 0.6)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+            onPressed: _busy ? null : () => _trimAndPrepare(_srcPath!, _trim),
+            icon: const Icon(Icons.content_cut_rounded),
+            label: Text(SV.t('edit_video'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        ),
+        const SizedBox(height: 10),
+      ],
       Row(children: [
         Expanded(
           child: OutlinedButton.icon(
