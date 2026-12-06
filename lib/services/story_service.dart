@@ -1,5 +1,8 @@
 import 'dart:convert';
+import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'safe_prefs.dart';
 
@@ -169,19 +172,52 @@ class StoryService {
     );
   }
 
-  static Future<StoryActionResult> create({required String kind, String text = '', int bg = 0, String imageBase64 = ''}) async {
+  static Future<StoryActionResult> create({required String kind, String text = '', int bg = 0, String imageBase64 = '', void Function(double)? onProgress}) async {
     await BadgeService.registerUser();
     final uid = await BadgeService.userUid();
-    final j = await BadgeService.call('POST', '/api/stories/create', body: {
+    final body = <String, dynamic>{
       'user_uid': uid,
       'kind': kind,
       'text': text,
       'bg': bg,
       if (kind == 'image') 'image_data': imageBase64,
-    });
+      'lang': MenuLanguage.current,
+    };
+    final j = await _upload('/api/stories/create', 'application/json; charset=utf-8', Uint8List.fromList(utf8.encode(jsonEncode(body))), onProgress: onProgress);
     if (j == null) return const StoryActionResult(ok: false, code: 'net');
     if (j['success'] == true) return const StoryActionResult(ok: true);
     return StoryActionResult(ok: false, code: '${j['error'] ?? ''}', message: '${j['message'] ?? ''}');
+  }
+
+  /// ارسال با گزارش پیشرفت (۰ تا ۱ = بایت‌های ارسال‌شده). null = خطای ارتباط/زمان.
+  /// بعد از رسیدن به ۱، منتظر پاسخ سرور می‌ماند.
+  static Future<Map<String, dynamic>?> _upload(String path, String contentType, Uint8List bytes, {void Function(double)? onProgress}) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 12);
+    try {
+      final req = await client.postUrl(Uri.parse('${BadgeService.baseUrl}$path')).timeout(const Duration(seconds: 15));
+      req.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      req.headers.set('X-Cyrus-Token', await BadgeService.deviceToken());
+      req.headers.set('X-Cyrus-Caps', 'story-video.1');
+      req.headers.set(HttpHeaders.contentTypeHeader, contentType);
+      req.contentLength = bytes.length;
+      onProgress?.call(0);
+      const chunk = 32 * 1024;
+      for (var i = 0; i < bytes.length; i += chunk) {
+        final end = math.min(i + chunk, bytes.length);
+        req.add(Uint8List.sublistView(bytes, i, end));
+        // flush تا ارسال واقعی روی سوکت منتظر می‌ماند؛ اگر شبکه قطع/کند شود Timeout می‌خورد
+        await req.flush().timeout(const Duration(seconds: 40));
+        onProgress?.call(end / bytes.length);
+      }
+      final res = await req.close().timeout(const Duration(seconds: 90));
+      final text = await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 30));
+      final j = jsonDecode(text);
+      return j is Map<String, dynamic> ? j : null;
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
   }
 
   /// انتشار استوری ویدیویی (multipart: فایل ویدیو + پوستر برای اپ‌های قدیمی)
@@ -192,6 +228,7 @@ class StoryService {
     int width = 0,
     int height = 0,
     String text = '',
+    void Function(double)? onProgress,
   }) async {
     await BadgeService.registerUser();
     final uid = await BadgeService.userUid();
@@ -219,30 +256,10 @@ class StoryService {
     body.add(utf8.encode('--$boundary--\r\n'));
     final bytes = body.takeBytes();
 
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-    try {
-      final req = await client.postUrl(Uri.parse('${BadgeService.baseUrl}/api/stories/create-video')).timeout(const Duration(seconds: 12));
-      req.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      req.headers.set('X-Cyrus-Token', await BadgeService.deviceToken());
-      req.headers.set(HttpHeaders.contentTypeHeader, 'multipart/form-data; boundary=$boundary');
-      req.contentLength = bytes.length;
-      req.add(bytes);
-      final res = await req.close().timeout(const Duration(seconds: 90));
-      final text0 = await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 30));
-      Object? j;
-      try {
-        j = jsonDecode(text0);
-      } catch (_) {}
-      if (j is Map) {
-        if (j['success'] == true) return const StoryActionResult(ok: true);
-        return StoryActionResult(ok: false, code: '${j['error'] ?? ''}', message: '${j['message'] ?? ''}');
-      }
-      return const StoryActionResult(ok: false, code: 'net');
-    } catch (_) {
-      return const StoryActionResult(ok: false, code: 'net');
-    } finally {
-      client.close(force: true);
-    }
+    final j = await _upload('/api/stories/create-video', 'multipart/form-data; boundary=$boundary', bytes, onProgress: onProgress);
+    if (j == null) return const StoryActionResult(ok: false, code: 'net');
+    if (j['success'] == true) return const StoryActionResult(ok: true);
+    return StoryActionResult(ok: false, code: '${j['error'] ?? ''}', message: '${j['message'] ?? ''}');
   }
 
   static List<List<int>> _parseLadder(Object? v) {
