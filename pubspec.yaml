@@ -2,7 +2,7 @@ name: cyrustourist_app3
 description: CyrusTourist base app - splash, home and tourist map.
 publish_to: "none"
 
-version: 7.1.105+6817
+version: 7.1.102+6814
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -21,6 +21,9 @@ dependencies:
 
   # انتخاب عکس پروفایل (با فشرده‌سازی هنگام انتخاب)
   image_picker: ^1.1.2
+
+  # پخش ویدیوی استوری (روی اندروید ExoPlayer)
+  video_player: ^2.9.2
 
   # صدای بازی حکم (موج‌ها در خود برنامه ساخته می‌شوند)
   audioplayers: ^6.8.1
