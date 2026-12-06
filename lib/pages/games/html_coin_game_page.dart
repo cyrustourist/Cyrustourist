@@ -64,7 +64,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
   late final WebViewController _c;
 
   /// بیلیارد تمام‌صفحه اجرا می‌شود (بدون نوار عنوان و نوارهای سیستم) تا میز بزرگ‌تر دیده شود.
-  bool get _full => widget.asset.endsWith('/pool.html') || widget.asset.endsWith('/bowling.html') || widget.asset.endsWith('/archery.html');
+  bool get _full => widget.asset.endsWith('/pool.html') || widget.asset.endsWith('/bowling.html') || widget.asset.endsWith('/archery.html') || widget.asset.endsWith('/racing.html') || widget.asset.endsWith('/shooting.html');
 
   /// جهت صفحه از داخل بازی: ۰ = خودکار، ۱ = عمودی، ۲ = افقی
   void _orient(int mode) {
