@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'safe_prefs.dart';
 
+import '../core/language/menu_translations.dart';
 import 'badge_service.dart';
 
 class Story {
@@ -14,10 +18,11 @@ class Story {
     this.views,
     this.liked = false,
     this.featured = false,
+    this.durationMs = 0,
   });
 
   final int id;
-  final String kind; // image | text
+  final String kind; // image | text | video
   final String text;
   final int bg;
   final DateTime? at;
@@ -26,8 +31,13 @@ class Story {
   int? views; // تعداد بازدید (برای همه نمایش داده می‌شود)
   bool liked;
   final bool featured;
+  final int durationMs; // فقط برای ویدیو
 
   bool get isText => kind == 'text';
+  bool get isVideo => kind == 'video';
+
+  /// نوع‌های ناشناخته (که در آینده فقط از سرور اضافه شوند) خراب نمی‌شوند؛ پوستر + پیام بروزرسانی نشان داده می‌شود
+  bool get isKnown => kind == 'image' || kind == 'text' || kind == 'video';
 }
 
 class StoryGroup {
@@ -49,7 +59,21 @@ class StoryMe {
     this.storiesToday = 0,
     this.remaining = 0,
     this.storyEnabled = true,
+    this.videoLimit = 0,
+    this.videosToday = 0,
+    this.videoRemaining = 0,
+    this.videoMaxMs = 15000,
+    this.videoTargetBytes = 900000,
+    this.videoFps = 24,
+    this.videoLadder = const [],
   });
+  final int videoLimit;
+  final int videosToday;
+  final int videoRemaining;
+  final int videoMaxMs;
+  final int videoTargetBytes;
+  final int videoFps;
+  final List<List<int>> videoLadder; // [[ضلع کوتاه, بیت‌ریت], ...] از سرور
   final bool canPost;
   final String? badge;
   final int dailyLimit;
@@ -86,6 +110,7 @@ class StoryService {
   StoryService._();
 
   static String imageUrl(int id) => '${BadgeService.baseUrl}/api/stories/image?id=$id';
+  static String videoUrl(int id) => '${BadgeService.baseUrl}/api/stories/video?id=$id';
   static String photoUrl(String uid) => '${BadgeService.baseUrl}/api/users/photo?uid=$uid';
 
   /// null = خطای ارتباط
@@ -109,6 +134,7 @@ class StoryService {
                 views: x['views'] == null ? null : int.tryParse('${x['views']}'),
                 liked: x['liked'] == true,
                 featured: x['featured'] == true,
+                durationMs: int.tryParse('${x['dur']}') ?? 0,
               ))
           .toList();
       return StoryGroup(
@@ -133,6 +159,13 @@ class StoryService {
       storiesToday: int.tryParse('${j['stories_today']}') ?? 0,
       remaining: int.tryParse('${j['remaining']}') ?? 0,
       storyEnabled: j['story_enabled'] != false,
+      videoLimit: int.tryParse('${j['video_limit']}') ?? 0,
+      videosToday: int.tryParse('${j['videos_today']}') ?? 0,
+      videoRemaining: int.tryParse('${j['video_remaining']}') ?? 0,
+      videoMaxMs: int.tryParse('${j['video_max_ms']}') ?? 15000,
+      videoTargetBytes: int.tryParse('${j['video_target_bytes']}') ?? 900000,
+      videoFps: int.tryParse('${j['video_fps']}') ?? 24,
+      videoLadder: _parseLadder(j['video_ladder']),
     );
   }
 
@@ -149,6 +182,80 @@ class StoryService {
     if (j == null) return const StoryActionResult(ok: false, code: 'net');
     if (j['success'] == true) return const StoryActionResult(ok: true);
     return StoryActionResult(ok: false, code: '${j['error'] ?? ''}', message: '${j['message'] ?? ''}');
+  }
+
+  /// انتشار استوری ویدیویی (multipart: فایل ویدیو + پوستر برای اپ‌های قدیمی)
+  static Future<StoryActionResult> createVideo({
+    required String videoPath,
+    required String posterPath,
+    required int durationMs,
+    int width = 0,
+    int height = 0,
+    String text = '',
+  }) async {
+    await BadgeService.registerUser();
+    final uid = await BadgeService.userUid();
+    final boundary = '----cyrus${DateTime.now().microsecondsSinceEpoch}';
+    final body = BytesBuilder(copy: false);
+    void field(String name, String value) {
+      body.add(utf8.encode('--$boundary\r\nContent-Disposition: form-data; name="$name"\r\n\r\n$value\r\n'));
+    }
+
+    void file(String name, String filename, String mime, List<int> bytes) {
+      body.add(utf8.encode('--$boundary\r\nContent-Disposition: form-data; name="$name"; filename="$filename"\r\nContent-Type: $mime\r\n\r\n'));
+      body.add(bytes);
+      body.add(utf8.encode('\r\n'));
+    }
+
+    field('user_uid', uid);
+    field('duration_ms', '$durationMs');
+    field('width', '$width');
+    field('height', '$height');
+    field('lang', MenuLanguage.current);
+    if (text.isNotEmpty) field('text', text);
+    file('poster', 'poster.jpg', 'image/jpeg', await File(posterPath).readAsBytes());
+    // ویدیو به‌صورت base64 می‌رود تا ورکر برای رمزگذاری CPU مصرف نکند
+    field('video_b64', base64Encode(await File(videoPath).readAsBytes()));
+    body.add(utf8.encode('--$boundary--\r\n'));
+    final bytes = body.takeBytes();
+
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final req = await client.postUrl(Uri.parse('${BadgeService.baseUrl}/api/stories/create-video')).timeout(const Duration(seconds: 12));
+      req.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      req.headers.set('X-Cyrus-Token', await BadgeService.deviceToken());
+      req.headers.set(HttpHeaders.contentTypeHeader, 'multipart/form-data; boundary=$boundary');
+      req.contentLength = bytes.length;
+      req.add(bytes);
+      final res = await req.close().timeout(const Duration(seconds: 90));
+      final text0 = await res.transform(utf8.decoder).join().timeout(const Duration(seconds: 30));
+      Object? j;
+      try {
+        j = jsonDecode(text0);
+      } catch (_) {}
+      if (j is Map) {
+        if (j['success'] == true) return const StoryActionResult(ok: true);
+        return StoryActionResult(ok: false, code: '${j['error'] ?? ''}', message: '${j['message'] ?? ''}');
+      }
+      return const StoryActionResult(ok: false, code: 'net');
+    } catch (_) {
+      return const StoryActionResult(ok: false, code: 'net');
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  static List<List<int>> _parseLadder(Object? v) {
+    if (v is! List) return const [];
+    final out = <List<int>>[];
+    for (final e in v) {
+      if (e is List && e.length >= 2) {
+        final a = int.tryParse('${e[0]}') ?? 0;
+        final b = int.tryParse('${e[1]}') ?? 0;
+        if (a >= 240 && b >= 100000) out.add([a, b]);
+      }
+    }
+    return out;
   }
 
   static bool _registered = false;
