@@ -251,6 +251,8 @@ class BadgeService {
       final req = await client.openUrl(method, uri).timeout(timeout);
       req.headers.set(HttpHeaders.acceptHeader, 'application/json');
       req.headers.set('X-Cyrus-Token', await deviceToken());
+      // قابلیت‌های این نسخه‌ی اپ؛ سرور در آینده می‌تواند محتوای جدید را فقط به نسخه‌های توانا بدهد
+      req.headers.set('X-Cyrus-Caps', 'story-video.1');
       if (body != null) {
         req.headers.set(HttpHeaders.contentTypeHeader, 'application/json; charset=utf-8');
         req.add(utf8.encode(jsonEncode(body)));
