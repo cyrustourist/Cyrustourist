@@ -43,7 +43,7 @@ class _StoryVideoPlayerState extends State<StoryVideoPlayer> {
     final c = VideoPlayerController.file(f);
     _c = c;
     try {
-      await c.initialize();
+      await c.initialize().timeout(const Duration(seconds: 12));
       await c.setLooping(false);
     } catch (_) {
       return _fail();
@@ -111,7 +111,7 @@ class _StoryVideoPlayerState extends State<StoryVideoPlayer> {
               child: CircularProgressIndicator(value: v <= 0.01 ? null : v, strokeWidth: 4, color: const Color(0xffffd36a), backgroundColor: Colors.white12),
             ),
             const SizedBox(height: 14),
-            Text(v <= 0.01 ? SV.t('loading') : '${SV.t('loading')} ${(v * 100).round()}٪', style: const TextStyle(color: Colors.white70, fontSize: 13.5)),
+            Text(v <= 0.01 ? SV.t('loading') : '${SV.t(v >= 1 ? 'preparing' : 'loading')} ${(v * 100).round()}٪', style: const TextStyle(color: Colors.white70, fontSize: 13.5)),
           ]),
         ),
       );
