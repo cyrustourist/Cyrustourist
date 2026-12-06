@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
@@ -13,7 +14,9 @@ const Color _gold = Color(0xffffd36a);
 
 /// نتیجهٔ صفحهٔ برش: بازهٔ انتخاب‌شده و گزینه‌های پیشرفته
 class StoryTrimResult {
-  const StoryTrimResult({required this.startMs, required this.endMs, required this.mute, required this.quality});
+  const StoryTrimResult({required this.startMs, required this.endMs, required this.mute, required this.quality, this.gif = false, this.sound = ''});
+  final bool gif; // حالت GIF: کوتاه، خیلی سبک
+  final String sound; // calm | happy | chime | '' (بی‌صدا)
   final int startMs;
   final int endMs;
   final bool mute;
@@ -51,6 +54,11 @@ class _StoryVideoTrimPageState extends State<StoryVideoTrimPage> {
   bool _mute = false;
   StoryQuality _q = StoryQuality.auto;
   List<Uint8List> _thumbs = const [];
+  bool _gif = false;
+  String _sound = '';
+  final AudioPlayer _ap = AudioPlayer();
+
+  int get _max => _gif ? (widget.maxMs < StoryVideoService.gifMaxMs ? widget.maxMs : StoryVideoService.gifMaxMs) : widget.maxMs;
 
   int get _minLen => _total < 1000 ? _total : 1000;
 
@@ -86,11 +94,15 @@ class _StoryVideoTrimPageState extends State<StoryVideoTrimPage> {
       _end = ini.endMs.clamp(_start, total).toInt();
       _mute = ini.mute;
       _q = ini.quality;
+      _gif = ini.gif;
+      _sound = ini.sound;
+      if (_gif && _end - _start > _max) _end = _start + _max;
     } else {
       _start = 0;
       _end = total < widget.maxMs ? total : widget.maxMs;
     }
     await c.setLooping(false);
+    if (_gif) await c.setVolume(0);
     await c.seekTo(Duration(milliseconds: _start));
     c.addListener(_tick);
     await c.play();
@@ -116,6 +128,7 @@ class _StoryVideoTrimPageState extends State<StoryVideoTrimPage> {
   void dispose() {
     _c?.removeListener(_tick);
     _c?.dispose();
+    _ap.dispose();
     super.dispose();
   }
 
@@ -126,7 +139,7 @@ class _StoryVideoTrimPageState extends State<StoryVideoTrimPage> {
   void _dragLeft(double dx, double k) {
     var s = _start + (dx / k).round();
     s = s.clamp(0, _end - _minLen).toInt();
-    if (_end - s > widget.maxMs) s = _end - widget.maxMs;
+    if (_end - s > _max) s = _end - _max;
     setState(() => _start = s);
     _seek(s);
   }
@@ -134,7 +147,7 @@ class _StoryVideoTrimPageState extends State<StoryVideoTrimPage> {
   void _dragRight(double dx, double k) {
     var e = _end + (dx / k).round();
     e = e.clamp(_start + _minLen, _total).toInt();
-    if (e - _start > widget.maxMs) e = _start + widget.maxMs;
+    if (e - _start > _max) e = _start + _max;
     setState(() => _end = e);
     _seek(e - 800 < _start ? _start : e - 800);
   }
@@ -163,7 +176,86 @@ class _StoryVideoTrimPageState extends State<StoryVideoTrimPage> {
 
   void _done() {
     _c?.pause();
-    Navigator.of(context).pop(StoryTrimResult(startMs: _start, endMs: _end, mute: _mute, quality: _q));
+    _stopSound();
+    Navigator.of(context).pop(StoryTrimResult(startMs: _start, endMs: _end, mute: _gif ? _sound.isEmpty : _mute, quality: _q, gif: _gif, sound: _gif ? _sound : ''));
+  }
+
+  Future<void> _stopSound() async {
+    try {
+      await _ap.stop();
+    } catch (_) {}
+  }
+
+  /// پیش‌شنیدن صدای انتخاب‌شده (حلقه‌ای)
+  Future<void> _setSound(String id) async {
+    setState(() => _sound = id);
+    try {
+      await _ap.stop();
+      if (id.isEmpty) return;
+      await _ap.setReleaseMode(ReleaseMode.loop);
+      await _ap.play(AssetSource('sounds/story_$id.m4a'), volume: 0.6);
+    } catch (_) {}
+  }
+
+  void _setGif(bool v) {
+    if (_gif == v) return;
+    setState(() {
+      _gif = v;
+      if (v && _end - _start > _max) _end = _start + _max;
+    });
+    _c?.setVolume(v || _mute ? 0 : 1);
+    if (!v) _stopSound();
+    if (v && _sound.isNotEmpty) _setSound(_sound);
+  }
+
+  Widget _modeSwitch() {
+    Widget seg(String label, bool sel, VoidCallback onTap) => Expanded(
+          child: GestureDetector(
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              decoration: BoxDecoration(color: sel ? _gold : _card, borderRadius: BorderRadius.circular(12), border: Border.all(color: _gold.withValues(alpha: 0.4))),
+              alignment: Alignment.center,
+              child: Text(label, style: TextStyle(color: sel ? const Color(0xff06121d) : Colors.white70, fontWeight: FontWeight.w900)),
+            ),
+          ),
+        );
+    return Row(children: [
+      seg(SV.t('mode_video'), !_gif, () => _setGif(false)),
+      const SizedBox(width: 10),
+      seg(SV.t('mode_gif'), _gif, () => _setGif(true)),
+    ]);
+  }
+
+  Widget _soundChip(String label, String id) {
+    final sel = _sound == id;
+    return ChoiceChip(
+      label: Text(label, style: TextStyle(color: sel ? const Color(0xff06121d) : Colors.white70, fontWeight: FontWeight.w700)),
+      selected: sel,
+      selectedColor: _gold,
+      backgroundColor: _card,
+      showCheckmark: false,
+      onSelected: (_) => _setSound(id),
+    );
+  }
+
+  Widget _gifPanel() {
+    final est = StoryVideoService.estimateBytes(_end - _start, _sound.isEmpty, StoryQuality.auto, StoryVideoService.gifTargetBytes);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(SV.t('gif_hint').replaceAll('{m}', '${(_max / 1000).round()}'), style: const TextStyle(color: Colors.white54, fontSize: 12.5)),
+      const SizedBox(height: 8),
+      Text(SV.t('sound'), style: const TextStyle(color: Colors.white70, fontSize: 13)),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, children: [
+        _soundChip(SV.t('s_none'), ''),
+        _soundChip(SV.t('s_calm'), 'calm'),
+        _soundChip(SV.t('s_happy'), 'happy'),
+        _soundChip(SV.t('s_chime'), 'chime'),
+      ]),
+      const SizedBox(height: 6),
+      Text(SV.t('est').replaceAll('{k}', '${(est / 1024).round()}'), style: const TextStyle(color: Colors.white54, fontSize: 12.5)),
+      const SizedBox(height: 10),
+    ]);
   }
 
   String _sec(int ms) => (ms / 1000).toStringAsFixed(1);
@@ -321,7 +413,7 @@ class _StoryVideoTrimPageState extends State<StoryVideoTrimPage> {
   Widget build(BuildContext context) {
     final c = _c;
     final dur = _end - _start;
-    final atMax = dur >= widget.maxMs - 50;
+    final atMax = dur >= _max - 50;
     return Directionality(
       textDirection: MenuLanguage.isRtl ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
@@ -355,16 +447,18 @@ class _StoryVideoTrimPageState extends State<StoryVideoTrimPage> {
                             ]),
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
+                        _modeSwitch(),
+                        const SizedBox(height: 10),
                         _strip(),
                         const SizedBox(height: 8),
                         Text(
-                          SV.t('trim_len').replaceAll('{s}', _sec(dur)).replaceAll('{m}', _sec(widget.maxMs)),
+                          SV.t('trim_len').replaceAll('{s}', _sec(dur)).replaceAll('{m}', _sec(_max)),
                           style: TextStyle(color: atMax ? _gold : Colors.white70, fontWeight: FontWeight.w800, fontSize: 13.5),
                         ),
                         const SizedBox(height: 2),
                         Text(SV.t('trim_hint'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white38, fontSize: 11.5)),
-                        _advanced(),
+                        if (_gif) _gifPanel() else _advanced(),
                         SizedBox(
                           width: double.infinity,
                           height: 48,
