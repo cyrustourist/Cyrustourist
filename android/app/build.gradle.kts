@@ -102,6 +102,11 @@ android {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+
+    // فشرده‌سازی ویدیوی استوری روی گوشی (HEVC)
+    implementation("androidx.media3:media3-transformer:1.5.1")
+    implementation("androidx.media3:media3-effect:1.5.1")
+    implementation("androidx.media3:media3-common:1.5.1")
 }
 
 // جستجو با تصویر (ML Kit) یک نسخه‌ی قدیمی firebase-iid با خود می‌آورد که
