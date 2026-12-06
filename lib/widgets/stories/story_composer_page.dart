@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/language/menu_translations.dart';
 import '../../core/language/new_texts.dart';
 import '../../services/story_service.dart';
+import '../../services/story_video_service.dart';
 import 'story_photo_editor_page.dart';
 
 const Color _bg = Color(0xff071722);
@@ -27,6 +29,9 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
   final _textCtrl = TextEditingController();
   final _capCtrl = TextEditingController();
   bool _isText = false;
+  bool _isVideo = false;
+  PreparedVideo? _video;
+  bool _preparing = false;
   int _bgIdx = 0;
   Uint8List? _bytes;
   bool _busy = false;
@@ -42,6 +47,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
 
   @override
   void dispose() {
+    StoryVideoService.discard(_video);
     _textCtrl.dispose();
     _capCtrl.dispose();
     super.dispose();
@@ -98,8 +104,60 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
     setState(() => _bytes = b);
   }
 
+  Future<void> _pickVideo(ImageSource src) async {
+    if (_preparing || _busy) return;
+    final maxMs = _me?.videoMaxMs ?? 15000;
+    try {
+      final f = await _picker.pickVideo(source: src, maxDuration: Duration(milliseconds: maxMs));
+      if (f == null) return;
+      setState(() => _preparing = true);
+      final v = await StoryVideoService.prepare(
+        f.path,
+        maxMs: maxMs,
+        ladder: _me?.videoLadder ?? const [],
+        fps: _me?.videoFps ?? 24,
+        targetBytes: _me?.videoTargetBytes ?? StoryVideoService.defaultMaxBytes,
+      );
+      if (!mounted) {
+        StoryVideoService.discard(v);
+        return;
+      }
+      setState(() => _preparing = false);
+      if (v == null) return _snack(SV.t('fail'));
+      StoryVideoService.discard(_video);
+      setState(() => _video = v);
+    } catch (_) {
+      if (mounted) setState(() => _preparing = false);
+      _snack(SV.t('fail'));
+    }
+  }
+
+  Future<void> _publishVideo() async {
+    final v = _video;
+    if (v == null) return _snack(NT.t('st_empty'));
+    setState(() => _busy = true);
+    final r = await StoryService.createVideo(
+      videoPath: v.path,
+      posterPath: v.posterPath,
+      durationMs: v.durationMs,
+      width: v.width,
+      height: v.height,
+      text: _capCtrl.text.trim(),
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (r.ok) {
+      StoryVideoService.discard(v);
+      _snack(NT.t('st_posted'));
+      Navigator.of(context).pop(true);
+    } else {
+      _snack(r.code == 'net' ? NT.t('g_net') : (r.message.isEmpty ? NT.t('g_fail') : r.message));
+    }
+  }
+
   Future<void> _publish() async {
-    if (_busy) return;
+    if (_busy || _preparing) return;
+    if (_isVideo) return _publishVideo();
     String b64 = '';
     if (_isText) {
       if (_textCtrl.text.trim().isEmpty) return _snack(NT.t('st_empty'));
@@ -198,6 +256,70 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
     ]);
   }
 
+  Widget _videoBody() {
+    final v = _video;
+    final maxS = ((_me?.videoMaxMs ?? 15000) / 1000).round();
+    return Column(children: [
+      Container(
+        height: 330,
+        width: double.infinity,
+        decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(16), border: Border.all(color: _gold.withValues(alpha: 0.25))),
+        clipBehavior: Clip.antiAlias,
+        child: _preparing
+            ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const CircularProgressIndicator(color: _gold),
+                const SizedBox(height: 14),
+                Text(SV.t('working'), style: const TextStyle(color: Colors.white70)),
+              ])
+            : v == null
+                ? const Center(child: Icon(Icons.videocam_rounded, color: _gold, size: 52))
+                : Stack(fit: StackFit.expand, children: [
+                    Image.file(File(v.posterPath), fit: BoxFit.contain),
+                    const Center(child: Icon(Icons.play_circle_fill_rounded, color: Colors.white70, size: 64)),
+                  ]),
+      ),
+      const SizedBox(height: 8),
+      Text(
+        v == null
+            ? SV.t('limit').replaceAll('{n}', '$maxS')
+            : SV.t('ready').replaceAll('{s}', (v.durationMs / 1000).toStringAsFixed(1)).replaceAll('{k}', '${(v.bytes / 1024).round()}'),
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: Colors.white60, fontSize: 12.5),
+      ),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: (_preparing || _busy) ? null : () => _pickVideo(ImageSource.camera),
+            icon: const Icon(Icons.videocam_rounded, color: _gold),
+            label: Text(SV.t('camera'), style: const TextStyle(color: _gold)),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: (_preparing || _busy) ? null : () => _pickVideo(ImageSource.gallery),
+            icon: const Icon(Icons.video_library_rounded, color: _gold),
+            label: Text(SV.t('gallery'), style: const TextStyle(color: _gold)),
+          ),
+        ),
+      ]),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _capCtrl,
+        maxLength: 120,
+        style: const TextStyle(color: Colors.white),
+        decoration: InputDecoration(
+          labelText: NT.t('st_caption'),
+          labelStyle: const TextStyle(color: Colors.white54),
+          counterStyle: const TextStyle(color: Colors.white38),
+          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: _gold.withValues(alpha: 0.3))),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _gold)),
+        ),
+      ),
+    ]);
+  }
+
   Widget _textBody() {
     final c = kStoryGradients[_bgIdx];
     return Column(children: [
@@ -263,12 +385,16 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
         body: SafeArea(
           child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
             Row(children: [
-              _tab(NT.t('st_photo'), !_isText, () => setState(() => _isText = false)),
+              _tab(NT.t('st_photo'), !_isText && !_isVideo, () => setState(() { _isText = false; _isVideo = false; })),
               const SizedBox(width: 10),
-              _tab(NT.t('st_text'), _isText, () => setState(() => _isText = true)),
+              if ((_me?.videoLimit ?? 0) > 0) ...[
+                _tab(SV.t('tab'), _isVideo, () => setState(() { _isText = false; _isVideo = true; })),
+                const SizedBox(width: 10),
+              ],
+              _tab(NT.t('st_text'), _isText, () => setState(() { _isText = true; _isVideo = false; })),
             ]),
             const SizedBox(height: 14),
-            if (_isText) _textBody() else _photoBody(),
+            if (_isText) _textBody() else if (_isVideo) _videoBody() else _photoBody(),
             const SizedBox(height: 10),
             Text(NT.t('st_expires'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, fontSize: 12)),
             if (_me != null && _me!.dailyLimit > 0)
@@ -280,12 +406,21 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
                   style: const TextStyle(color: _gold, fontSize: 12.5, fontWeight: FontWeight.w700),
                 ),
               ),
+            if (_isVideo && _me != null && _me!.videoLimit > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  SV.t('quota').replaceAll('{u}', '${_me!.videosToday}').replaceAll('{n}', '${_me!.videoLimit}'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: _gold, fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+              ),
             const SizedBox(height: 14),
             SizedBox(
               height: 50,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(backgroundColor: _gold, foregroundColor: const Color(0xff06121d), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                onPressed: _busy ? null : _publish,
+                onPressed: (_busy || _preparing) ? null : _publish,
                 child: _busy
                     ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: Color(0xff06121d)))
                     : Text(NT.t('st_publish'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
