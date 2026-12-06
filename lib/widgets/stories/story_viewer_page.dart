@@ -11,6 +11,9 @@ import 'story_video_player.dart';
 
 /// نمایش تمام‌صفحهٔ استوری‌ها (مثل واتساپ): نوار پیشرفت، لمس برای بعدی/قبلی، نگه‌داشتن برای توقف.
 /// وقتی استوری‌ای حذف شود، با نتیجهٔ true برمی‌گردد تا نوار بازخوانی شود.
+/// سهم عرض صفحه برای «قبلی» (از لبهٔ چپ)
+const double _kPrevZone = 0.33;
+
 class StoryViewerPage extends StatefulWidget {
   const StoryViewerPage({super.key, required this.groups, required this.initial});
 
@@ -79,9 +82,28 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
       _anim.duration = const Duration(seconds: 6);
       _anim.forward(from: 0);
     }
-    // ویدیوی استوری بعدیِ همین کاربر از قبل دانلود شود
-    if (_s + 1 < _group.stories.length && _group.stories[_s + 1].isVideo) {
-      StoryVideoCache.prefetch(_group.stories[_s + 1].id);
+    _prefetchAhead();
+  }
+
+  /// دو استوری بعدیِ همین کاربر (و اولین استوری کاربر بعدی) از قبل آماده شوند؛ بازشدن و رفت‌وبرگشت فوری می‌شود
+  void _prefetchAhead() {
+    final list = _group.stories;
+    for (var i = _s + 1; i <= _s + 2 && i < list.length; i++) {
+      _warm(list[i]);
+    }
+    if (_s + 1 >= list.length && _g + 1 < widget.groups.length) {
+      final next = widget.groups[_g + 1].stories;
+      if (next.isNotEmpty) _warm(next.first);
+    }
+  }
+
+  void _warm(Story st) {
+    if (st.isVideo) {
+      StoryVideoCache.prefetch(st.id);
+    } else if (!st.isText && st.hasImage) {
+      try {
+        precacheImage(NetworkImage(StoryService.imageUrl(st.id)), context);
+      } catch (_) {}
     }
   }
 
@@ -360,11 +382,22 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
       fit: StackFit.expand,
       children: [
         _content(st, active: gi == _g && si == _s),
-        // لمس: نیمهٔ شروع = قبلی، نیمهٔ پایان = بعدی
-        Row(children: [
-          Expanded(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: _prev, onLongPressStart: (_) => _pause(), onLongPressEnd: (_) => _resume())),
-          Expanded(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: _next, onLongPressStart: (_) => _pause(), onLongPressEnd: (_) => _resume())),
-        ]),
+        // لمس مثل واتساپ، مستقل از جهت زبان: سمت چپ صفحه = قبلی، بقیه = بعدی؛ نگه‌داشتن = توقف
+        Positioned.fill(
+          child: LayoutBuilder(builder: (c, bc) {
+            final w = bc.maxWidth;
+            Widget zone(VoidCallback onTap) => GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: onTap,
+                  onLongPressStart: (_) => _pause(),
+                  onLongPressEnd: (_) => _resume(),
+                );
+            return Stack(children: [
+              Positioned(left: 0, top: 0, bottom: 0, width: w * _kPrevZone, child: zone(_prev)),
+              Positioned(right: 0, top: 0, bottom: 0, width: w * (1 - _kPrevZone), child: zone(_next)),
+            ]);
+          }),
+        ),
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
