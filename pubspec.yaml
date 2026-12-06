@@ -2,7 +2,7 @@ name: cyrustourist_app3
 description: CyrusTourist base app - splash, home and tourist map.
 publish_to: "none"
 
-version: 7.1.105+6817
+version: 7.1.103+6815
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -91,3 +91,4 @@ flutter:
     - assets/poi/
     - assets/games/
     - assets/web/
+    - assets/sounds/
