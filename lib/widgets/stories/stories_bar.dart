@@ -6,6 +6,7 @@ import '../../core/language/menu_translations.dart';
 import '../../core/language/new_texts.dart';
 import '../../pages/profile/badge_page.dart';
 import '../../services/story_service.dart';
+import '../../services/story_video_service.dart';
 import '../../services/user_profile_service.dart';
 import 'story_composer_page.dart';
 import 'story_viewer_page.dart';
@@ -48,6 +49,25 @@ class _StoriesBarState extends State<StoriesBar> {
       _seen = results[2] as Set<int>;
       _profile = results[3] as UserProfile?;
     });
+    _warmVideos();
+  }
+
+  /// اولین ویدیوی ندیدهٔ دو نفر اول از قبل در کش گوشی دانلود می‌شود تا با لمس فوراً باز شود
+  void _warmVideos() {
+    final gs = _groups;
+    if (gs == null) return;
+    var n = 0;
+    for (final g in gs) {
+      if (g.mine) continue;
+      for (final st in g.stories) {
+        if (st.isVideo && !_seen.contains(st.id)) {
+          StoryVideoCache.prefetch(st.id);
+          n++;
+          break;
+        }
+      }
+      if (n >= 2) break;
+    }
   }
 
   List<Color> _ring(StoryGroup g) {
