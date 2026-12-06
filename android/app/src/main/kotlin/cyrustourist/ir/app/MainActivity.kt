@@ -239,6 +239,9 @@ class MainActivity : FlutterActivity() {
         // وای‌فای محلی بازی (QR برای آیفون)
         HotspotBridge(applicationContext).register(messenger)
 
+        // فشرده‌ساز ویدیوی استوری (HEVC، روی خود گوشی)
+        VideoCompressor(applicationContext).register(messenger)
+
         // قفل وای‌فای/CPU هنگام روشن‌بودن شبکه‌ی آفلاین
         MethodChannel(messenger, "cyrus/net").setMethodCallHandler { call, result ->
             when (call.method) {
