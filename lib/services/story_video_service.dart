@@ -47,6 +47,7 @@ class SV {
     's_happy': {'fa': 'شاد', 'en': 'Happy', 'ar': 'مرح', 'tr': 'Neşeli'},
     's_chime': {'fa': 'زنگوله', 'en': 'Chimes', 'ar': 'أجراس', 'tr': 'Çanlar'},
     'loading': {'fa': 'در حال بارگذاری ویدیو…', 'en': 'Loading video…', 'ar': 'جارٍ تحميل الفيديو…', 'tr': 'Video yükleniyor…'},
+    'preparing': {'fa': 'در حال آماده‌سازی پخش…', 'en': 'Preparing playback…', 'ar': 'جارٍ تجهيز التشغيل…', 'tr': 'Oynatma hazırlanıyor…'},
     'uploading': {'fa': 'در حال ارسال…', 'en': 'Uploading…', 'ar': 'جارٍ الإرسال…', 'tr': 'Yükleniyor…'},
     'processing': {'fa': 'در حال ثبت روی سرور…', 'en': 'Saving on the server…', 'ar': 'جارٍ الحفظ على الخادم…', 'tr': 'Sunucuda kaydediliyor…'},
     'play_fail': {'fa': 'پخش ویدیو ممکن نشد.', 'en': 'Could not play the video.', 'ar': 'تعذّر تشغيل الفيديو.', 'tr': 'Video oynatılamadı.'},
@@ -131,7 +132,7 @@ class StoryVideoService {
 
   /// حالت GIF: کوتاه، خیلی سبک
   static const int gifMaxMs = 6000;
-  static const int gifTargetBytes = 350000;
+  static const int gifTargetBytes = 450000;
   static const List<String> sounds = ['calm', 'happy', 'chime'];
 
   /// صدای پیش‌فرض از assets به فایل موقت کپی می‌شود (کدک بومی فقط مسیر فایل می‌گیرد)
@@ -206,6 +207,8 @@ class StoryVideoService {
     if (gif && maxSide > 360) maxSide = 360;
     var bps = videoBps(e - s, mute, quality, targetBytes);
     var cbr = true;
+    var sideCap = maxSide; // اگر انکودر بیت‌ریت را رعایت نکرد، ابعاد کم می‌شود
+    var curFps = fps;
 
     final tmp = await getTemporaryDirectory();
     final dir = Directory('${tmp.path}/story_prep');
@@ -216,7 +219,7 @@ class StoryVideoService {
 
     try {
       Map? done;
-      for (var attempt = 0; attempt < 4; attempt++) {
+      for (var attempt = 0; attempt < 6; attempt++) {
         try {
           final r = await _ch.invokeMethod<Map>('compress', {
             'input': inputPath,
@@ -224,12 +227,12 @@ class StoryVideoService {
             'startMs': s,
             'endMs': e,
             'maxMs': e - s,
-            'shortSide': _side(bps, maxSide, hevc),
+            'shortSide': _side(bps, sideCap, hevc),
             'bitrate': bps,
             'exact': true,
             'cbr': cbr,
             'audioBitrate': audioBps,
-            'fps': fps,
+            'fps': curFps,
             'mute': mute,
             if (soundPath != null) 'soundPath': soundPath,
           });
@@ -248,9 +251,16 @@ class StoryVideoService {
           }
           // بزرگ‌تر از سقف: بیت‌ریت را متناسب با اضافهٔ واقعی کم کن
           bps = (bps * (targetBytes * 0.9) / size).floor();
-          if (bps < 60000) {
-            lastError = 'too_big';
-            return null;
+          // انکودر بیت‌ریت را رعایت نکرد (به‌ویژه در GIF): ابعاد و نرخ فریم را هم کم کن و دوباره بزن
+          if (sideCap > 240) sideCap = (sideCap * 0.8).round().clamp(240, 720).toInt();
+          if (gif && curFps > 8) curFps = 8;
+          final minBps = gif ? 30000 : 60000;
+          if (bps < minBps) {
+            if (attempt >= 4) {
+              lastError = 'too_big';
+              return null;
+            }
+            bps = minBps;
           }
         } on PlatformException catch (ex) {
           lastDetail = '${ex.code}: ${ex.message ?? ''}';
