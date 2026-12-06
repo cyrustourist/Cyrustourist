@@ -209,6 +209,10 @@ class StoryVideoService {
     var cbr = true;
     var sideCap = maxSide; // اگر انکودر بیت‌ریت را رعایت نکرد، ابعاد کم می‌شود
     var curFps = fps;
+    // بسیاری از گوشی‌ها انکودر سخت‌افزاری دارند که بیت‌ریت کم را نادیده می‌گیرد و فایل چند مگابایتی می‌سازد
+    // (حتی برای ۱ ثانیه). در این حالت به انکودر نرم‌افزاری H.264 می‌رویم که بیت‌ریت را دقیق رعایت می‌کند.
+    var soft = false;
+    var useAvc = false;
 
     final tmp = await getTemporaryDirectory();
     final dir = Directory('${tmp.path}/story_prep');
@@ -217,9 +221,25 @@ class StoryVideoService {
     final out = '${dir.path}/v$stamp.mp4';
     final poster = '${dir.path}/p$stamp.jpg';
 
+    void switchToSoft() {
+      soft = true;
+      useAvc = true;
+      bps = (videoBps(e - s, mute, quality, targetBytes) * 0.9).floor();
+      if (sideCap > 480) sideCap = 480;
+    }
+
     try {
       Map? done;
-      for (var attempt = 0; attempt < 6; attempt++) {
+      for (var attempt = 0; attempt < 7; attempt++) {
+        if (attempt == 6 && !gif) {
+          // آخرین راه: بدون صدا، ابعاد کوچک، فریم کم (مثل حالت کم‌حجم واتساپ)
+          mute = true;
+          sideCap = 240;
+          curFps = 15;
+          if (!soft) soft = true;
+          useAvc = true;
+          bps = videoBps(e - s, true, StoryQuality.saver, targetBytes);
+        }
         try {
           final r = await _ch.invokeMethod<Map>('compress', {
             'input': inputPath,
@@ -227,13 +247,15 @@ class StoryVideoService {
             'startMs': s,
             'endMs': e,
             'maxMs': e - s,
-            'shortSide': _side(bps, sideCap, hevc),
+            'shortSide': _side(bps, sideCap, hevc && !useAvc),
             'bitrate': bps,
             'exact': true,
             'cbr': cbr,
             'audioBitrate': audioBps,
             'fps': curFps,
             'mute': mute,
+            'soft': soft,
+            'codec': useAvc ? 'avc' : 'auto',
             if (soundPath != null) 'soundPath': soundPath,
           });
           if (r == null) {
@@ -249,19 +271,19 @@ class StoryVideoService {
             done = r;
             break;
           }
-          // بزرگ‌تر از سقف: بیت‌ریت را متناسب با اضافهٔ واقعی کم کن
-          bps = (bps * (targetBytes * 0.9) / size).floor();
-          // انکودر بیت‌ریت را رعایت نکرد (به‌ویژه در GIF): ابعاد و نرخ فریم را هم کم کن و دوباره بزن
-          if (sideCap > 240) sideCap = (sideCap * 0.8).round().clamp(240, 720).toInt();
-          if (gif && curFps > 8) curFps = 8;
-          final minBps = gif ? 30000 : 60000;
-          if (bps < minBps) {
-            if (attempt >= 4) {
-              lastError = 'too_big';
-              return null;
-            }
-            bps = minBps;
+          final ratio = size / targetBytes;
+          if (!soft && (ratio > 1.3 || attempt >= 1)) {
+            // انکودر سخت‌افزاری بیت‌ریت را رعایت نکرد → انکودر نرم‌افزاری
+            switchToSoft();
+          } else {
+            // بزرگ‌تر از سقف: بیت‌ریت را متناسب با اضافهٔ واقعی کم کن
+            bps = (bps * (targetBytes * 0.88) / size).floor();
+            if (sideCap > 240) sideCap = (sideCap * 0.8).round().clamp(240, 720).toInt();
           }
+          if (gif && curFps > 8) curFps = 8;
+          if (!gif && attempt >= 3 && curFps > 18) curFps = 18;
+          final minBps = gif ? 30000 : 40000;
+          if (bps < minBps) bps = minBps;
         } on PlatformException catch (ex) {
           lastDetail = '${ex.code}: ${ex.message ?? ''}';
           if (soundPath != null) {
@@ -270,11 +292,16 @@ class StoryVideoService {
             mute = true;
             continue;
           }
-          if (attempt >= 1) {
+          if (!soft) {
+            // انکودر سخت‌افزاری خطا داد: انکودر نرم‌افزاری
+            switchToSoft();
+            continue;
+          }
+          if (attempt >= 4) {
             lastError = 'encode';
             return null;
           }
-          // تلاش دوم: حالت بیت‌ریت دیگر و کیفیت کمی کمتر
+          // تلاش بعدی: حالت بیت‌ریت دیگر و کیفیت کمی کمتر
           cbr = !cbr;
           bps = (bps * 0.85).floor();
         }
