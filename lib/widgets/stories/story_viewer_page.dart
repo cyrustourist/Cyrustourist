@@ -6,6 +6,8 @@ import '../../core/language/menu_translations.dart';
 import '../../core/language/new_texts.dart';
 import '../../services/story_service.dart';
 import '../linkified_text.dart';
+import '../../services/story_video_service.dart';
+import 'story_video_player.dart';
 
 /// نمایش تمام‌صفحهٔ استوری‌ها (مثل واتساپ): نوار پیشرفت، لمس برای بعدی/قبلی، نگه‌داشتن برای توقف.
 /// وقتی استوری‌ای حذف شود، با نتیجهٔ true برمی‌گردد تا نوار بازخوانی شود.
@@ -25,6 +27,8 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
   late int _g;
   int _s = 0;
   bool _changed = false;
+  final ValueNotifier<bool> _paused = ValueNotifier<bool>(false);
+  bool _videoPending = false; // ویدیو هنوز آماده نیست؛ نوار پیشرفت منتظر می‌ماند
 
   StoryGroup get _group => widget.groups[_g];
 
@@ -42,9 +46,21 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
 
   @override
   void dispose() {
+    _paused.dispose();
     _anim.dispose();
     _pc.dispose();
     super.dispose();
+  }
+
+  void _pause() {
+    _anim.stop();
+    _paused.value = true;
+  }
+
+  void _resume() {
+    if (_videoPending) return;
+    _paused.value = false;
+    _anim.forward();
   }
 
   void _start() {
@@ -52,6 +68,35 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
     final st = _group.stories[_s];
     StoryService.markSeen(st.id);
     if (!_group.mine) StoryService.view(st.id); // هر کاربر فقط یک بازدید
+    _paused.value = false;
+    if (st.isVideo) {
+      // مدت نوار = مدت واقعی ویدیو؛ تا آماده‌شدن فایل، نوار نمی‌رود
+      _videoPending = true;
+      _anim.stop();
+      _anim.value = 0;
+    } else {
+      _videoPending = false;
+      _anim.duration = const Duration(seconds: 6);
+      _anim.forward(from: 0);
+    }
+    // ویدیوی استوری بعدیِ همین کاربر از قبل دانلود شود
+    if (_s + 1 < _group.stories.length && _group.stories[_s + 1].isVideo) {
+      StoryVideoCache.prefetch(_group.stories[_s + 1].id);
+    }
+  }
+
+  void _videoReady(int id, Duration d) {
+    if (!mounted || _group.stories[_s].id != id) return;
+    _videoPending = false;
+    _anim.duration = d;
+    _paused.value = false;
+    _anim.forward(from: 0);
+  }
+
+  void _videoFailed(int id) {
+    if (!mounted || _group.stories[_s].id != id) return;
+    _videoPending = false;
+    _anim.duration = const Duration(seconds: 3);
     _anim.forward(from: 0);
   }
 
@@ -76,7 +121,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
   }
 
   Future<void> _report(Story st) async {
-    _anim.stop();
+    _pause();
     final reasons = <String, String>{
       'inappropriate': NT.t('r_inappropriate'),
       'spam': NT.t('r_spam'),
@@ -110,11 +155,11 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
       final msg = await StoryService.report(st.id, picked);
       if (mounted && msg.isNotEmpty) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
-    if (mounted) _anim.forward();
+    if (mounted) _resume();
   }
 
   Future<void> _showAudience(Story st) async {
-    _anim.stop();
+    _pause();
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -122,7 +167,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (c) => _AudienceSheet(storyId: st.id),
     );
-    if (mounted) _anim.forward();
+    if (mounted) _resume();
   }
 
   Widget _actions(StoryGroup g, Story st) {
@@ -198,7 +243,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
   }
 
   Future<void> _delete() async {
-    _anim.stop();
+    _pause();
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => Directionality(
@@ -215,7 +260,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
       ),
     );
     if (ok != true) {
-      _anim.forward();
+      _resume();
       return;
     }
     final id = _group.stories[_s].id;
@@ -231,7 +276,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
       setState(() => _s = _s.clamp(0, _group.stories.length - 1));
       _start();
     } else {
-      _anim.forward();
+      _resume();
     }
   }
 
@@ -248,7 +293,22 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
     return '${two(t.hour)}:${two(t.minute)}';
   }
 
-  Widget _content(Story st) {
+  Widget _content(Story st, {bool active = true}) {
+    if (st.isVideo) {
+      return Container(
+        color: Colors.black,
+        alignment: Alignment.center,
+        child: active
+            ? StoryVideoPlayer(
+                key: ValueKey('sv${st.id}'),
+                storyId: st.id,
+                paused: _paused,
+                onReady: (d) => _videoReady(st.id, d),
+                onError: () => _videoFailed(st.id),
+              )
+            : const Icon(Icons.play_circle_outline_rounded, color: Colors.white24, size: 64),
+      );
+    }
     if (st.isText) {
       final c = kStoryGradients[st.bg.clamp(0, kStoryGradients.length - 1)];
       return Container(
@@ -263,7 +323,8 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
         ),
       );
     }
-    return Container(
+    final unknown = !st.isKnown;
+    final img = Container(
       color: Colors.black,
       alignment: Alignment.center,
       child: Image.network(
@@ -275,6 +336,19 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
         errorBuilder: (c, e, s) => const Center(child: Icon(Icons.broken_image_rounded, color: Colors.white38, size: 48)),
       ),
     );
+    if (!unknown) return img;
+    return Stack(fit: StackFit.expand, children: [
+      img,
+      Align(
+        alignment: Alignment.bottomCenter,
+        child: Container(
+          width: double.infinity,
+          color: Colors.black54,
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+          child: Text(SV.t('update'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+        ),
+      ),
+    ]);
   }
 
   Widget _page(int gi) {
@@ -285,11 +359,11 @@ class _StoryViewerPageState extends State<StoryViewerPage> with SingleTickerProv
     return Stack(
       fit: StackFit.expand,
       children: [
-        _content(st),
+        _content(st, active: gi == _g && si == _s),
         // لمس: نیمهٔ شروع = قبلی، نیمهٔ پایان = بعدی
         Row(children: [
-          Expanded(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: _prev, onLongPressStart: (_) => _anim.stop(), onLongPressEnd: (_) => _anim.forward())),
-          Expanded(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: _next, onLongPressStart: (_) => _anim.stop(), onLongPressEnd: (_) => _anim.forward())),
+          Expanded(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: _prev, onLongPressStart: (_) => _pause(), onLongPressEnd: (_) => _resume())),
+          Expanded(child: GestureDetector(behavior: HitTestBehavior.translucent, onTap: _next, onLongPressStart: (_) => _pause(), onLongPressEnd: (_) => _resume())),
         ]),
         SafeArea(
           child: Padding(
