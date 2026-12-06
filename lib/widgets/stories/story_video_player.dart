@@ -53,6 +53,11 @@ class _StoryVideoPlayerState extends State<StoryVideoPlayer> {
     var d = c.value.duration;
     if (d < const Duration(seconds: 1)) d = const Duration(seconds: 1);
     if (d > const Duration(seconds: 20)) d = const Duration(seconds: 20);
+    // GIF/ویدیوی خیلی کوتاه: تکرار شود و حداقل ۴ ثانیه نمایش داده شود
+    if (d < const Duration(seconds: 4)) {
+      await c.setLooping(true);
+      d = const Duration(seconds: 4);
+    }
     widget.onReady(d);
     _sync();
   }
@@ -93,7 +98,23 @@ class _StoryVideoPlayerState extends State<StoryVideoPlayer> {
     }
     final c = _c;
     if (!_ready || c == null) {
-      return const Center(child: CircularProgressIndicator(color: Color(0xffffd36a)));
+      final pn = StoryVideoCache.progressOf(widget.storyId);
+      return Container(
+        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xff0b2a3a), Color(0xff050d14)])),
+        alignment: Alignment.center,
+        child: ValueListenableBuilder<double>(
+          valueListenable: pn,
+          builder: (context, v, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(
+              width: 64,
+              height: 64,
+              child: CircularProgressIndicator(value: v <= 0.01 ? null : v, strokeWidth: 4, color: const Color(0xffffd36a), backgroundColor: Colors.white12),
+            ),
+            const SizedBox(height: 14),
+            Text(v <= 0.01 ? SV.t('loading') : '${SV.t('loading')} ${(v * 100).round()}٪', style: const TextStyle(color: Colors.white70, fontSize: 13.5)),
+          ]),
+        ),
+      );
     }
     return Center(
       child: AspectRatio(aspectRatio: c.value.aspectRatio == 0 ? 9 / 16 : c.value.aspectRatio, child: VideoPlayer(c)),
