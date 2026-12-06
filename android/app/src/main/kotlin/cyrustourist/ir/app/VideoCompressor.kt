@@ -55,6 +55,8 @@ class VideoCompressor(private val ctx: Context) {
             when (call.method) {
                 "compress" -> compress(call, result)
                 "poster" -> poster(call, result)
+                "probe" -> probeCall(call, result)
+                "thumbs" -> thumbs(call, result)
                 "cancel" -> {
                     try { current?.cancel() } catch (_: Throwable) {}
                     result.success(true)
@@ -94,6 +96,50 @@ class VideoCompressor(private val ctx: Context) {
         }
     }
 
+    /** اطلاعات ویدیو برای صفحهٔ برش */
+    private fun probeCall(call: MethodCall, result: MethodChannel.Result) {
+        val input = call.argument<String>("input") ?: return result.error("args", "input", null)
+        val m = probe(input) ?: return result.error("probe", "cannot read video", null)
+        result.success(mapOf("durationMs" to m.durMs, "width" to m.w, "height" to m.h, "hevc" to hasHevcEncoder()))
+    }
+
+    /** فریم‌های کوچک برای نوار فیلم (برش ویدیو) */
+    private fun thumbs(call: MethodCall, result: MethodChannel.Result) {
+        val input = call.argument<String>("input") ?: return result.error("args", "input", null)
+        val count = (call.argument<Number>("count") ?: 8).toInt().coerceIn(1, 20)
+        val width = (call.argument<Number>("width") ?: 160).toInt()
+        Thread {
+            val out = ArrayList<ByteArray>()
+            val r = MediaMetadataRetriever()
+            try {
+                r.setDataSource(input)
+                val dur = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                for (i in 0 until count) {
+                    val tMs = dur * i / count + dur / (count * 2)
+                    var bytes = ByteArray(0)
+                    try {
+                        val fr = r.getFrameAtTime(tMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        if (fr != null) {
+                            val tw = min(width, fr.width)
+                            val th = max(1, (tw * fr.height.toFloat() / fr.width.toFloat()).roundToInt())
+                            val sc = Bitmap.createScaledBitmap(fr, tw, th, true)
+                            val bos = ByteArrayOutputStream()
+                            sc.compress(Bitmap.CompressFormat.JPEG, 60, bos)
+                            bytes = bos.toByteArray()
+                            if (sc !== fr) fr.recycle()
+                            sc.recycle()
+                        }
+                    } catch (_: Throwable) {}
+                    out.add(bytes)
+                }
+            } catch (_: Throwable) {
+            } finally {
+                try { r.release() } catch (_: Throwable) {}
+            }
+            main.post { result.success(out) }
+        }.start()
+    }
+
     private fun even(v: Double): Int = max(2, (v / 2.0).roundToInt() * 2)
 
     private fun compress(call: MethodCall, result: MethodChannel.Result) {
@@ -105,11 +151,16 @@ class VideoCompressor(private val ctx: Context) {
         val baseBitrate = (call.argument<Number>("bitrate") ?: 380000).toInt()
         val fps = (call.argument<Number>("fps") ?: 24).toFloat()
         val mute = call.argument<Boolean>("mute") ?: false
+        val startMs = (call.argument<Number>("startMs") ?: 0).toLong().coerceAtLeast(0L)
+        val endArg = call.argument<Number>("endMs")?.toLong()
+        val exact = call.argument<Boolean>("exact") ?: false   // true = بیت‌ریت همان مقدار داده‌شده (بدون ضریب H.264)
+        val cbr = call.argument<Boolean>("cbr") ?: true        // CBR: انکودر سخت‌افزاری بیت‌ریت را بهتر رعایت می‌کند
+        val audioBitrate = (call.argument<Number>("audioBitrate") ?: 48000).toInt()
 
         val meta = probe(input) ?: return result.error("probe", "cannot read video", null)
         val hevc = hasHevcEncoder()
         // H.264 برای همان کیفیت حدود ۴۰–۵۰٪ بیت‌ریت بیشتری می‌خواهد
-        val bitrate = if (hevc) baseBitrate else (baseBitrate * 1.5).toInt()
+        val bitrate = if (exact || hevc) baseBitrate else (baseBitrate * 1.5).toInt()
 
         try { File(output).delete() } catch (_: Throwable) {}
 
@@ -121,9 +172,11 @@ class VideoCompressor(private val ctx: Context) {
         }
 
         val mediaBuilder = MediaItem.Builder().setUri(Uri.fromFile(File(input)))
-        if (meta.durMs > maxMs) {
+        // برش: از startMs تا endMs (حداکثر maxMs)
+        val endMs = min(if (meta.durMs > 0) meta.durMs else Long.MAX_VALUE, min(endArg ?: (startMs + maxMs), startMs + maxMs))
+        if (meta.durMs > 0 && (startMs > 0 || endMs < meta.durMs)) {
             mediaBuilder.setClippingConfiguration(
-                MediaItem.ClippingConfiguration.Builder().setStartPositionMs(0).setEndPositionMs(maxMs).build()
+                MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).setEndPositionMs(endMs).build()
             )
         }
         val edited = EditedMediaItem.Builder(mediaBuilder.build())
@@ -135,11 +188,11 @@ class VideoCompressor(private val ctx: Context) {
             .setRequestedVideoEncoderSettings(
                 VideoEncoderSettings.Builder()
                     .setBitrate(bitrate)
-                    .setBitrateMode(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+                    .setBitrateMode(if (cbr) MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_CBR else MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
                     .setiFrameIntervalSeconds(2f)
                     .build()
             )
-            .setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(48000).build())
+            .setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(audioBitrate).build())
             .setEnableFallback(true)
             .build()
 
@@ -166,7 +219,7 @@ class VideoCompressor(private val ctx: Context) {
                                     mapOf(
                                         "path" to output,
                                         "size" to f.length(),
-                                        "durationMs" to (om?.durMs ?: min(meta.durMs, maxMs)),
+                                        "durationMs" to (om?.durMs ?: (endMs - startMs).coerceAtLeast(0L)),
                                         "width" to (om?.w ?: 0),
                                         "height" to (om?.h ?: 0),
                                         "codec" to (if (hevc) "hevc" else "avc")
