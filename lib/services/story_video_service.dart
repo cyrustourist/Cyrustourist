@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -37,6 +38,17 @@ class SV {
     'edit_video': {'fa': 'برش و تنظیمات ویدیو', 'en': 'Trim & video options', 'ar': 'قصّ وإعدادات الفيديو', 'tr': 'Kırp ve video ayarları'},
     'fail_big': {'fa': 'حجم ویدیو بعد از فشرده‌سازی هنوز زیاد است. بازهٔ کوتاه‌تری انتخاب کنید یا حالت «کم‌حجم» را بزنید.', 'en': 'The video is still too large after compression. Pick a shorter part or use “Small file”.', 'ar': 'الفيديو لا يزال كبيرًا بعد الضغط. اختر جزءًا أقصر أو «حجم صغير».', 'tr': 'Video sıkıştırmadan sonra hâlâ büyük. Daha kısa bir bölüm seçin veya “Küçük dosya”yı kullanın.'},
     'fail_enc': {'fa': 'گوشی نتوانست این ویدیو را فشرده کند. ویدیوی دیگری امتحان کنید.', 'en': 'This phone could not compress the video. Try another one.', 'ar': 'تعذّر على الهاتف ضغط الفيديو. جرّب فيديو آخر.', 'tr': 'Telefon videoyu sıkıştıramadı. Başka bir video deneyin.'},
+    'mode_video': {'fa': 'ویدیو', 'en': 'Video', 'ar': 'فيديو', 'tr': 'Video'},
+    'mode_gif': {'fa': 'GIF', 'en': 'GIF', 'ar': 'GIF', 'tr': 'GIF'},
+    'gif_hint': {'fa': 'GIF: کوتاه (حداکثر {m} ثانیه)، خیلی سبک، بدون صدای اصلی؛ می‌توانید یک صدای سبک بگذارید.', 'en': 'GIF: short (max {m} s), very light, original sound removed; you can add a light sound.', 'ar': 'GIF: قصير (حتى {m} ثوانٍ)، خفيف جدًا، بدون الصوت الأصلي؛ يمكنك إضافة صوت خفيف.', 'tr': 'GIF: kısa (en çok {m} sn), çok hafif, orijinal ses yok; hafif bir ses ekleyebilirsiniz.'},
+    'sound': {'fa': 'صدای زمینه', 'en': 'Background sound', 'ar': 'صوت الخلفية', 'tr': 'Arka plan sesi'},
+    's_none': {'fa': 'بی‌صدا', 'en': 'Silent', 'ar': 'بدون صوت', 'tr': 'Sessiz'},
+    's_calm': {'fa': 'آرام', 'en': 'Calm', 'ar': 'هادئ', 'tr': 'Sakin'},
+    's_happy': {'fa': 'شاد', 'en': 'Happy', 'ar': 'مرح', 'tr': 'Neşeli'},
+    's_chime': {'fa': 'زنگوله', 'en': 'Chimes', 'ar': 'أجراس', 'tr': 'Çanlar'},
+    'loading': {'fa': 'در حال بارگذاری ویدیو…', 'en': 'Loading video…', 'ar': 'جارٍ تحميل الفيديو…', 'tr': 'Video yükleniyor…'},
+    'uploading': {'fa': 'در حال ارسال…', 'en': 'Uploading…', 'ar': 'جارٍ الإرسال…', 'tr': 'Yükleniyor…'},
+    'processing': {'fa': 'در حال ثبت روی سرور…', 'en': 'Saving on the server…', 'ar': 'جارٍ الحفظ على الخادم…', 'tr': 'Sunucuda kaydediliyor…'},
     'play_fail': {'fa': 'پخش ویدیو ممکن نشد.', 'en': 'Could not play the video.', 'ar': 'تعذّر تشغيل الفيديو.', 'tr': 'Video oynatılamadı.'},
   };
 
@@ -117,6 +129,25 @@ class StoryVideoService {
     return (bytes * 8 / durS).floor().clamp(60000, 1500000).toInt();
   }
 
+  /// حالت GIF: کوتاه، خیلی سبک
+  static const int gifMaxMs = 6000;
+  static const int gifTargetBytes = 350000;
+  static const List<String> sounds = ['calm', 'happy', 'chime'];
+
+  /// صدای پیش‌فرض از assets به فایل موقت کپی می‌شود (کدک بومی فقط مسیر فایل می‌گیرد)
+  static Future<String?> _soundFile(String id) async {
+    if (id.isEmpty) return null;
+    try {
+      final data = await rootBundle.load('assets/sounds/story_$id.m4a');
+      final tmp = await getTemporaryDirectory();
+      final f = File('${tmp.path}/story_sound_$id.m4a');
+      await f.writeAsBytes(data.buffer.asUint8List(), flush: true);
+      return f.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// حجم تقریبی خروجی برای نمایش در صفحهٔ برش
   static int estimateBytes(int durMs, bool mute, StoryQuality q, int targetBytes) {
     final durS = (durMs < 1000 ? 1000 : durMs) / 1000.0;
@@ -143,9 +174,20 @@ class StoryVideoService {
     int fps = 24,
     int targetBytes = defaultMaxBytes,
     StoryQuality quality = StoryQuality.auto,
+    bool gif = false,
+    String sound = '',
   }) async {
     lastError = '';
     lastDetail = '';
+    if (gif) {
+      // GIF: کوتاه، ۱۲ فریم، ضلع کوتاه ≤ ۳۶۰، صدای اصلی حذف (یا فقط صدای سبک پیش‌فرض)
+      if (maxMs > gifMaxMs) maxMs = gifMaxMs;
+      if (targetBytes > gifTargetBytes) targetBytes = gifTargetBytes;
+      fps = 12;
+      mute = sound.isEmpty;
+    }
+    String? soundPath = gif ? await _soundFile(sound) : null;
+    if (gif && sound.isNotEmpty && soundPath == null) mute = true;
     final info = await probe(inputPath);
     final total = info?.durationMs ?? 0;
     final s = startMs < 0 ? 0 : startMs;
@@ -161,6 +203,7 @@ class StoryVideoService {
     if (ladder.isNotEmpty) {
       maxSide = ladder.map((x) => x[0]).reduce((a, b) => a > b ? a : b);
     }
+    if (gif && maxSide > 360) maxSide = 360;
     var bps = videoBps(e - s, mute, quality, targetBytes);
     var cbr = true;
 
@@ -188,6 +231,7 @@ class StoryVideoService {
             'audioBitrate': audioBps,
             'fps': fps,
             'mute': mute,
+            if (soundPath != null) 'soundPath': soundPath,
           });
           if (r == null) {
             lastError = 'encode';
@@ -210,6 +254,12 @@ class StoryVideoService {
           }
         } on PlatformException catch (ex) {
           lastDetail = '${ex.code}: ${ex.message ?? ''}';
+          if (soundPath != null) {
+            // ترکیب صدا روی این گوشی نشد: بدون صدا ادامه بده
+            soundPath = null;
+            mute = true;
+            continue;
+          }
           if (attempt >= 1) {
             lastError = 'encode';
             return null;
@@ -280,6 +330,10 @@ class StoryVideoCache {
   StoryVideoCache._();
 
   static final Map<int, Future<File?>> _inflight = {};
+
+  /// پیشرفت دانلود هر ویدیو (۰ تا ۱)؛ صفحهٔ پخش به‌جای صفحهٔ سیاه درصد را نشان می‌دهد
+  static final Map<int, ValueNotifier<double>> progress = {};
+  static ValueNotifier<double> progressOf(int id) => progress.putIfAbsent(id, () => ValueNotifier<double>(0));
   static bool _pruned = false;
 
   static Future<Directory> _dir() async {
@@ -313,6 +367,8 @@ class StoryVideoCache {
     } catch (_) {}
   }
 
+  static Uint8List _decodeB64(Uint8List text) => base64Decode(utf8.decode(text).trim());
+
   static Future<File?> _fetch(int id) async {
     final d = await _dir();
     unawaited(_prune(d));
@@ -331,14 +387,22 @@ class StoryVideoCache {
       }
       // سرور متن base64 می‌دهد؛ دیکد اینجا (روی گوشی) انجام می‌شود
       final b = BytesBuilder(copy: false);
+      final total = res.contentLength; // ممکن است -1 باشد
+      final pn = progressOf(id);
       await for (final chunk in res.timeout(const Duration(seconds: 20))) {
         b.add(chunk);
         if (b.length > 2000000) throw const FormatException('too big');
+        // اگر طول معلوم نبود، برآورد بر اساس حجم معمول (~۱.۲ مگابایت)
+        final denom = total > 0 ? total : 1200000;
+        final v = b.length / denom;
+        pn.value = v > 0.97 ? 0.97 : v;
       }
-      final raw = base64Decode(utf8.decode(b.takeBytes()).trim());
+      // رمزگشایی base64 روی ایزوله‌ی جدا تا UI نپرد
+      final raw = await compute(_decodeB64, b.takeBytes());
       if (raw.length < 2000) return null;
       await part.writeAsBytes(raw, flush: true);
       await part.rename(file.path);
+      progressOf(id).value = 1;
       return file;
     } catch (_) {
       try {
