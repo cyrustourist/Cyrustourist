@@ -435,7 +435,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
                         backgroundColor: Colors.white12,
                       ),
                     ),
-                    if (!done) Text('${(v * 100).round()}٪', style: const TextStyle(color: _gold, fontSize: 26, fontWeight: FontWeight.w900)),
+                    Text('${done ? 100 : (v * 100).round()}٪', style: const TextStyle(color: _gold, fontSize: 26, fontWeight: FontWeight.w900)),
                   ]),
                 ),
                 const SizedBox(height: 18),
