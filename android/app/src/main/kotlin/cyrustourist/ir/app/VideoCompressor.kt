@@ -23,6 +23,7 @@ import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -156,6 +157,8 @@ class VideoCompressor(private val ctx: Context) {
         val exact = call.argument<Boolean>("exact") ?: false   // true = بیت‌ریت همان مقدار داده‌شده (بدون ضریب H.264)
         val cbr = call.argument<Boolean>("cbr") ?: true        // CBR: انکودر سخت‌افزاری بیت‌ریت را بهتر رعایت می‌کند
         val audioBitrate = (call.argument<Number>("audioBitrate") ?: 48000).toInt()
+        // GIF: صدای اصلی حذف و یک صدای سبک پیش‌فرض (حلقه‌ای) زیر ویدیو گذاشته می‌شود
+        val soundPath = call.argument<String>("soundPath")?.takeIf { it.isNotBlank() && File(it).exists() }
 
         val meta = probe(input) ?: return result.error("probe", "cannot read video", null)
         val hevc = hasHevcEncoder()
@@ -180,7 +183,7 @@ class VideoCompressor(private val ctx: Context) {
             )
         }
         val edited = EditedMediaItem.Builder(mediaBuilder.build())
-            .setRemoveAudio(mute)
+            .setRemoveAudio(mute || soundPath != null)
             .setEffects(Effects(emptyList<AudioProcessor>(), effects))
             .build()
 
@@ -234,7 +237,14 @@ class VideoCompressor(private val ctx: Context) {
                     })
                     .build()
                 current = transformer
-                transformer.start(edited, output)
+                if (soundPath != null) {
+                    val audioItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(File(soundPath)))).build()
+                    val videoSeq = EditedMediaItemSequence.Builder(edited).build()
+                    val audioSeq = EditedMediaItemSequence.Builder(audioItem).setIsLooping(true).build()
+                    transformer.start(Composition.Builder(listOf(videoSeq, audioSeq)).build(), output)
+                } else {
+                    transformer.start(edited, output)
+                }
             } catch (t: Throwable) {
                 answer { result.error("compress_failed", t.message ?: t.javaClass.simpleName, null) }
             }
