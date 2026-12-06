@@ -16,6 +16,10 @@ import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.SonicAudioProcessor
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo as ExoCodecInfo
+import androidx.media3.transformer.EncoderSelector
+import com.google.common.collect.ImmutableList
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.Presentation
@@ -161,7 +165,9 @@ class VideoCompressor(private val ctx: Context) {
         val soundPath = call.argument<String>("soundPath")?.takeIf { it.isNotBlank() && File(it).exists() }
 
         val meta = probe(input) ?: return result.error("probe", "cannot read video", null)
-        val hevc = hasHevcEncoder()
+        val soft = call.argument<Boolean>("soft") ?: false      // انکودر نرم‌افزاری (بیت‌ریت را دقیق رعایت می‌کند)
+        val codec = call.argument<String>("codec") ?: "auto"    // auto | avc
+        val hevc = hasHevcEncoder() && codec != "avc"
         // H.264 برای همان کیفیت حدود ۴۰–۵۰٪ بیت‌ریت بیشتری می‌خواهد
         val bitrate = if (exact || hevc) baseBitrate else (baseBitrate * 1.5).toInt()
 
@@ -182,12 +188,28 @@ class VideoCompressor(private val ctx: Context) {
                 MediaItem.ClippingConfiguration.Builder().setStartPositionMs(startMs).setEndPositionMs(endMs).build()
             )
         }
+        // بدون این، صدای AAC اصلی گوشی (۱۲۸ تا ۲۵۶ کیلوبیت) بدون فشرده‌سازی مجدد کپی می‌شود و حجم را بالا می‌برد.
+        // تغییر نرخ نمونه‌برداری، انکودر AAC را مجبور به فشرده‌سازی دوباره با audioBitrate می‌کند.
+        val audioProcs = ArrayList<AudioProcessor>()
+        if (!mute && soundPath == null) {
+            audioProcs.add(SonicAudioProcessor().apply { setOutputSampleRateHz(24000) })
+        }
         val edited = EditedMediaItem.Builder(mediaBuilder.build())
             .setRemoveAudio(mute || soundPath != null)
-            .setEffects(Effects(emptyList<AudioProcessor>(), effects))
+            .setEffects(Effects(audioProcs, effects))
             .build()
 
-        val encoderFactory = DefaultEncoderFactory.Builder(ctx)
+        // انکودرهای نرم‌افزاری (c2.android / OMX.google) اول می‌آیند
+        val softFirst = object : EncoderSelector {
+            override fun selectEncoderInfos(mimeType: String): ImmutableList<ExoCodecInfo> {
+                val all = EncoderSelector.DEFAULT.selectEncoderInfos(mimeType)
+                val sw = all.filter { it.name.startsWith("c2.android.") || it.name.startsWith("OMX.google.") }
+                return ImmutableList.copyOf(sw + all.filter { !sw.contains(it) })
+            }
+        }
+        val encoderFactoryBuilder = DefaultEncoderFactory.Builder(ctx)
+        if (soft) encoderFactoryBuilder.setVideoEncoderSelector(softFirst)
+        val encoderFactory = encoderFactoryBuilder
             .setRequestedVideoEncoderSettings(
                 VideoEncoderSettings.Builder()
                     .setBitrate(bitrate)
