@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
@@ -22,6 +23,20 @@ class SV {
     'quota': {'fa': 'ویدیوی امروز {u} از {n}', 'en': 'Videos today {u} of {n}', 'ar': 'فيديوهات اليوم {u} من {n}', 'tr': 'Bugün {u} / {n} video'},
     'limit': {'fa': 'حداکثر {n} ثانیه؛ ویدیو روی گوشی شما کم‌حجم می‌شود.', 'en': 'Up to {n} seconds; the video is shrunk on your phone.', 'ar': 'حتى {n} ثانية؛ يُصغَّر الفيديو على هاتفك.', 'tr': 'En çok {n} sn; video telefonunuzda küçültülür.'},
     'update': {'fa': 'این نوع استوری در نسخه‌ی شما پشتیبانی نمی‌شود؛ برنامه را بروزرسانی کنید.', 'en': 'This story type is not supported in your version; please update the app.', 'ar': 'هذا النوع من القصص غير مدعوم في نسختك؛ حدّث التطبيق.', 'tr': 'Bu hikaye türü sürümünüzde desteklenmiyor; lütfen uygulamayı güncelleyin.'},
+    'trim_title': {'fa': 'برش ویدیو', 'en': 'Trim video', 'ar': 'قصّ الفيديو', 'tr': 'Videoyu kırp'},
+    'trim_ok': {'fa': 'تأیید', 'en': 'Done', 'ar': 'تم', 'tr': 'Tamam'},
+    'trim_len': {'fa': 'مدت انتخاب‌شده: {s} از حداکثر {m} ثانیه', 'en': 'Selected: {s} s of max {m} s', 'ar': 'المدة المحددة: {s} من {m} ثانية', 'tr': 'Seçilen: {s} / en çok {m} sn'},
+    'trim_hint': {'fa': 'دستگیره‌های دو طرف را بکشید؛ وسط نوار را بکشید تا بازه جابه‌جا شود.', 'en': 'Drag the side handles; drag the middle to move the window.', 'ar': 'اسحب المقبضين، واسحب الوسط لتحريك المقطع.', 'tr': 'Kenar tutamaçlarını sürükleyin; ortadan kaydırın.'},
+    'advanced': {'fa': 'گزینه‌های پیشرفته', 'en': 'Advanced options', 'ar': 'خيارات متقدمة', 'tr': 'Gelişmiş seçenekler'},
+    'mute': {'fa': 'بدون صدا (کم‌حجم‌تر)', 'en': 'No sound (smaller)', 'ar': 'بدون صوت (أصغر)', 'tr': 'Sessiz (daha küçük)'},
+    'quality': {'fa': 'کیفیت / حجم', 'en': 'Quality / size', 'ar': 'الجودة / الحجم', 'tr': 'Kalite / boyut'},
+    'q_auto': {'fa': 'خودکار', 'en': 'Auto', 'ar': 'تلقائي', 'tr': 'Otomatik'},
+    'q_high': {'fa': 'کیفیت بالا', 'en': 'High quality', 'ar': 'جودة عالية', 'tr': 'Yüksek kalite'},
+    'q_saver': {'fa': 'کم‌حجم', 'en': 'Small file', 'ar': 'حجم صغير', 'tr': 'Küçük dosya'},
+    'est': {'fa': 'حجم تقریبی بعد از فشرده‌سازی: {k} کیلوبایت', 'en': 'Approx. size after compression: {k} KB', 'ar': 'الحجم التقريبي بعد الضغط: {k} كيلوبايت', 'tr': 'Sıkıştırma sonrası yaklaşık boyut: {k} KB'},
+    'edit_video': {'fa': 'برش و تنظیمات ویدیو', 'en': 'Trim & video options', 'ar': 'قصّ وإعدادات الفيديو', 'tr': 'Kırp ve video ayarları'},
+    'fail_big': {'fa': 'حجم ویدیو بعد از فشرده‌سازی هنوز زیاد است. بازهٔ کوتاه‌تری انتخاب کنید یا حالت «کم‌حجم» را بزنید.', 'en': 'The video is still too large after compression. Pick a shorter part or use “Small file”.', 'ar': 'الفيديو لا يزال كبيرًا بعد الضغط. اختر جزءًا أقصر أو «حجم صغير».', 'tr': 'Video sıkıştırmadan sonra hâlâ büyük. Daha kısa bir bölüm seçin veya “Küçük dosya”yı kullanın.'},
+    'fail_enc': {'fa': 'گوشی نتوانست این ویدیو را فشرده کند. ویدیوی دیگری امتحان کنید.', 'en': 'This phone could not compress the video. Try another one.', 'ar': 'تعذّر على الهاتف ضغط الفيديو. جرّب فيديو آخر.', 'tr': 'Telefon videoyu sıkıştıramadı. Başka bir video deneyin.'},
     'play_fail': {'fa': 'پخش ویدیو ممکن نشد.', 'en': 'Could not play the video.', 'ar': 'تعذّر تشغيل الفيديو.', 'tr': 'Video oynatılamadı.'},
   };
 
@@ -42,6 +57,17 @@ class PreparedVideo {
   final int height;
 }
 
+class VideoProbe {
+  const VideoProbe({required this.durationMs, required this.width, required this.height, required this.hevc});
+  final int durationMs;
+  final int width;
+  final int height;
+  final bool hevc;
+}
+
+/// کیفیت/حجم استوری ویدیویی (گزینهٔ پیشرفته)
+enum StoryQuality { auto, high, saver }
+
 /// آماده‌سازی ویدیو روی گوشی: برش، کوچک‌کردن، HEVC کم‌بیت‌ریت و پوستر برای اپ‌های قدیمی.
 class StoryVideoService {
   StoryVideoService._();
@@ -51,48 +77,152 @@ class StoryVideoService {
   /// سقف حجم سمت اپ (سرور سقف سخت ۱۰۰۰۰۰۰ بایت دارد)
   static const int defaultMaxBytes = 900000;
 
-  /// (ضلع کوتاه‌تر، بیت‌ریت): اگر فایل بزرگ بود با پله‌ی بعدی دوباره امتحان می‌شود
-  static const List<List<int>> _defaultLadder = [
-    [540, 380000],
-    [480, 280000],
-    [360, 200000],
-  ];
+  /// صدای کم‌حجم (AAC، ۳۲ کیلوبیت‌برثانیه)
+  static const int audioBps = 32000;
 
-  /// پروفایل (پله‌ها، fps، سقف حجم، مدت) از سرور می‌آید؛ اگر نبود پیش‌فرض داخلی استفاده می‌شود.
+  /// دلیل آخرین شکست: range | encode | too_big | poster  (+ جزئیات فنی برای عیب‌یابی)
+  static String lastError = '';
+  static String lastDetail = '';
+
+  static Future<VideoProbe?> probe(String path) async {
+    try {
+      final r = await _ch.invokeMethod<Map>('probe', {'input': path});
+      if (r == null) return null;
+      return VideoProbe(
+        durationMs: (r['durationMs'] as num?)?.toInt() ?? 0,
+        width: (r['width'] as num?)?.toInt() ?? 0,
+        height: (r['height'] as num?)?.toInt() ?? 0,
+        hevc: r['hevc'] == true,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// فریم‌های کوچک برای نوار فیلم؛ در صورت خطا فهرست خالی
+  static Future<List<Uint8List>> thumbs(String path, {int count = 8, int width = 160}) async {
+    try {
+      final r = await _ch.invokeMethod<List>('thumbs', {'input': path, 'count': count, 'width': width});
+      return (r ?? const []).map((e) => e is Uint8List ? e : Uint8List(0)).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// بیت‌ریت تصویر بر اساس «بودجهٔ حجم»: مدت بیشتر = بیت‌ریت کمتر، تا فایل همیشه زیر سقف بماند
+  static int videoBps(int durMs, bool mute, StoryQuality q, int targetBytes) {
+    final f = q == StoryQuality.high ? 0.95 : (q == StoryQuality.saver ? 0.55 : 0.88);
+    final durS = (durMs < 1000 ? 1000 : durMs) / 1000.0;
+    final bytes = targetBytes * f - (mute ? 0 : audioBps / 8 * durS) - 6000;
+    return (bytes * 8 / durS).floor().clamp(60000, 1500000).toInt();
+  }
+
+  /// حجم تقریبی خروجی برای نمایش در صفحهٔ برش
+  static int estimateBytes(int durMs, bool mute, StoryQuality q, int targetBytes) {
+    final durS = (durMs < 1000 ? 1000 : durMs) / 1000.0;
+    final bps = videoBps(durMs, mute, q, targetBytes) + (mute ? 0 : audioBps);
+    return (bps / 8 * durS + 6000).round();
+  }
+
+  static int _side(int bps, int maxSide, bool hevc) {
+    final b = hevc ? bps : (bps / 1.5).round(); // H.264 برای همان کیفیت بیت بیشتری می‌خواهد
+    final s = b >= 420000 ? 540 : (b >= 260000 ? 480 : 360);
+    return s > maxSide ? maxSide : s;
+  }
+
+  /// برش [startMs, endMs] + فشرده‌سازی. اگر بعد از اولین تلاش فایل بزرگ بود، بیت‌ریت
+  /// بر اساس حجم واقعی خروجی دوباره محاسبه می‌شود (انکودرهای سخت‌افزاری گاهی بیت‌ریت را رعایت نمی‌کنند).
+  /// null = شکست؛ دلیلش در [lastError].
   static Future<PreparedVideo?> prepare(
     String inputPath, {
+    int startMs = 0,
+    int? endMs,
     int maxMs = 15000,
     bool mute = false,
     List<List<int>> ladder = const [],
     int fps = 24,
     int targetBytes = defaultMaxBytes,
+    StoryQuality quality = StoryQuality.auto,
   }) async {
-    final steps = ladder.isEmpty ? _defaultLadder : ladder;
+    lastError = '';
+    lastDetail = '';
+    final info = await probe(inputPath);
+    final total = info?.durationMs ?? 0;
+    final s = startMs < 0 ? 0 : startMs;
+    var e = endMs ?? (s + maxMs);
+    if (total > 0 && e > total) e = total;
+    if (e - s > maxMs) e = s + maxMs;
+    if (e - s < 300) {
+      lastError = 'range';
+      return null;
+    }
+    final hevc = info?.hevc ?? true;
+    var maxSide = 540;
+    if (ladder.isNotEmpty) {
+      maxSide = ladder.map((x) => x[0]).reduce((a, b) => a > b ? a : b);
+    }
+    var bps = videoBps(e - s, mute, quality, targetBytes);
+    var cbr = true;
+
     final tmp = await getTemporaryDirectory();
     final dir = Directory('${tmp.path}/story_prep');
     if (!await dir.exists()) await dir.create(recursive: true);
     final stamp = DateTime.now().millisecondsSinceEpoch;
     final out = '${dir.path}/v$stamp.mp4';
     final poster = '${dir.path}/p$stamp.jpg';
+
     try {
       Map? done;
-      for (final step in steps) {
-        final r = await _ch.invokeMethod<Map>('compress', {
-          'input': inputPath,
-          'output': out,
-          'maxMs': maxMs,
-          'shortSide': step[0],
-          'bitrate': step[1],
-          'fps': fps,
-          'mute': mute,
-        });
-        if (r == null) return null;
-        done = r;
-        final size = (r['size'] as num?)?.toInt() ?? 0;
-        if (size > 0 && size <= targetBytes) break;
-        if (identical(step, steps.last)) return null; // حتی با کمترین کیفیت بزرگ است
+      for (var attempt = 0; attempt < 4; attempt++) {
+        try {
+          final r = await _ch.invokeMethod<Map>('compress', {
+            'input': inputPath,
+            'output': out,
+            'startMs': s,
+            'endMs': e,
+            'maxMs': e - s,
+            'shortSide': _side(bps, maxSide, hevc),
+            'bitrate': bps,
+            'exact': true,
+            'cbr': cbr,
+            'audioBitrate': audioBps,
+            'fps': fps,
+            'mute': mute,
+          });
+          if (r == null) {
+            lastError = 'encode';
+            return null;
+          }
+          final size = (r['size'] as num?)?.toInt() ?? 0;
+          if (size <= 0) {
+            lastError = 'encode';
+            return null;
+          }
+          if (size <= targetBytes) {
+            done = r;
+            break;
+          }
+          // بزرگ‌تر از سقف: بیت‌ریت را متناسب با اضافهٔ واقعی کم کن
+          bps = (bps * (targetBytes * 0.9) / size).floor();
+          if (bps < 60000) {
+            lastError = 'too_big';
+            return null;
+          }
+        } on PlatformException catch (ex) {
+          lastDetail = '${ex.code}: ${ex.message ?? ''}';
+          if (attempt >= 1) {
+            lastError = 'encode';
+            return null;
+          }
+          // تلاش دوم: حالت بیت‌ریت دیگر و کیفیت کمی کمتر
+          cbr = !cbr;
+          bps = (bps * 0.85).floor();
+        }
       }
-      if (done == null) return null;
+      if (done == null) {
+        lastError = lastError.isEmpty ? 'too_big' : lastError;
+        return null;
+      }
       final p = await _ch.invokeMethod<Map>('poster', {
         'video': out,
         'output': poster,
@@ -101,7 +231,10 @@ class StoryVideoService {
         'text1': 'برای دیدن ویدیو، برنامه را بروزرسانی کنید',
         'text2': 'Update the app to watch this video',
       });
-      if (p == null) return null;
+      if (p == null) {
+        lastError = 'poster';
+        return null;
+      }
       return PreparedVideo(
         path: out,
         posterPath: poster,
@@ -110,11 +243,20 @@ class StoryVideoService {
         width: (done['width'] as num?)?.toInt() ?? 0,
         height: (done['height'] as num?)?.toInt() ?? 0,
       );
-    } on PlatformException {
+    } on PlatformException catch (ex) {
+      lastError = 'encode';
+      lastDetail = '${ex.code}: ${ex.message ?? ''}';
       return null;
     } on MissingPluginException {
+      lastError = 'encode';
       return null;
     }
+  }
+
+  /// پیام خطای مناسب برای کاربر
+  static String failMessage() {
+    final base = lastError == 'too_big' ? SV.t('fail_big') : (lastError == 'encode' ? SV.t('fail_enc') : SV.t('fail'));
+    return lastDetail.isEmpty ? base : '$base\n($lastDetail)';
   }
 
   static Future<void> cancel() async {
