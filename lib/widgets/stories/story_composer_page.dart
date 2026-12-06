@@ -38,6 +38,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
   int _bgIdx = 0;
   Uint8List? _bytes;
   bool _busy = false;
+  final ValueNotifier<double> _up = ValueNotifier<double>(0); // پیشرفت ارسال (۰ تا ۱)
   StoryMe? _me;
 
   @override
@@ -51,6 +52,7 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
   @override
   void dispose() {
     StoryVideoService.discard(_video);
+    _up.dispose();
     _textCtrl.dispose();
     _capCtrl.dispose();
     super.dispose();
@@ -139,6 +141,8 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
       maxMs: maxMs,
       mute: t.mute,
       quality: t.quality,
+      gif: t.gif,
+      sound: t.sound,
       ladder: _me?.videoLadder ?? const [],
       fps: _me?.videoFps ?? 24,
       targetBytes: target,
@@ -156,8 +160,10 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
   Future<void> _publishVideo() async {
     final v = _video;
     if (v == null) return _snack(NT.t('st_empty'));
+    _up.value = 0;
     setState(() => _busy = true);
     final r = await StoryService.createVideo(
+      onProgress: (p) => _up.value = p,
       videoPath: v.path,
       posterPath: v.posterPath,
       durationMs: v.durationMs,
@@ -187,8 +193,10 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
       b64 = base64Encode(_bytes!);
       if (b64.length > 270000) return _snack(NT.t('st_big'));
     }
+    _up.value = 0;
     setState(() => _busy = true);
     final r = await StoryService.create(
+      onProgress: (p) => _up.value = p,
       kind: _isText ? 'text' : 'image',
       text: _isText ? _textCtrl.text.trim() : _capCtrl.text.trim(),
       bg: _bgIdx,
@@ -402,8 +410,56 @@ class _StoryComposerPageState extends State<StoryComposerPage> {
     ]);
   }
 
+  /// صفحهٔ پوششی ارسال: دایرهٔ پیشرفت با درصد (عکس، متن و ویدیو)
+  Widget _uploadOverlay() {
+    return Positioned.fill(
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.82),
+        child: Center(
+          child: ValueListenableBuilder<double>(
+            valueListenable: _up,
+            builder: (context, v, _) {
+              final done = v >= 0.999;
+              return Column(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(
+                  width: 120,
+                  height: 120,
+                  child: Stack(alignment: Alignment.center, children: [
+                    SizedBox(
+                      width: 120,
+                      height: 120,
+                      child: CircularProgressIndicator(
+                        value: done ? null : (v <= 0 ? null : v),
+                        strokeWidth: 8,
+                        color: _gold,
+                        backgroundColor: Colors.white12,
+                      ),
+                    ),
+                    if (!done) Text('${(v * 100).round()}٪', style: const TextStyle(color: _gold, fontSize: 26, fontWeight: FontWeight.w900)),
+                  ]),
+                ),
+                const SizedBox(height: 18),
+                Text(done ? SV.t('processing') : SV.t('uploading'), style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w700)),
+              ]);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !_busy,
+      child: Directionality(
+        textDirection: MenuLanguage.isRtl ? TextDirection.rtl : TextDirection.ltr,
+        child: Stack(children: [_buildMain(), if (_busy) _uploadOverlay()]),
+      ),
+    );
+  }
+
+  Widget _buildMain() {
     return Directionality(
       textDirection: MenuLanguage.isRtl ? TextDirection.rtl : TextDirection.ltr,
       child: Scaffold(
