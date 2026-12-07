@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -67,6 +68,18 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
   /// بیلیارد تمام‌صفحه اجرا می‌شود (بدون نوار عنوان و نوارهای سیستم) تا میز بزرگ‌تر دیده شود.
   bool get _full => widget.asset.endsWith('/pool.html') || widget.asset.endsWith('/bowling.html') || widget.asset.endsWith('/archery.html') || widget.asset.endsWith('/racing.html') || widget.asset.endsWith('/shooting.html');
 
+  bool get _isPool => widget.asset.endsWith('/pool.html');
+
+  static const MethodChannel _screenCh = MethodChannel('cyrus/livecall');
+
+  /// صفحه روشن می‌ماند تا گوشی مهمان در نوبت حریف قفل نشود و از بازی دونفره بیرون نیفتد.
+  void _keepAwake(bool on) {
+    if (!_isPool) return;
+    try {
+      _screenCh.invokeMethod<dynamic>('screen', <String, dynamic>{'on': on});
+    } catch (_) {}
+  }
+
   /// بازی‌هایی که دکمهٔ بازگشت خودشان دارند: بازگشت سیستم به منوی داخل بازی می‌رود.
   bool get _inBack => widget.asset.endsWith('/racing.html') || widget.asset.endsWith('/shooting.html');
 
@@ -84,6 +97,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
   void initState() {
     super.initState();
     if (_full) SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    _keepAwake(true);
     GameEconomy.load();
     _c = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
@@ -100,6 +114,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
 
   @override
   void dispose() {
+    _keepAwake(false);
     if (_full) {
       // برگرداندن برنامه به حالت عادی
       SystemChrome.setPreferredOrientations(<DeviceOrientation>[]);
@@ -142,6 +157,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
   bool _netStarted = false;
   bool _over = false; // بازی آنلاین تمام شده؛ خروج بدون پرسش
   bool _reported = false;
+  bool _leaving = false;
 
   int _idxOfSeat(int seat) {
     final s = widget.net?.seats[seat];
@@ -168,6 +184,17 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
     );
   }
 
+  /// انتخاب عکس پروفایل بازی از گالری؛ زوم و جابه‌جایی داخل خود بازی انجام می‌شود.
+  Future<void> _pickPhoto() async {
+    try {
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 640, maxHeight: 640, imageQuality: 85);
+      if (x == null || !mounted) return;
+      final bytes = await x.readAsBytes();
+      if (!mounted) return;
+      _c.runJavaScript("window.__photo&&window.__photo('data:image/jpeg;base64,${base64Encode(bytes)}')");
+    } catch (_) {}
+  }
+
   Future<void> _reportOnline(String res) async {
     final ol = widget.online;
     if (ol == null || _reported) return;
@@ -181,27 +208,49 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
 
   Future<void> _confirmLeave() async {
     final fa = GameT.fa;
+    final online = widget.online != null && !_over;
+    final twoPhones = widget.net != null;
+    final title = online
+        ? (fa ? 'از بازی آنلاین خارج می‌شوید؟' : 'Leave the online game?')
+        : (fa ? 'از بازی خارج می‌شوید؟' : 'Leave the game?');
+    final msg = online
+        ? (fa ? 'اگر خارج شوید، بازی را باخته‌اید.' : 'If you leave, you lose the game.')
+        : twoPhones
+            ? (fa ? 'با خروج شما بازی دو نفره برای حریف هم بسته می‌شود.' : 'Leaving ends the match for your opponent too.')
+            : (fa ? 'بازی جاری از بین می‌رود.' : 'The current game will be lost.');
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => Directionality(
         textDirection: fa ? TextDirection.rtl : TextDirection.ltr,
         child: AlertDialog(
-          title: Text(fa ? 'از بازی آنلاین خارج می‌شوید؟' : 'Leave the online game?'),
-          content: Text(fa ? 'اگر خارج شوید، بازی را باخته‌اید.' : 'If you leave, you lose the game.', style: const TextStyle(color: Color(0xffc62828), fontWeight: FontWeight.w800)),
+          title: Text(title),
+          content: Text(msg, style: const TextStyle(color: Color(0xffc62828), fontWeight: FontWeight.w800)),
           actionsAlignment: MainAxisAlignment.spaceBetween,
           actions: [
-            ElevatedButton(onPressed: () => Navigator.of(ctx).pop(false), style: ElevatedButton.styleFrom(backgroundColor: const Color(0xff17a673), foregroundColor: Colors.white), child: Text(fa ? 'خیر، ادامه بازی' : 'No, keep playing')),
-            TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(fa ? 'آری، خروج' : 'Yes, leave', style: const TextStyle(color: Color(0xffc62828)))),
+            // بازگشت = سبز، خروج = قرمز
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xff17a673), foregroundColor: Colors.white),
+              child: Text(fa ? 'بازگشت به بازی' : 'Back to game'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xffd32f2f), foregroundColor: Colors.white),
+              child: Text(fa ? 'خروج' : 'Exit'),
+            ),
           ],
         ),
       ),
     );
     if (ok == true && mounted) {
-      _over = true; // dispose برای این حالت تسلیم می‌فرستد
-      _reported = true;
       final ol = widget.online;
-      if (ol != null) GameApi.post('/api/game/resign', <String, dynamic>{'room_id': ol.roomId});
+      if (ol != null && !_over) {
+        _over = true; // dispose برای این حالت تسلیم می‌فرستد
+        _reported = true;
+        GameApi.post('/api/game/resign', <String, dynamic>{'room_id': ol.roomId});
+      }
+      _leaving = true;
       Navigator.of(context).pop();
     }
   }
@@ -227,7 +276,8 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
     nt.onClosed = (r) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(r)));
-      Navigator.of(context).maybePop();
+      _leaving = true;
+      Navigator.of(context).pop();
     };
     var seed = 7;
     for (final p in cf.players) {
@@ -307,6 +357,9 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
         case 'orient':
           _orient(n);
           break;
+        case 'pick':
+          _pickPhoto();
+          break;
         case 'market':
           await showGameShop(context);
           if (mounted) _c.runJavaScript('window.__bal&&window.__bal(${GameEconomy.balance})');
@@ -338,7 +391,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: !_inBack && (widget.online == null || _over),
+      canPop: _leaving || (!_inBack && (_isPool ? (widget.online != null && _over) : (widget.online == null || _over))),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_inBack) {
