@@ -26,8 +26,8 @@ class _MsRoom {
 }
 
 String _x(String fa, String en) => GameT.fa ? fa : en;
-String _sizeName(int v) => <String>[_x('کوچک', 'Small'), _x('متوسط', 'Medium'), _x('بزرگ', 'Large')][v.clamp(0, 2)];
-String _levelName(int v) => <String>[_x('آسان', 'Easy'), _x('متوسط', 'Medium'), _x('سخت', 'Hard')][v.clamp(0, 2)];
+String _sizeName(int v) => <String>[_x('کوچک', 'Small'), _x('میانه', 'Medium'), _x('بزرگ', 'Large')][v.clamp(0, 2)];
+String _levelName(int v) => <String>[_x('ساده', 'Easy'), _x('میانه', 'Medium'), _x('سخت', 'Hard')][v.clamp(0, 2)];
 
 /// مین‌یاب (Minesweeper). صفحهٔ بازی: assets/games/mines.html
 /// - انفرادی، ربات و دو نفره روی یک گوشی: کاملاً داخل WebView، بدون هیچ شبکه‌ای.
