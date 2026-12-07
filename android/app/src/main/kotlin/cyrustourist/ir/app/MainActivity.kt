@@ -431,6 +431,36 @@ class MainActivity : FlutterActivity() {
                     result.success(opened)
                 }
 
+                // باز کردن صفحهٔ Cast / Smart View / Screen Mirroring برای نمایش روی تلویزیون
+                "openCastSettings" -> {
+                    val castAttempts = listOf(
+                        Intent("android.settings.CAST_SETTINGS"),
+                        Intent().setClassName("com.android.settings", "com.android.settings.Settings\$WifiDisplaySettingsActivity")
+                    )
+                    var kind = "none"
+                    for (i in castAttempts) {
+                        try {
+                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(i)
+                            kind = "cast"
+                            break
+                        } catch (e: Exception) {
+                            // سراغ گزینهٔ بعدی می‌رویم
+                        }
+                    }
+                    if (kind == "none") {
+                        try {
+                            val i = Intent(Settings.ACTION_WIRELESS_SETTINGS)
+                            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(i)
+                            kind = "settings"
+                        } catch (e: Exception) {
+                            // هیچ‌کدام باز نشد
+                        }
+                    }
+                    result.success(kind)
+                }
+
                 else -> result.notImplemented()
             }
         }
