@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../core/language/menu_translations.dart';
 import '../../group_games/gg_lobby_page.dart';
 import '../../group_games/gg_net.dart';
 import '../../group_games/gg_types.dart';
@@ -66,6 +67,9 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
   /// بیلیارد تمام‌صفحه اجرا می‌شود (بدون نوار عنوان و نوارهای سیستم) تا میز بزرگ‌تر دیده شود.
   bool get _full => widget.asset.endsWith('/pool.html') || widget.asset.endsWith('/bowling.html') || widget.asset.endsWith('/archery.html') || widget.asset.endsWith('/racing.html') || widget.asset.endsWith('/shooting.html');
 
+  /// بازی‌هایی که دکمهٔ بازگشت خودشان دارند: بازگشت سیستم به منوی داخل بازی می‌رود.
+  bool get _inBack => widget.asset.endsWith('/racing.html') || widget.asset.endsWith('/shooting.html');
+
   /// جهت صفحه از داخل بازی: ۰ = خودکار، ۱ = عمودی، ۲ = افقی
   void _orient(int mode) {
     if (!_full) return;
@@ -89,7 +93,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
       ..setNavigationDelegate(NavigationDelegate(onPageFinished: (_) {
         _startNet();
         // زبان برنامه را به بازی‌های سه‌بعدی می‌دهد
-        _c.runJavaScript("window.__setLang&&window.__setLang('${GameT.fa ? 'fa' : 'en'}')");
+        _c.runJavaScript("window.__setLang&&window.__setLang('${_lang()}')");
       }))
       ..loadFlutterAsset(widget.asset);
   }
@@ -104,6 +108,35 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
     widget.net?.close();
     widget.online?.close();
     super.dispose();
+  }
+
+  String _lang() {
+    if (!_inBack) return GameT.fa ? 'fa' : 'en';
+    final c = MenuLanguage.current;
+    return c.isEmpty ? (GameT.fa ? 'fa' : 'en') : c;
+  }
+
+  Future<void> _vibe(int n) async {
+    switch (n) {
+      case 2:
+        await HapticFeedback.mediumImpact();
+        break;
+      case 3:
+        await HapticFeedback.heavyImpact();
+        await Future<void>.delayed(const Duration(milliseconds: 90));
+        await HapticFeedback.heavyImpact();
+        await Future<void>.delayed(const Duration(milliseconds: 90));
+        await HapticFeedback.vibrate();
+        break;
+      case 4:
+        for (var i = 0; i < 6; i++) {
+          await HapticFeedback.heavyImpact();
+          await Future<void>.delayed(const Duration(milliseconds: 110));
+        }
+        break;
+      default:
+        await HapticFeedback.lightImpact();
+    }
   }
 
   bool _netStarted = false;
@@ -221,7 +254,8 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
       if (nt.isHost) {
         nt.hostSend(m);
       } else {
-        nt.clientSend(m, relay: true);
+        // پیام‌های نشان‌دار _h فقط برای میزبان‌اند (مسابقه/تیراندازی)؛ بقیه مثل قبل برای همه پخش می‌شوند.
+        nt.clientSend(m, relay: m['_h'] != 1);
       }
     } catch (_) {}
   }
@@ -268,7 +302,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
           _reply(id, true, GameEconomy.balance, g);
           break;
         case 'vib':
-          HapticFeedback.lightImpact();
+          _vibe(n);
           break;
         case 'orient':
           _orient(n);
@@ -278,7 +312,11 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
           if (mounted) _c.runJavaScript('window.__bal&&window.__bal(${GameEconomy.balance})');
           break;
         case 'exit':
-          Navigator.of(context).maybePop();
+          if (_inBack) {
+            Navigator.of(context).pop();
+          } else {
+            Navigator.of(context).maybePop();
+          }
           break;
         case 'online':
           Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => PoolOnlinePage(sn: what == 'sn')));
@@ -291,7 +329,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
           }
           break;
         case 'nearby':
-          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const GgLobbyPage(game: 'billiards')));
+          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => GgLobbyPage(game: what == 'racing' ? 'racing' : (what == 'shooting' ? 'shooting' : 'billiards'))));
           break;
       }
     } catch (_) {}
@@ -300,9 +338,14 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: widget.online == null || _over,
+      canPop: !_inBack && (widget.online == null || _over),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _confirmLeave();
+        if (didPop) return;
+        if (_inBack) {
+          _c.runJavaScript('window.__back&&window.__back()');
+        } else {
+          _confirmLeave();
+        }
       },
       child: Scaffold(
         backgroundColor: widget.bg,
