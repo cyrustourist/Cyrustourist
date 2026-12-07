@@ -1,1 +1,204 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GameCast - بیلیارد</title>
+<style>html,body{margin:0;height:100%;background:#0b0f1a;overflow:hidden}canvas{position:absolute}</style></head><body>
+<canvas id="c" width="1280" height="720"></canvas>
+<script>
+(function () {
+  var c = document.getElementById('c'), g = c.getContext('2d');
+  var W = 1280, H = 720, PW = 1000, PH = 500, OX = 140, OY = 130, R = 12, STEP = 1 / 240;
+  var COLORS = ['#ff4d4d', '#3da5ff', '#46d160', '#ffd23d'];
+  var BC = ['#f5d000', '#1e4bd8', '#e02020', '#6a1b9a', '#ff7a00', '#0a7d2e', '#8b1a1a', '#111111'];
+  var POCKETS = [[0, 0, 28], [PW, 0, 28], [0, PH, 28], [PW, PH, 28], [PW / 2, 0, 24], [PW / 2, PH, 24]];
+  var P = [null, null, null, null], scores = [0, 0, 0, 0];
+  var aim = [{ a: 0, p: 60 }, { a: 0, p: 60 }, { a: 0, p: 60 }, { a: 0, p: 60 }];
+  var balls = [], cue = null, turn = -1, state = 'aim', shotPotted = 0, cueLost = false;
+  var ws = null, conn = false, frames = 0, lastF = Date.now(), fps = 0, lastT = Date.now(), acc = 0;
 
+  function fit() {
+    var s = Math.min(window.innerWidth / W, window.innerHeight / H);
+    c.style.width = W * s + 'px'; c.style.height = H * s + 'px';
+    c.style.left = (window.innerWidth - W * s) / 2 + 'px'; c.style.top = (window.innerHeight - H * s) / 2 + 'px';
+  }
+  fit(); window.onresize = fit;
+
+  function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  function sendTurn() { send({ t: 'all', d: { t: 'turn', slot: turn, st: state } }); }
+  function nextTurn(from) { for (var i = 1; i <= 4; i++) { var s = (from + i) % 4; if (P[s]) return s; } return -1; }
+  function firstSlot() { for (var i = 0; i < 4; i++) if (P[i]) return i; return -1; }
+
+  function setup() {
+    balls = []; cue = { id: 0, x: 250, y: PH / 2, vx: 0, vy: 0, alive: true }; balls.push(cue);
+    var ids = [], i, j, t;
+    for (i = 1; i <= 15; i++) ids.push(i);
+    for (i = ids.length - 1; i > 0; i--) { j = Math.floor(Math.random() * (i + 1)); t = ids[i]; ids[i] = ids[j]; ids[j] = t; }
+    var n = 0, dx = Math.sqrt(3) * R + 0.6, dy = 2 * R + 0.6;
+    for (var r = 0; r < 5; r++) for (var k = 0; k <= r; k++) balls.push({ id: ids[n++], x: 700 + r * dx, y: PH / 2 + (k - r / 2) * dy, vx: 0, vy: 0, alive: true });
+    state = 'aim'; shotPotted = 0; cueLost = false;
+    for (i = 0; i < 4; i++) scores[i] = 0;
+    turn = firstSlot();
+    sendTurn();
+  }
+
+  function connect() {
+    ws = new WebSocket('ws://' + location.host + '/ws');
+    ws.onopen = function () { conn = true; send({ t: 'tv' }); sendTurn(); };
+    ws.onclose = function () { conn = false; setTimeout(connect, 1500); };
+    ws.onmessage = function (e) { onMsg(JSON.parse(e.data)); };
+  }
+  function onMsg(m) {
+    if (m.t === 'joined') {
+      P[m.slot] = { name: 'بازیکن ' + (m.slot + 1), color: m.color }; scores[m.slot] = 0;
+      if (turn === -1) turn = m.slot;
+      sendTurn();
+    } else if (m.t === 'left') {
+      P[m.slot] = null;
+      if (turn === m.slot && state === 'aim') { turn = nextTurn(m.slot); sendTurn(); }
+    } else if (m.t === 'in') {
+      var s = m.slot;
+      if (m.k === 'reset') { if (state === 'over' && s === firstSlot()) setup(); return; }
+      if (s !== turn || state !== 'aim') return;
+      if (m.k === 'aim') aim[s].a = m.v / 10;
+      else if (m.k === 'pow') aim[s].p = Math.max(0, Math.min(100, m.v));
+      else if (m.k === 'shoot' && m.v === 1) shoot();
+    }
+  }
+
+  function shoot() {
+    var a = aim[turn], ang = a.a * Math.PI / 180, sp = 150 + 1450 * (a.p / 100);
+    cue.vx = Math.cos(ang) * sp; cue.vy = Math.sin(ang) * sp;
+    state = 'moving'; shotPotted = 0; cueLost = false; sendTurn();
+  }
+
+  function pot(b) {
+    b.alive = false; b.vx = 0; b.vy = 0;
+    if (b === cue) cueLost = true; else { shotPotted++; if (turn >= 0) scores[turn]++; }
+  }
+
+  function step(dt) {
+    var i, j, a, b, k, moving = false;
+    var f = Math.exp(-0.9 * dt);
+    for (i = 0; i < balls.length; i++) {
+      b = balls[i]; if (!b.alive) continue;
+      b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= f; b.vy *= f;
+      if (b.vx * b.vx + b.vy * b.vy < 64) { b.vx = 0; b.vy = 0; }
+      for (k = 0; k < POCKETS.length; k++) {
+        var px = b.x - POCKETS[k][0], py = b.y - POCKETS[k][1];
+        if (px * px + py * py < POCKETS[k][2] * POCKETS[k][2]) { pot(b); break; }
+      }
+      if (!b.alive) continue;
+      if (b.x < R) { b.x = R; b.vx = -b.vx * 0.9; } else if (b.x > PW - R) { b.x = PW - R; b.vx = -b.vx * 0.9; }
+      if (b.y < R) { b.y = R; b.vy = -b.vy * 0.9; } else if (b.y > PH - R) { b.y = PH - R; b.vy = -b.vy * 0.9; }
+    }
+    for (i = 0; i < balls.length; i++) {
+      a = balls[i]; if (!a.alive) continue;
+      for (j = i + 1; j < balls.length; j++) {
+        b = balls[j]; if (!b.alive) continue;
+        var dx = b.x - a.x, dy = b.y - a.y, d2 = dx * dx + dy * dy;
+        if (d2 < 4 * R * R && d2 > 0.0001) {
+          var d = Math.sqrt(d2), nx = dx / d, ny = dy / d, ov = 2 * R - d;
+          a.x -= nx * ov / 2; a.y -= ny * ov / 2; b.x += nx * ov / 2; b.y += ny * ov / 2;
+          var rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+          if (rv < 0) { var imp = -(1 + 0.96) * rv / 2; a.vx -= imp * nx; a.vy -= imp * ny; b.vx += imp * nx; b.vy += imp * ny; }
+        }
+      }
+    }
+    for (i = 0; i < balls.length; i++) if (balls[i].alive && (balls[i].vx !== 0 || balls[i].vy !== 0)) { moving = true; break; }
+    if (!moving && state === 'moving') endShot();
+  }
+
+  function endShot() {
+    var i, left = 0;
+    if (cueLost) {                       // توپ سفید برمی‌گردد
+      cue.vx = 0; cue.vy = 0; cue.y = PH / 2; cue.x = 250;
+      for (var tries = 0; tries < 40; tries++) {
+        var free = true;
+        for (i = 1; i < balls.length; i++) { var o = balls[i]; if (o.alive && Math.pow(o.x - cue.x, 2) + Math.pow(o.y - cue.y, 2) < 4 * R * R) { free = false; break; } }
+        if (free) break; cue.x -= 14; if (cue.x < R) { cue.x = 250; cue.y += 30; }
+      }
+      cue.alive = true;
+    }
+    for (i = 1; i < balls.length; i++) if (balls[i].alive) left++;
+    if (left === 0) { state = 'over'; sendTurn(); return; }
+    if (!(!cueLost && shotPotted > 0 && turn >= 0 && P[turn])) turn = nextTurn(turn);
+    state = 'aim'; sendTurn();
+  }
+
+  function rayHit(ang) {
+    var dx = Math.cos(ang), dy = Math.sin(ang), x = cue.x, y = cue.y, s, i;
+    for (s = 0; s < 1600; s += 3) {
+      x = cue.x + dx * s; y = cue.y + dy * s;
+      if (x < R || x > PW - R || y < R || y > PH - R) return { x: Math.max(R, Math.min(PW - R, x)), y: Math.max(R, Math.min(PH - R, y)), ball: false };
+      for (i = 1; i < balls.length; i++) if (balls[i].alive && Math.pow(balls[i].x - x, 2) + Math.pow(balls[i].y - y, 2) < 4 * R * R) return { x: x, y: y, ball: true };
+    }
+    return { x: x, y: y, ball: false };
+  }
+
+  function txt(s, x, y, size, col, al) { g.font = 'bold ' + size + 'px Tahoma,Arial,sans-serif'; g.fillStyle = col; g.textAlign = al || 'center'; g.fillText(s, x, y); }
+
+  function drawBall(b) {
+    var x = OX + b.x, y = OY + b.y;
+    g.beginPath(); g.arc(x + 2, y + 3, R, 0, 7); g.fillStyle = 'rgba(0,0,0,.3)'; g.fill();
+    if (b.id === 0) { g.beginPath(); g.arc(x, y, R, 0, 7); g.fillStyle = '#fff'; g.fill(); return; }
+    var col = BC[(b.id - 1) % 8];
+    g.beginPath(); g.arc(x, y, R, 0, 7);
+    if (b.id <= 8) { g.fillStyle = col; g.fill(); }
+    else { g.fillStyle = '#f2f2f2'; g.fill(); g.save(); g.clip(); g.fillStyle = col; g.fillRect(x - R, y - 6, 2 * R, 12); g.restore(); }
+    g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#fff'; g.fill();
+    txt(String(b.id), x, y + 3.5, 9, '#000');
+  }
+
+  function draw() {
+    var i;
+    g.fillStyle = '#0b0f1a'; g.fillRect(0, 0, W, H);
+    txt('GameCast – بیلیارد', W / 2, 50, 34, '#fff');
+    txt('http://' + location.host + '/billiards-pad.html', 20, 30, 16, '#6b748a', 'left');
+    g.fillStyle = '#5a3a1e'; g.fillRect(OX - 30, OY - 30, PW + 60, PH + 60);
+    g.fillStyle = '#176b3a'; g.fillRect(OX, OY, PW, PH);
+    for (i = 0; i < POCKETS.length; i++) { g.beginPath(); g.arc(OX + POCKETS[i][0], OY + POCKETS[i][1], POCKETS[i][2] - 4, 0, 7); g.fillStyle = '#05080c'; g.fill(); }
+    for (i = 0; i < balls.length; i++) if (balls[i].alive) drawBall(balls[i]);
+    if (state === 'aim' && turn >= 0 && cue.alive) {
+      var a = aim[turn], ang = a.a * Math.PI / 180, h = rayHit(ang);
+      g.strokeStyle = 'rgba(255,255,255,.7)'; g.lineWidth = 2; g.setLineDash && g.setLineDash([8, 8]);
+      g.beginPath(); g.moveTo(OX + cue.x, OY + cue.y); g.lineTo(OX + h.x, OY + h.y); g.stroke(); g.setLineDash && g.setLineDash([]);
+      g.beginPath(); g.arc(OX + h.x, OY + h.y, R, 0, 7); g.stroke();
+      var pull = 8 + a.p * 0.8, sx = OX + cue.x - Math.cos(ang) * (R + pull), sy = OY + cue.y - Math.sin(ang) * (R + pull);
+      g.strokeStyle = COLORS[turn]; g.lineWidth = 6;
+      g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx - Math.cos(ang) * 300, sy - Math.sin(ang) * 300); g.stroke();
+    }
+    var n = 0; for (i = 0; i < 4; i++) if (P[i]) n++;
+    if (n === 0) txt('گوشی‌ها این آدرس را باز کنند: ' + location.host + '/billiards-pad.html', W / 2, OY + PH / 2 - 60, 26, '#fff');
+    if (state === 'moving') txt('توپ‌ها در حرکت...', W / 2, 95, 26, '#aab');
+    else if (turn >= 0 && state === 'aim') txt('نوبت ' + P[turn].name, W / 2, 95, 30, COLORS[turn]);
+    for (i = 0; i < 4; i++) {
+      var x = 220 + i * 280;
+      if (P[i]) {
+        if (i === turn && state !== 'over') { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x - 120, 678, 240, 36); }
+        g.beginPath(); g.arc(x - 95, 696, 10, 0, 7); g.fillStyle = COLORS[i]; g.fill();
+        txt(P[i].name + ': ' + scores[i], x + 10, 704, 22, '#fff');
+      } else txt('— خالی —', x, 704, 20, '#4a5266');
+    }
+    if (state === 'over') {
+      g.fillStyle = 'rgba(0,0,0,.7)'; g.fillRect(0, 0, W, H);
+      var best = -1, names = [];
+      for (i = 0; i < 4; i++) if (P[i] && scores[i] > best) best = scores[i];
+      for (i = 0; i < 4; i++) if (P[i] && scores[i] === best) names.push(P[i].name);
+      txt('پایان بازی', W / 2, 280, 56, '#fff');
+      txt('برنده: ' + names.join(' و ') + ' (' + best + ' امتیاز)', W / 2, 360, 36, '#ffd23d');
+      txt('برای شروع مجدد، بازیکن اول دکمهٔ «شروع مجدد» را بزند یا صفحه را لمس کنید', W / 2, 440, 22, '#aab');
+    }
+    txt((conn ? 'وصل' : 'قطع') + ' | FPS ' + fps, 20, 710, 14, '#6b748a', 'left');
+  }
+
+  function loop() {
+    var now = Date.now(), dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; acc += dt;
+    while (acc >= STEP) { step(STEP); acc -= STEP; }
+    draw();
+    frames++; if (now - lastF >= 1000) { fps = frames; frames = 0; lastF = now; }
+    (window.requestAnimationFrame || function (f) { setTimeout(f, 16); })(loop);
+  }
+  c.addEventListener('click', function () { if (state === 'over') setup(); });
+  window.__gc = { step: step, loop: loop, onMsg: onMsg, state: function () { return { state: state, turn: turn, scores: scores, balls: balls, cue: cue }; } };
+  setup(); connect(); loop();
+})();
+</script></body></html>
