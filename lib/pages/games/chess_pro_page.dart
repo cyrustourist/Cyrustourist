@@ -810,7 +810,7 @@ Future<void> showChessProfileSheet(BuildContext context, int idx) async {
 
 // ------------------------------------------------------------------ اجزای مشترک رابط
 
-const List<String> _levelFa = <String>['مبتدی', 'آسان', 'ملایم', 'معمولی', 'ماهر', 'سخت', 'حرفه‌ای', 'استاد'];
+const List<String> _levelFa = <String>['مبتدی', 'ساده', 'ملایم', 'میانه', 'ماهر', 'سخت', 'حرفه‌ای', 'استاد'];
 const List<String> _levelEn = <String>['BEGINNER', 'EASY', 'CASUAL', 'NORMAL', 'SKILLED', 'HARD', 'EXPERT', 'MASTER'];
 
 String _levelName(int l) => (GameT.fa ? _levelFa : _levelEn)[(l - 1).clamp(0, 7)];
