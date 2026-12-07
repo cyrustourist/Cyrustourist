@@ -244,7 +244,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _chips('سختی ربات', const <String>['آسان', 'معمولی', 'سخت'], _level, (i) => setState(() => _level = i)),
+        _chips('سختی ربات', const <String>['ساده', 'میانه', 'سخت'], _level, (i) => setState(() => _level = i)),
         if (_bl)
           const SizedBox.shrink()
         else if (_hockey)
