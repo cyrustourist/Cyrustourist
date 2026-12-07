@@ -714,9 +714,9 @@ Future<int?> showChessTimeSheet(BuildContext context, {required int current}) {
 String _modeName(String m) {
   switch (m) {
     case 'bot_easy':
-      return _ex('ربات آسان', 'Robot · easy');
+      return _ex('ربات ساده', 'Robot · easy');
     case 'bot_normal':
-      return _ex('ربات متوسط', 'Robot · normal');
+      return _ex('ربات میانه', 'Robot · normal');
     case 'bot_hard':
       return _ex('ربات سخت', 'Robot · hard');
     case 'nearby':
