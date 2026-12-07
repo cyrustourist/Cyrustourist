@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>GameCast - دستهٔ بیلیارد</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0f1a;color:#fff;font-family:Tahoma,Arial,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+body{display:flex;flex-direction:column;align-items:center;box-sizing:border-box;border-top:10px solid #444}
+#msg{font-size:24px;margin:10px 0 2px;min-height:34px;text-align:center}
+#sub{font-size:13px;color:#8a93a8;margin-bottom:6px}
+#dial{width:min(70vw,300px);height:min(70vw,300px);touch-action:none}
+#fine{display:flex;gap:12px;margin:8px 0}
+.fb{background:#1c2438;border-radius:14px;padding:10px 26px;font-size:24px}
+.fb.on{background:#3a4a7a}
+#pw{width:86%;height:46px;background:#1c2438;border-radius:23px;position:relative;overflow:hidden;margin:8px 0;touch-action:none}
+#pf{position:absolute;left:0;top:0;bottom:0;width:60%;background:#e8a33d}
+#pt{position:absolute;width:100%;text-align:center;line-height:46px;font-size:18px}
+#shoot{width:86%;padding:18px 0;background:#2e8b57;border-radius:18px;font-size:30px;text-align:center;margin-top:6px}
+#shoot.off{background:#333;color:#777}
+#reset{display:none;width:86%;padding:14px 0;background:#8b3a2e;border-radius:18px;font-size:22px;text-align:center;margin-top:10px}
+</style></head><body>
+<div id="msg">در حال اتصال...</div><div id="sub"></div>
+<canvas id="dial" width="520" height="520"></canvas>
+<div id="fine"><div class="fb" id="fl">◀ ۰٫۵°</div><div class="fb" id="fr">۰٫۵° ▶</div></div>
+<div id="pw"><div id="pf"></div><div id="pt">قدرت: ۶۰</div></div>
+<div id="shoot" class="off">ضربه</div>
+<div id="reset">شروع مجدد</div>
+<script>
+(function () {
+  var ws, joined = false, me = -1, myColor = '#444', turnSlot = -1, st = 'aim', ping = 0;
+  var angle = 0, power = 60, dirty = { a: false, p: false };
+  var msg = document.getElementById('msg'), sub = document.getElementById('sub');
+  var dial = document.getElementById('dial'), dg = dial.getContext('2d');
+  var pw = document.getElementById('pw'), pf = document.getElementById('pf'), pt = document.getElementById('pt');
+  var shootB = document.getElementById('shoot'), resetB = document.getElementById('reset');
+
+  function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+  function myTurn() { return joined && turnSlot === me && st === 'aim'; }
+  function flush() {
+    if (dirty.a) { send({ t: 'in', k: 'aim', v: Math.round(angle * 10) }); dirty.a = false; }
+    if (dirty.p) { send({ t: 'in', k: 'pow', v: Math.round(power) }); dirty.p = false; }
+  }
+  setInterval(flush, 50);
+  setInterval(function () { if (joined) send({ t: 'ping', ts: Date.now() }); }, 1000);
+
+  function ui() {
+    document.body.style.borderTopColor = myColor;
+    if (!joined) msg.innerHTML = 'در حال اتصال...';
+    else if (st === 'over') msg.innerHTML = 'بازی تمام شد';
+    else if (st === 'moving') msg.innerHTML = 'توپ‌ها در حرکت...';
+    else if (turnSlot === me) msg.innerHTML = '🎯 نوبت شماست!';
+    else msg.innerHTML = 'نوبت بازیکن ' + (turnSlot + 1);
+    sub.innerHTML = joined ? ('شما بازیکن ' + (me + 1) + ' | تأخیر ' + ping + ' ms') : '';
+    shootB.className = myTurn() ? '' : 'off';
+    resetB.style.display = (st === 'over' && me === 0) ? 'block' : 'none';
+    drawDial();
+  }
+
+  function drawDial() {
+    var s = 520, c = s / 2, r = 230, rad = angle * Math.PI / 180;
+    dg.clearRect(0, 0, s, s);
+    dg.beginPath(); dg.arc(c, c, r, 0, 7); dg.fillStyle = '#141b2d'; dg.fill();
+    dg.lineWidth = 6; dg.strokeStyle = myTurn() ? myColor : '#2a3350'; dg.stroke();
+    dg.lineWidth = 2; dg.strokeStyle = '#2a3350';
+    dg.beginPath(); dg.moveTo(c - r, c); dg.lineTo(c + r, c); dg.moveTo(c, c - r); dg.lineTo(c, c + r); dg.stroke();
+    var ex = c + Math.cos(rad) * (r - 20), ey = c + Math.sin(rad) * (r - 20);
+    dg.lineWidth = 12; dg.lineCap = 'round'; dg.strokeStyle = myTurn() ? '#fff' : '#667';
+    dg.beginPath(); dg.moveTo(c, c); dg.lineTo(ex, ey); dg.stroke();
+    dg.beginPath(); dg.arc(c, c, 16, 0, 7); dg.fillStyle = '#fff'; dg.fill();
+    dg.font = 'bold 34px Tahoma'; dg.fillStyle = '#8a93a8'; dg.textAlign = 'center';
+    dg.fillText(Math.round(angle) + '°', c, c + 90);
+  }
+
+  function setAngle(a) { while (a > 180) a -= 360; while (a < -180) a += 360; angle = a; dirty.a = true; drawDial(); }
+  function fromPoint(x, y) {
+    var r = dial.getBoundingClientRect(), dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
+    if (dx * dx + dy * dy < 100) return;
+    setAngle(Math.atan2(dy, dx) * 180 / Math.PI);
+  }
+  var drag = false;
+  dial.addEventListener('touchstart', function (e) { e.preventDefault(); fromPoint(e.touches[0].clientX, e.touches[0].clientY); }, false);
+  dial.addEventListener('touchmove', function (e) { e.preventDefault(); fromPoint(e.touches[0].clientX, e.touches[0].clientY); }, false);
+  dial.addEventListener('mousedown', function (e) { drag = true; fromPoint(e.clientX, e.clientY); });
+  window.addEventListener('mousemove', function (e) { if (drag) fromPoint(e.clientX, e.clientY); });
+  window.addEventListener('mouseup', function () { drag = false; });
+
+  function hold(id, d) {
+    var el = document.getElementById(id), tm = null;
+    function go() { setAngle(angle + d); }
+    function on(e) { e.preventDefault(); el.className = 'fb on'; go(); tm = setInterval(go, 90); }
+    function off() { el.className = 'fb'; if (tm) clearInterval(tm); tm = null; }
+    el.addEventListener('touchstart', on, false); el.addEventListener('touchend', off, false); el.addEventListener('touchcancel', off, false);
+    el.addEventListener('mousedown', on); el.addEventListener('mouseup', off); el.addEventListener('mouseleave', off);
+  }
+  hold('fl', -0.5); hold('fr', 0.5);
+
+  function setPow(x) {
+    var r = pw.getBoundingClientRect();
+    power = Math.max(0, Math.min(100, Math.round((x - r.left) / r.width * 100)));
+    pf.style.width = power + '%'; pt.innerHTML = 'قدرت: ' + power; dirty.p = true;
+  }
+  var pd = false;
+  pw.addEventListener('touchstart', function (e) { e.preventDefault(); setPow(e.touches[0].clientX); }, false);
+  pw.addEventListener('touchmove', function (e) { e.preventDefault(); setPow(e.touches[0].clientX); }, false);
+  pw.addEventListener('mousedown', function (e) { pd = true; setPow(e.clientX); });
+  window.addEventListener('mousemove', function (e) { if (pd) setPow(e.clientX); });
+  window.addEventListener('mouseup', function () { pd = false; });
+
+  function doShoot(e) {
+    if (e) e.preventDefault();
+    if (!myTurn()) return;
+    dirty.a = true; dirty.p = true; flush();
+    send({ t: 'in', k: 'shoot', v: 1 });
+    if (navigator.vibrate) navigator.vibrate(40);
+  }
+  shootB.addEventListener('touchstart', doShoot, false); shootB.addEventListener('click', function () { if (!('ontouchstart' in window)) doShoot(); });
+  function doReset(e) { if (e) e.preventDefault(); send({ t: 'in', k: 'reset', v: 1 }); }
+  resetB.addEventListener('touchstart', doReset, false); resetB.addEventListener('click', function () { if (!('ontouchstart' in window)) doReset(); });
+
+  function connect() {
+    ws = new WebSocket('ws://' + location.host + '/ws');
+    ws.onopen = function () { ws.send(JSON.stringify({ t: 'join', name: 'بازیکن' })); };
+    ws.onclose = function () { joined = false; msg.innerHTML = 'قطع شد - تلاش مجدد'; setTimeout(connect, 1500); };
+    ws.onmessage = function (e) {
+      var m = JSON.parse(e.data);
+      if (m.t === 'welcome') { joined = true; me = m.slot; myColor = m.color; ui(); }
+      else if (m.t === 'full') msg.innerHTML = 'اتاق پر است';
+      else if (m.t === 'pong') { ping = Date.now() - m.ts; sub.innerHTML = 'شما بازیکن ' + (me + 1) + ' | تأخیر ' + ping + ' ms'; }
+      else if (m.t === 'turn') {
+        var was = myTurn(); turnSlot = m.slot; st = m.st; ui();
+        if (myTurn()) { dirty.a = true; dirty.p = true; if (!was && navigator.vibrate) navigator.vibrate([80, 60, 80]); }
+      }
+    };
+  }
+  pf.style.width = power + '%';
+  drawDial(); connect();
+})();
+</script></body></html>
