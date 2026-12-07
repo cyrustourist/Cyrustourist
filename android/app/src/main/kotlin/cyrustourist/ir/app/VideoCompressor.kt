@@ -17,7 +17,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
-import androidx.media3.exoplayer.mediacodec.MediaCodecInfo as ExoCodecInfo
 import androidx.media3.transformer.EncoderSelector
 import com.google.common.collect.ImmutableList
 import androidx.media3.common.util.UnstableApi
@@ -201,7 +200,7 @@ class VideoCompressor(private val ctx: Context) {
 
         // انکودرهای نرم‌افزاری (c2.android / OMX.google) اول می‌آیند
         val softFirst = object : EncoderSelector {
-            override fun selectEncoderInfos(mimeType: String): ImmutableList<ExoCodecInfo> {
+            override fun selectEncoderInfos(mimeType: String): ImmutableList<MediaCodecInfo> {
                 val all = EncoderSelector.DEFAULT.selectEncoderInfos(mimeType)
                 val sw = all.filter { it.name.startsWith("c2.android.") || it.name.startsWith("OMX.google.") }
                 return ImmutableList.copyOf(sw + all.filter { !sw.contains(it) })
