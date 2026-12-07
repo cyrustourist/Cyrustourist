@@ -43,7 +43,9 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
 
   static const List<String> _botNames = <String>['داریوش', 'میترا', 'کتایون', 'آرش', 'آناهیتا', 'مهرداد'];
   bool get _hockey => widget.game == 'hockey';
-  bool get _bl => widget.game == 'billiards';
+  bool get _rc => widget.game == 'racing';
+  bool get _sh => widget.game == 'shooting';
+  bool get _bl => widget.game == 'billiards' || _rc || _sh;
 
   @override
   void initState() {
@@ -89,6 +91,20 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
   }
 
   Widget _gamePage(GgConfig cfg, GgNet? net, int me) {
+    if (_rc || _sh) {
+      return HtmlCoinGamePage(
+        asset: _rc ? 'assets/games/racing.html' : 'assets/games/shooting.html',
+        titleFa: _rc ? 'مسابقه سایروس' : 'تیراندازی سایروس',
+        titleEn: _rc ? 'Cyrus Racing' : 'Cyrus Shooting',
+        prefKey: _rc ? 'rc' : 'sh',
+        bg: const Color(0xFF05070D),
+        barColor: const Color(0xFF12256A),
+        dailyCap: 250,
+        net: net,
+        cfg: cfg,
+        me: me,
+      );
+    }
     if (_bl) {
       return HtmlCoinGamePage(
         asset: 'assets/games/pool.html',
@@ -392,9 +408,9 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
             _panel(Column(children: [
               _slots(),
               if (_bl)
-                const Padding(
-                  padding: EdgeInsets.only(top: 10),
-                  child: Text('۲ نفر: تک‌به‌تک · ۳ یا ۴ نفر: دو تیم که یک‌درمیان نوبت می‌زنند', textAlign: TextAlign.center, style: TextStyle(color: gMuted, fontSize: 12, height: 1.7)),
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(_rc ? 'تا ۴ نفر هم‌زمان در یک مسابقه · میزبان پیست و تعداد دور را انتخاب می‌کند' : _sh ? 'تا ۴ نفر · امتیاز همه هم‌زمان مقایسه می‌شود' : '۲ نفر: تک‌به‌تک · ۳ یا ۴ نفر: دو تیم که یک‌درمیان نوبت می‌زنند', textAlign: TextAlign.center, style: TextStyle(color: gMuted, fontSize: 12, height: 1.7)),
                 )
               else
                 _options(),
@@ -445,7 +461,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
         appBar: AppBar(
           backgroundColor: gBg,
           foregroundColor: Colors.white,
-          title: Text(_hockey ? '🏒 هاکی روی میز' : (_bl ? '🎱 بیلیارد' : '⛳ مینی‌گلف'), style: const TextStyle(fontWeight: FontWeight.w900)),
+          title: Text(_hockey ? '🏒 هاکی روی میز' : (_rc ? '🏎️ مسابقه ماشین' : _sh ? '🎯 تیراندازی' : _bl ? '🎱 بیلیارد' : '⛳ مینی‌گلف'), style: const TextStyle(fontWeight: FontWeight.w900)),
           actions: [
             if (!_bl) IconButton(icon: const Icon(Icons.tune_rounded, color: gGold), tooltip: 'تنظیمات و فروشگاه', onPressed: () => showGgSettings(context, widget.game)),
           ],
