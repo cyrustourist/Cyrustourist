@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>GameCast Controller</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0f1a;color:#fff;font-family:Tahoma,Arial,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none}
+#top{padding:12px;text-align:center;font-size:18px}
+#pad{display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:1fr 1fr 1fr;gap:10px;position:absolute;top:60px;bottom:20px;left:20px;right:20px}
+.b{background:#1c2438;border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:40px}
+.b.on{background:#3a4a7a}
+</style></head><body>
+<div id="top">در حال اتصال...</div>
+<div id="pad">
+<div></div><div class="b" data-k="u">▲</div><div></div>
+<div class="b" data-k="l">◀</div><div></div><div class="b" data-k="r">▶</div>
+<div></div><div class="b" data-k="d">▼</div><div></div>
+</div>
+<script>
+(function () {
+  var ws, top = document.getElementById('top'), color = '#fff', ping = 0, joined = false;
+  function connect() {
+    ws = new WebSocket('ws://' + location.host + '/ws');
+    ws.onopen = function () { ws.send(JSON.stringify({ t: 'join', name: 'بازیکن' })); };
+    ws.onclose = function () { joined = false; top.innerHTML = 'قطع شد - تلاش مجدد'; setTimeout(connect, 1500); };
+    ws.onmessage = function (e) {
+      var m = JSON.parse(e.data);
+      if (m.t === 'welcome') { joined = true; color = m.color; document.body.style.borderTop = '8px solid ' + color; show(); }
+      if (m.t === 'full') top.innerHTML = 'اتاق پر است';
+      if (m.t === 'pong') { ping = Date.now() - m.ts; show(); }
+    };
+  }
+  function show() { top.innerHTML = 'بازیکن متصل | تأخیر: ' + ping + ' ms'; }
+  setInterval(function () { if (joined && ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', ts: Date.now() })); }, 1000);
+  function press(el, v) {
+    var k = el.getAttribute('data-k'); if (!k || !joined) return;
+    el.className = v ? 'b on' : 'b';
+    ws.send(JSON.stringify({ t: 'in', k: k, v: v }));
+  }
+  var bs = document.querySelectorAll('.b'), i;
+  for (i = 0; i < bs.length; i++) (function (el) {
+    el.addEventListener('touchstart', function (e) { e.preventDefault(); press(el, 1); });
+    el.addEventListener('touchend', function (e) { e.preventDefault(); press(el, 0); });
+    el.addEventListener('touchcancel', function () { press(el, 0); });
+    el.addEventListener('mousedown', function () { press(el, 1); });
+    el.addEventListener('mouseup', function () { press(el, 0); });
+  })(bs[i]);
+  connect();
+})();
+</script></body></html>
