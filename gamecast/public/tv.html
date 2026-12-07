@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>GameCast TV</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0f1a;color:#fff;font-family:Tahoma,Arial,sans-serif;overflow:hidden}
+#info{position:absolute;top:20px;right:30px;font-size:28px;line-height:1.7}
+#url{direction:ltr;color:#ffd23d;font-size:34px}
+#st{position:absolute;bottom:15px;left:20px;font-size:20px;color:#8a93a8;direction:ltr}
+canvas{position:absolute;left:0;top:0}
+</style></head><body>
+<canvas id="c" width="1280" height="720"></canvas>
+<div id="info">GameCast – تست اتصال<br>گوشی‌ها این آدرس را باز کنند:<br><span id="url"></span><br><span id="pl"></span></div>
+<div id="st">...</div>
+<script>
+(function () {
+  var c = document.getElementById('c'), x = c.getContext('2d');
+  var W = 1280, H = 720;
+  function fit() { var s = Math.min(window.innerWidth / W, window.innerHeight / H); c.style.width = W * s + 'px'; c.style.height = H * s + 'px'; }
+  fit(); window.onresize = fit;
+  document.getElementById('url').innerHTML = 'http://' + location.host + '/pad.html';
+  var P = [null, null, null, null], keys = [{}, {}, {}, {}];
+  var ws, frames = 0, last = Date.now(), fps = 0;
+  function connect() {
+    ws = new WebSocket('ws://' + location.host + '/ws');
+    ws.onopen = function () { ws.send(JSON.stringify({ t: 'tv' })); setSt('وصل'); };
+    ws.onclose = function () { setSt('قطع - تلاش مجدد'); setTimeout(connect, 1500); };
+    ws.onmessage = function (e) {
+      var m = JSON.parse(e.data);
+      if (m.t === 'joined') { P[m.slot] = { name: m.name, color: m.color, x: 200 + m.slot * 250, y: 400 }; list(); }
+      if (m.t === 'left') { P[m.slot] = null; list(); }
+      if (m.t === 'in') keys[m.slot][m.k] = m.v;
+    };
+  }
+  var stText = '';
+  function setSt(t) { stText = t; }
+  function list() {
+    var s = '';
+    for (var i = 0; i < 4; i++) if (P[i]) s += '<span style="color:' + P[i].color + '">● ' + P[i].name + '</span> &nbsp; ';
+    document.getElementById('pl').innerHTML = s;
+  }
+  function loop() {
+    for (var i = 0; i < 4; i++) {
+      var p = P[i], k = keys[i]; if (!p) continue;
+      if (k.l) p.x -= 6; if (k.r) p.x += 6; if (k.u) p.y -= 6; if (k.d) p.y += 6;
+      p.x = Math.max(30, Math.min(W - 30, p.x)); p.y = Math.max(200, Math.min(H - 30, p.y));
+    }
+    x.clearRect(0, 0, W, H);
+    for (i = 0; i < 4; i++) if (P[i]) { x.fillStyle = P[i].color; x.fillRect(P[i].x - 30, P[i].y - 30, 60, 60); }
+    frames++; var n = Date.now();
+    if (n - last >= 1000) { fps = frames; frames = 0; last = n; document.getElementById('st').innerHTML = stText + ' | FPS: ' + fps; }
+    (window.requestAnimationFrame || function (f) { setTimeout(f, 16); })(loop);
+  }
+  connect(); loop();
+})();
+</script></body></html>
