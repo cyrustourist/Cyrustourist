@@ -94,7 +94,7 @@ class _StoryVideoTrimPageState extends State<StoryVideoTrimPage> {
       _end = ini.endMs.clamp(_start, total).toInt();
       _mute = ini.mute;
       _q = ini.quality;
-      _gif = ini.gif;
+      _gif = false; // حالت GIF حذف شد
       _sound = ini.sound;
       if (_gif && _end - _start > _max) _end = _start + _max;
     } else {
@@ -209,6 +209,11 @@ class _StoryVideoTrimPageState extends State<StoryVideoTrimPage> {
   }
 
   Widget _modeSwitch() {
+    return const SizedBox.shrink(); // انتخاب ویدیو/GIF حذف شد
+  }
+
+  // ignore: unused_element
+  Widget _modeSwitchOld() {
     Widget seg(String label, bool sel, VoidCallback onTap) => Expanded(
           child: GestureDetector(
             onTap: onTap,
