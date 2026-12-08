@@ -86,7 +86,13 @@ class RadioPage extends StatefulWidget {
 class _RadioPageState extends State<RadioPage> {
   static const _favKey = 'radio_favorites_v1';
   // فهرست آزاد radio-browser.info (بدون کلید)؛ چند آینه برای وقتی یکی در دسترس نیست.
-  static const _mirrors = ['de1.api.radio-browser.info', 'nl1.api.radio-browser.info', 'at1.api.radio-browser.info'];
+  static const _mirrors = [
+    'de1.api.radio-browser.info',
+    'de2.api.radio-browser.info',
+    'fi1.api.radio-browser.info',
+    'at1.api.radio-browser.info',
+    'all.api.radio-browser.info',
+  ];
   static const _bands = ['Internet', 'FM', 'AM', 'SW', 'LW', 'DAB+'];
 
   final _search = TextEditingController();
@@ -200,7 +206,7 @@ class _RadioPageState extends State<RadioPage> {
     if (!mounted || id != _request) return;
     setState(() {
       _loading = false;
-      _error = _tr('فهرست ایستگاه‌ها دریافت نشد. اینترنت را بررسی کنید.', 'Could not load stations. Check your internet.');
+      _error = _tr('فهرست ایستگاه‌ها دریافت نشد. اینترنت را بررسی کنید یا با شبکهٔ دیگری دوباره تلاش کنید.', 'Could not load stations. Check your internet or try another network.');
     });
   }
 
