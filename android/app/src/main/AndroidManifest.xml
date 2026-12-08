@@ -152,6 +152,16 @@
     -->
     <queries>
 
+        <!-- برنامهٔ رادیو FM خود گوشی -->
+        <package android:name="com.android.fmradio" />
+        <package android:name="com.sec.android.app.fm" />
+        <package android:name="com.miui.fm" />
+        <package android:name="com.mediatek.fmradio" />
+        <package android:name="com.caf.fmradio" />
+        <package android:name="com.huawei.android.FMRadio" />
+        <package android:name="com.motorola.fmplayer" />
+        <package android:name="com.transsion.fmradio" />
+
         <!-- جستجوی صوتی: دیدن سرویس تشخیص گفتار گوشی (اندروید ۱۱ به بالا) -->
         <intent>
             <action android:name="android.speech.RecognitionService" />
