@@ -30,6 +30,7 @@ import 'fruit_page.dart';
 import 'hokm_menu.dart';
 import 'nearby_duel_page.dart';
 import 'pantomime_page.dart';
+import 'radio_page.dart';
 import 'tv_cast_card.dart';
 
 /// صفحه‌ی «بازی و سرگرمی»: کیف سکه و سطح، جایزه‌ی روزانه، هدف‌ها، انتخاب بازی و حالت.
@@ -865,6 +866,8 @@ class _GamesHubPageState extends State<GamesHubPage> {
                 _goalsCard(),
                 const SizedBox(height: 12),
                 const TvCastCard(),
+                const SizedBox(height: 12),
+                const RadioCard(),
                 const SizedBox(height: 18),
                 Text(GameT.t('games'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
                 const SizedBox(height: 10),
