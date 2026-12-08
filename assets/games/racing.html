@@ -29,7 +29,7 @@ input[type=range]{accent-color:var(--g);width:140px}
 .pd.on{border-color:var(--g);background:linear-gradient(180deg,#d4af3777,#5a460acc)}.pd.g{width:74px;height:128px;right:calc(14px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom))}.pd.b{width:66px;height:92px;right:calc(98px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom))}
 .pd.n{width:58px;height:58px;border-radius:50%;right:calc(100px + env(safe-area-inset-right));bottom:calc(118px + env(safe-area-inset-bottom));border-color:var(--b);color:var(--b)}.pd.n.on{background:#00c8ff44;border-color:#fff}
 .pd.h{width:50px;height:50px;border-radius:50%;right:calc(168px + env(safe-area-inset-right));bottom:calc(110px + env(safe-area-inset-bottom));font-size:14px;font-weight:900}
-#wheel{position:fixed;z-index:8;display:none;left:calc(14px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));width:min(38vh,190px);height:min(38vh,190px);touch-action:none}.play #wheel{display:block}
+#wheel{position:fixed;z-index:8;display:none;left:calc(44px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));width:min(38vh,190px);height:min(38vh,190px);touch-action:none}.play #wheel{display:block}
 .ar{position:fixed;z-index:8;display:none;width:84px;height:84px;bottom:calc(14px + env(safe-area-inset-bottom));border-radius:50%;font-size:34px;align-items:center;justify-content:center;background:#0b0e18a0;border:2px solid var(--b);touch-action:none}.play.arrows .ar{display:flex}.ar.on{background:#00c8ff55}
 #sh1,#sh2{width:46px;height:46px;border-radius:12px;display:none;align-items:center;justify-content:center;background:#0b0e18b0;border:1px solid #ffffff30;position:fixed;z-index:8;font-size:20px;font-weight:900}.play.manual #sh1,.play.manual #sh2{display:flex}
 #wm{position:fixed;z-index:30;right:calc(10px + env(safe-area-inset-right));bottom:calc(6px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;opacity:.5;pointer-events:none;font:800 10px system-ui;letter-spacing:.22em;direction:ltr}
@@ -58,7 +58,7 @@ body.vil #gsel,body.vil #bExit,body.vil #wheel,body.vil #aL,body.vil #aR,body.vi
 <div class="ar" id="aL" style="left:calc(14px + env(safe-area-inset-left))">◀</div><div class="ar" id="aR" style="left:calc(110px + env(safe-area-inset-left))">▶</div>
 <div class="pd g" id="pG"></div><div class="pd b" id="pB"></div><div class="pd n" id="pN"></div><div class="pd h" id="pH"></div>
 <div class="pd" id="pHb" style="width:46px;height:46px;border-radius:50%;right:calc(168px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));font-size:12px;font-weight:900">HB</div>
-<div id="sh1" style="left:calc(210px + env(safe-area-inset-left));bottom:calc(70px + env(safe-area-inset-bottom))">+</div><div id="sh2" style="left:calc(210px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom))">−</div>
+<div id="sh1" style="left:calc(240px + env(safe-area-inset-left));bottom:calc(70px + env(safe-area-inset-bottom))">+</div><div id="sh2" style="left:calc(240px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom))">−</div>
 <div id="wm"><img src="../images/logo-new.jpg" onerror="this.style.display='none'" alt=""><span>CYRUS TOURIST</span></div>
 <div class="scr" id="S"></div>
 <script>
@@ -511,7 +511,7 @@ return new Mesh(A)}
 
 /* ================= game core: input, physics, AI, race flow ================= */
 let G=null,PTL=[],keys={},tilt=0,wheelHeld=false,simT=0;
-const inp={steer:0,gas:0,brk:0,nit:0,hb:0,horn:0,l:0,r:0,sv:0,wheelA:0,gasV:0,brkV:0},W_MAX=1.9;
+const inp={steer:0,gas:0,brk:0,nit:0,hb:0,horn:0,l:0,r:0,sv:0,wheelA:0,gasV:0,brkV:0},W_MAX=1.57;
 const mkR=o=>Object.assign({x:0,y:0,z:0,yaw:0,pit:0,rol:0,vf:0,vl:0,w:0,str:0,spin:0,gear:1,rpm:.15,thr:0,brk:0,s:0,lap:-1,prog:0,hint:-1,d:0,fin:false,finT:0,dmg:0,inv:0,flipT:0,roll:0,nitro:1,off:false,tl:0,v:0,col:0,gm:'D'},o);
 const place=(r,s,d)=>{const T=G.T,p=T.at(s);r.x=p.x+p.lx*d;r.z=p.z+p.lz*d;r.y=p.y;r.yaw=p.psi;r.s=((s%T.L)+T.L)%T.L;r.d=d;r.hint=Math.floor(r.s/T.ds);r.prog=s;r.lap=s<0?-1:0;r.vf=r.vl=r.w=0};
 function launch(cfg){VILL=false;document.body.classList.remove('vil');au();setMusic('race');const T=buildTrack(cfg.tr,SV.gfx);const row=carById(SV.car),up=upOf(row[0]);
@@ -717,7 +717,7 @@ const M=T.mm,mp=(x,z)=>[mcx-M.w*M.s/2+(x-M.a)*M.s,mcy-M.h*M.s/2+(M.h-(z-M.b))*M.
 for(const r of G.racers){const q=mp(r.x,r.z);c.fillStyle=r.isP?'#d4af37':r.remote?'#00c8ff':'#ff5d5d';c.beginPath();c.arc(q[0],q[1],r.isP?4.5:3,0,TAU);c.fill()}c.restore();c.strokeStyle='#d4af37';c.lineWidth=2;c.beginPath();c.arc(mcx,mcy,mr,0,TAU);c.stroke();
 /* next turn */let kmax=0,kd=0;for(let j=2;j<=14;j++){const q=T.at(p.s+j*10);if(Math.abs(q.k)>Math.abs(kmax)){kmax=q.k;kd=j*10}}if(Math.abs(kmax)>.0095&&G.state=='race'&&p.vf>5){const left=kmax>0,ax=W*.5,ay=64;c.fillStyle='#ffd23fdd';c.beginPath();const sg=left?-1:1;c.moveTo(ax+sg*18,ay);c.lineTo(ax-sg*8,ay-13);c.lineTo(ax-sg*8,ay+13);c.closePath();c.fill();c.font='800 12px system-ui';c.fillStyle='#fff';c.fillText(fn(kd)+' m',ax,ay+28)}
 /* nitro ring */{const nx=W-129-6,ny=H-147-6;c.lineWidth=5;c.strokeStyle='#ffffff25';c.beginPath();c.arc(nx,ny,34,0,TAU);c.stroke();c.strokeStyle=p.nitOn?'#fff':'#00c8ff';c.beginPath();c.arc(nx,ny,34,-PI/2,-PI/2+TAU*p.nitro);c.stroke()}
-/* wheel */if(SV.ctl!='arrows'){const wr=mn(.38*H,190)*(SV.wsz||1)/2;drawWheelHUD(c,14+wr,H-10-wr,wr,inp.wheelA)}
+/* wheel */if(SV.ctl!='arrows'){const wr=mn(.38*H,190)*(SV.wsz||1)/2;drawWheelHUD(c,44+wr,H-10-wr,wr,inp.wheelA)}
 /* cockpit gauges */if(cock){const gy=H*.78,gr=mn(H*.15,62);dial(c,cx-gr*1.15,gy,gr,spd,mph?180:Math.ceil(vm/20)*20+20,mph?30:40,0);dial(c,cx+gr*1.15,gy,gr,p.rpm*8000,8000,1000,1,6500);c.fillStyle='#fff';c.font='800 '+gr*.34+'px system-ui';c.textAlign='center';c.fillText(Math.round(spd),cx-gr*1.15,gy+gr*.55);c.fillStyle='#d4af37';c.fillText((p.gm||'D')+(p.gm=='D'||p.gm=='S'||p.gm=='L'?p.gear:''),cx+gr*1.15,gy+gr*.55);if(SV.odA){c.font='700 12px system-ui';c.fillStyle='#fffc';c.fillText(odoTxt(),cx,gy+gr*1.1)}}
 /* messages */let my=H*.3;for(const m of G.msgs){const a=cl(m.t/.4,0,1);c.globalAlpha=a;c.font='900 '+mn(34,H*.09)+'px system-ui';c.fillStyle=m.c;c.shadowColor='#000';c.shadowBlur=10;c.fillText(m.s,W/2,my);c.shadowBlur=0;my+=mn(38,H*.1);c.globalAlpha=1}
 if(G.state=='race'&&p.vf<-4&&p.gm!='R'){c.fillStyle='#ff4d6d';c.font='900 '+mn(30,H*.08)+'px system-ui';c.globalAlpha=.6+.4*sn(simT*10);c.fillText(t('wrong'),W/2,H*.5);c.globalAlpha=1}
@@ -740,9 +740,9 @@ function bind(id,on,off){const e=typeof id=='string'?$(id):id;e.addEventListener
 bind('#pG',()=>inp.gas=1,()=>inp.gas=0);bind('#pB',()=>inp.brk=1,()=>inp.brk=0);bind('#pN',()=>inp.nit=1,()=>inp.nit=0);bind('#pHb',()=>inp.hb=1,()=>inp.hb=0);bind('#pH',()=>hornOn(SV.horn),()=>hornOff());bind('#aL',()=>inp.l=1,()=>inp.l=0);bind('#aR',()=>inp.r=1,()=>inp.r=0);
 bind('#sh1',()=>{if(G&&G.pl.gear<6){G.pl.gear++;G.pl.shT=.2;SFX.sh()}});bind('#sh2',()=>{if(G&&G.pl.gear>1){G.pl.gear--;G.pl.shT=.15;SFX.sh()}});
 bind('#bBack',()=>{SFX.clk();uiPause()});bind('#bExit',()=>{SFX.clk();uiExitC()});bind('#bCam',()=>{SV.cam=(SV.cam+1)%4;save();SFX.clk();if(G)msgT(t('cam'+SV.cam),'#fff',1.2)});bind('#bSnd',()=>{SV.sfx=SV.sfx>0?0:.85;SV.mus=SV.sfx?.4:0;setVol();save()});
-(()=>{const w=$('#wheel');let a0=0,base=0,pid=-1;const ang=ev=>{const r=w.getBoundingClientRect();return Math.atan2(ev.clientY-(r.top+r.height/2),ev.clientX-(r.left+r.width/2))};
-w.addEventListener('pointerdown',ev=>{ev.preventDefault();au();pid=ev.pointerId;try{w.setPointerCapture(pid)}catch(x){}wheelHeld=true;a0=ang(ev);base=inp.wheelA});
-w.addEventListener('pointermove',ev=>{if(!wheelHeld||ev.pointerId!=pid)return;inp.wheelA=cl(base+wrapA(ang(ev)-a0),-W_MAX,W_MAX);if(Math.abs(wrapA(ang(ev)-a0))>2.6){a0=ang(ev);base=inp.wheelA}});
+(()=>{const w=$('#wheel');let a0=0,pid=-1;const ang=ev=>{const r=w.getBoundingClientRect();return Math.atan2(ev.clientY-(r.top+r.height/2),ev.clientX-(r.left+r.width/2))};
+w.addEventListener('pointerdown',ev=>{ev.preventDefault();au();pid=ev.pointerId;try{w.setPointerCapture(pid)}catch(x){}wheelHeld=true;a0=ang(ev)});
+w.addEventListener('pointermove',ev=>{if(!wheelHeld||ev.pointerId!=pid)return;const a=ang(ev);inp.wheelA=cl(inp.wheelA+wrapA(a-a0),-W_MAX,W_MAX);a0=a});
 const up=ev=>{if(ev.pointerId==pid){wheelHeld=false;pid=-1}};w.addEventListener('pointerup',up);w.addEventListener('pointercancel',up);w.addEventListener('lostpointercapture',up);
 /* پشتیبان: اگر رویداد برداشتن انگشت به خود فرمان نرسید، فرمان گیر نکند */
 const free=()=>{wheelHeld=false;pid=-1};addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);
