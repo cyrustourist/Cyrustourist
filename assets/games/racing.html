@@ -526,7 +526,7 @@ G.racers.forEach((r,i)=>{const k=order.indexOf(i);r.slot=k;place(r,-(6+k*7.5),(k
 if(cfg.mode=='trial'){G.ghost=SV.ghost[cfg.tr]||null}
 document.body.classList.add('play');document.body.classList.toggle('arrows',SV.ctl=='arrows');document.body.classList.toggle('manual',!!SV.man);applyUI();markGear();
 $('#S').classList.remove('on');ctlIcons();resize();G.cdOn=!cfg.net;G.cd=4.2;if(cfg.net)netReady();if(SV.ctl=='tilt')startTilt();else stopTilt();toast('');
-inp.wheelA=0;inp.sv=0;inp.gasV=inp.brkV=0;gl.clearColor(0,0,0,1)}
+__freeWheel();inp.wheelA=inp.ws=inp.sv=inp.l=inp.r=0;keys={};inp.gasV=inp.brkV=0;gl.clearColor(0,0,0,1)}
 const msgT=(s,c,d)=>{G.msgs.push({s,c:c||'#fff',t:d||1.8,T:d||1.8})};
 /* ---------- impacts ---------- */
 function spark(r,n){for(let i=0;i<n;i++)PTL.push({x:r.x+rb(-.8,.8),y:r.y+.5,z:r.z+rb(-.8,.8),vx:rb(-6,6),vy:rb(1,5),vz:rb(-6,6),r:1,g:.8,b:.3,al:1,s:rb(7,14),t:0,T:rb(.3,.7),gr:.3,add:1,grav:9})}
@@ -743,7 +743,11 @@ bind('#bBack',()=>{SFX.clk();uiPause()});bind('#bExit',()=>{SFX.clk();uiExitC()}
 (()=>{const w=$('#wheel');let a0=0,base=0,pid=-1;const ang=ev=>{const r=w.getBoundingClientRect();return Math.atan2(ev.clientY-(r.top+r.height/2),ev.clientX-(r.left+r.width/2))};
 w.addEventListener('pointerdown',ev=>{ev.preventDefault();au();pid=ev.pointerId;try{w.setPointerCapture(pid)}catch(x){}wheelHeld=true;a0=ang(ev);base=inp.wheelA});
 w.addEventListener('pointermove',ev=>{if(!wheelHeld||ev.pointerId!=pid)return;inp.wheelA=cl(base+wrapA(ang(ev)-a0),-W_MAX,W_MAX);if(Math.abs(wrapA(ang(ev)-a0))>2.6){a0=ang(ev);base=inp.wheelA}});
-const up=ev=>{if(ev.pointerId==pid){wheelHeld=false;pid=-1}};w.addEventListener('pointerup',up);w.addEventListener('pointercancel',up);w.addEventListener('lostpointercapture',up)})();
+const up=ev=>{if(ev.pointerId==pid){wheelHeld=false;pid=-1}};w.addEventListener('pointerup',up);w.addEventListener('pointercancel',up);w.addEventListener('lostpointercapture',up);
+/* پشتیبان: اگر رویداد برداشتن انگشت به خود فرمان نرسید، فرمان گیر نکند */
+const free=()=>{wheelHeld=false;pid=-1};addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);
+const chk=ev=>{if(![...ev.touches].some(x=>w.contains(x.target)))free()};['touchstart','touchend','touchcancel'].forEach(n=>addEventListener(n,chk,{capture:true,passive:true}));
+addEventListener('blur',free);document.addEventListener('visibilitychange',free);window.__freeWheel=free})();
 addEventListener('keydown',e=>{if(e.repeat)return;keys[e.key]=1;if(e.key=='c'||e.key=='C'){SV.cam=(SV.cam+1)%4;save()}if(e.key=='h'||e.key=='H')hornOn(SV.horn);if(e.key=='Escape'&&G&&!G.paused)uiPause();if(e.key=='ArrowUp'||e.key==' ')e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.key]=0;if(e.key=='h'||e.key=='H')hornOff()});
 let tBase=null;function tiltH(e){const a=(screen.orientation&&screen.orientation.angle)||window.orientation||0;let v=(a==90||a==-270)?-e.beta:(a==270||a==-90)?e.beta:e.gamma;if(v==null)return;if(tBase==null)tBase=v;tilt=(v-tBase)*(SV.tinv?-1:1)}
@@ -896,7 +900,7 @@ ${row(t('sfx'),`<input type=range min=0 max=100 value=${SV.sfx*100} oninput="A('
 /* ---------- in-race ---------- */
 function uiPause(){if(!G||G.paused&&S.classList.contains('on'))return;G.paused=true;hornOff();if(AC){engSnd(E1,.1,0,4,0,0);engSnd(E2,.1,0,4,0,0);[SK,WN,RN].forEach(n=>n.g.gain.value=0)}BACK=uiResume;CUR=uiPause;
 show(`<div style="margin:auto;max-width:300px;width:100%;display:flex;flex-direction:column;gap:9px"><h2 style="text-align:center;color:var(--g);margin:0">${t('pause')}</h2><button class="btn p" onclick="A('resume')">${t('resume')}</button>${G.net?'':`<button class=btn onclick="A('restart')">${t('restart')}</button>`}<button class=btn onclick="A('setp')">${t('settings')}</button><button class="btn r" onclick="A('quit')">${t('mainmenu')}</button></div>`)}
-function uiResume(){if(!G)return;S.classList.remove('on');G.paused=false;CUR=null}
+function uiResume(){if(!G)return;__freeWheel();inp.wheelA=inp.ws=inp.sv=inp.l=inp.r=0;keys={};S.classList.remove('on');G.paused=false;CUR=null}
 function uiGameOver(){hornOff();const cost=40*Math.pow(2,G.conts),can=G.conts<3;CUR=null;BACK=()=>{};show(`<div style="margin:auto;max-width:320px;width:100%;display:flex;flex-direction:column;gap:10px;text-align:center"><div class=bigp>${t('gameover')}</div><div class=lives style="font-size:26px">♡♡♡</div>${can?`<button class="btn p" onclick="A('cont',${cost})">${t('cont',{n:fn(cost)})}</button>`:''}<button class="btn r" onclick="A('endg')">${t('endgame')}</button><div class=mut>${coinI} ${fn(BAL)}</div></div>`)}
 function uiResults(){CUR=null;BACK=()=>A('menu');VILL=!G.rdnf&&G.rpos==1;document.body.classList.toggle('vil',VILL);if(VILL)showCar=G.pl.row;const pos=G.rpos,c=G.cfg,lg=c.mode=='league';refBal();
 const rows=G.res.slice(0,VILL?4:99).map((r,i)=>`<tr class="${r.isP?'me':''}"><td>${fn(i+1)}</td><td>${r.name}</td><td>${r.finT>=999?t('dnf'):fmtT(r.finT)}</td></tr>`).join('');
