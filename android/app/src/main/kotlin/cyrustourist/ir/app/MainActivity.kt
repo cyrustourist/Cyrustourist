@@ -421,6 +421,32 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "status" -> result.success(mapOf("state" to RadioService.state, "url" to RadioService.url, "name" to RadioService.name))
+                    "headset" -> {
+                        // jack = ورودی قدیمی ۳٫۵ میلی‌متری، usb = هندزفری تایپ‌سی
+                        val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                        val types = am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).map { it.type }
+                        result.success(
+                            when {
+                                types.any { it == android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET || it == android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES } -> "jack"
+                                Build.VERSION.SDK_INT >= 26 && types.contains(android.media.AudioDeviceInfo.TYPE_USB_HEADSET) -> "usb"
+                                else -> "none"
+                            }
+                        )
+                    }
+                    "openFm" -> {
+                        val intent = listOf(
+                            "com.android.fmradio",
+                            "com.sec.android.app.fm",
+                            "com.miui.fm",
+                            "com.mediatek.fmradio",
+                            "com.caf.fmradio",
+                            "com.huawei.android.FMRadio",
+                            "com.motorola.fmplayer",
+                            "com.transsion.fmradio",
+                        ).firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it) }
+                        if (intent != null) startActivity(intent)
+                        result.success(intent != null)
+                    }
                     "usbDevices" -> {
                         val usb = getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager
                         result.success(usb.deviceList.values.map {
