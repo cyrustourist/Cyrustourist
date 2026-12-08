@@ -49,6 +49,7 @@ class MainActivity : FlutterActivity() {
     // قفل وای‌فای (کم‌تأخیر) و CPU برای شبکه‌ی آفلاین: بدون آن، با خاموش‌شدن صفحه وای‌فای به حالت
     // صرفه‌جویی می‌رود و اتصال/سرعت Nearby افت می‌کند.
     private var wifiLock: WifiManager.WifiLock? = null
+    private var mcastLock: WifiManager.MulticastLock? = null
     private var cpuLock: PowerManager.WakeLock? = null
 
     private fun netLocks(on: Boolean) {
@@ -432,11 +433,25 @@ class MainActivity : FlutterActivity() {
                 }
 
                 // باز کردن صفحهٔ Cast / Smart View / Screen Mirroring برای نمایش روی تلویزیون
+                // تمام مسیرهای شناخته‌شدهٔ اندروید و برندها را به‌ترتیب امتحان می‌کند.
                 "openCastSettings" -> {
-                    val castAttempts = listOf(
-                        Intent("android.settings.CAST_SETTINGS"),
-                        Intent().setClassName("com.android.settings", "com.android.settings.Settings\$WifiDisplaySettingsActivity")
-                    )
+                    val castAttempts = ArrayList<Intent>()
+                    castAttempts.add(Intent("android.settings.CAST_SETTINGS"))
+                    castAttempts.add(Intent().setClassName("com.android.settings", "com.android.settings.Settings\$WifiDisplaySettingsActivity"))
+                    castAttempts.add(Intent().setClassName("com.android.settings", "com.android.settings.wifi.display.WifiDisplaySettings"))
+                    castAttempts.add(Intent("android.settings.WIFI_DISPLAY_SETTINGS"))
+                    // سامسونگ (Smart View)
+                    castAttempts.add(Intent().setClassName("com.samsung.android.smartmirroring", "com.samsung.android.smartmirroring.SmartMirroringActivity"))
+                    castAttempts.add(Intent().setClassName("com.samsung.android.app.smartmirroring", "com.samsung.android.app.smartmirroring.SmartMirroringActivity"))
+                    // شیائومی / پوکو (Cast / Wireless display)
+                    castAttempts.add(Intent().setClassName("com.milink.service", "com.miui.circulate.world.CirculateActivity"))
+                    castAttempts.add(Intent().setClassName("com.android.settings", "com.android.settings.Settings\$CastSettingsActivity"))
+                    // هواوی / آنر (Wireless Projection)
+                    castAttempts.add(Intent("com.huawei.android.wfd.action.WIFI_DISPLAY"))
+                    castAttempts.add(Intent().setClassName("com.huawei.android.projectionscreen", "com.huawei.android.projectionscreen.MainActivity"))
+                    // اوپو / ریلمی / وان‌پلاس
+                    castAttempts.add(Intent().setClassName("com.coloros.cast", "com.coloros.cast.CastActivity"))
+                    castAttempts.add(Intent().setClassName("com.oplus.cast", "com.oplus.cast.CastActivity"))
                     var kind = "none"
                     for (i in castAttempts) {
                         try {
@@ -459,6 +474,53 @@ class MainActivity : FlutterActivity() {
                         }
                     }
                     result.success(kind)
+                }
+
+                // جستجوی تلویزیون‌های Miracast / Wireless Display از طریق MediaRouter سیستم
+                "scanMiracast" -> {
+                    val ms = (call.argument<Int>("ms") ?: 5000).toLong()
+                    try {
+                        val mr = getSystemService(Context.MEDIA_ROUTER_SERVICE) as android.media.MediaRouter
+                        val cb = object : android.media.MediaRouter.SimpleCallback() {}
+                        val type = android.media.MediaRouter.ROUTE_TYPE_LIVE_VIDEO
+                        val flag = android.media.MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN
+                        mr.addCallback(type, cb, flag)
+                        android.os.Handler(mainLooper).postDelayed({
+                            val names = ArrayList<String>()
+                            try {
+                                val def = mr.getDefaultRoute()
+                                for (n in 0 until mr.routeCount) {
+                                    val r = mr.getRouteAt(n)
+                                    if (r == def) continue
+                                    if ((r.supportedTypes and type) == 0) continue
+                                    val nm = r.getName(this@MainActivity)?.toString() ?: continue
+                                    if (nm.isNotBlank() && !names.contains(nm)) names.add(nm)
+                                }
+                            } catch (e: Throwable) {}
+                            try { mr.removeCallback(cb) } catch (e: Throwable) {}
+                            result.success(names)
+                        }, ms)
+                    } catch (e: Throwable) {
+                        result.success(ArrayList<String>())
+                    }
+                }
+
+                // قفل چندپخشی (Multicast) برای کشف دستگاه‌ها با SSDP / mDNS
+                "multicastLock" -> {
+                    try {
+                        val on = call.argument<Boolean>("on") ?: false
+                        val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                        if (on) {
+                            if (mcastLock == null) mcastLock = wm.createMulticastLock("cyrus_tv_discovery")
+                            mcastLock?.setReferenceCounted(false)
+                            mcastLock?.acquire()
+                        } else {
+                            if (mcastLock?.isHeld == true) mcastLock?.release()
+                        }
+                        result.success(true)
+                    } catch (e: Throwable) {
+                        result.success(false)
+                    }
                 }
 
                 else -> result.notImplemented()
