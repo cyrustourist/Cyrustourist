@@ -409,6 +409,33 @@ class MainActivity : FlutterActivity() {
         }
 
         // باز کردن تنظیمات «تایپ صوتی گوگل / زبان‌ها» برای دانلود زبان فارسی تشخیص گفتار
+        MethodChannel(messenger, "cyrus/radio").setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "play" -> {
+                        RadioService.play(applicationContext, call.argument<String>("url")!!, call.argument<String>("name") ?: "")
+                        result.success(null)
+                    }
+                    "stop" -> {
+                        RadioService.stop(applicationContext)
+                        result.success(null)
+                    }
+                    "status" -> result.success(mapOf("state" to RadioService.state, "url" to RadioService.url, "name" to RadioService.name))
+                    "usbDevices" -> {
+                        val usb = getSystemService(Context.USB_SERVICE) as android.hardware.usb.UsbManager
+                        result.success(usb.deviceList.values.map {
+                            val id = String.format("%04x:%04x", it.vendorId, it.productId)
+                            val kind = if (id == "0bda:2832" || id == "0bda:2838") "RTL-SDR" else (it.productName ?: "USB")
+                            "$kind ($id)"
+                        })
+                    }
+                    else -> result.notImplemented()
+                }
+            } catch (e: Exception) {
+                result.error("radio", e.message, null)
+            }
+        }
+
         MethodChannel(messenger, "cyrus/system").setMethodCallHandler { call, result ->
             when (call.method) {
                 "openVoiceSettings" -> {
