@@ -20,7 +20,15 @@ class TvChannel {
 
 /// صفحه‌های رسمی پخش زندهٔ خود شبکه‌ها (در مرورگر باز می‌شوند).
 const List<TvChannel> officialChannels = [
-  TvChannel('تلوبیون (شبکه‌های داخلی)', 'https://telewebion.com'),
+  TvChannel('شبکه ۱', 'https://telewebion.ir/live/tv1'),
+  TvChannel('شبکه ۲', 'https://telewebion.ir/live/tv2'),
+  TvChannel('شبکه ۳', 'https://telewebion.ir/live/tv3'),
+  TvChannel('ورزش', 'https://telewebion.ir/live/varzesh'),
+  TvChannel('خبر', 'https://telewebion.ir/live/irinn'),
+  TvChannel('نسیم', 'https://telewebion.ir/live/nasim'),
+  TvChannel('آی‌فیلم', 'https://telewebion.ir/live/ifilm'),
+  TvChannel('رادیو ایران', 'https://telewebion.ir/live/radioiran'),
+  TvChannel('همهٔ شبکه‌های داخلی', 'https://telewebion.ir/channels'),
   TvChannel('DW (English)', 'https://www.dw.com/en/live-tv/channel-english'),
   TvChannel('France 24 (English)', 'https://www.france24.com/en/live'),
   TvChannel('France 24 (Français)', 'https://www.france24.com/fr/direct'),
