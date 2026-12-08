@@ -15,6 +15,7 @@ import 'game_economy.dart';
 import 'game_shop_sheet.dart';
 import 'game_texts.dart';
 import 'game_wheel.dart';
+import '../../services/tv_cast_server.dart';
 import 'pool_link.dart';
 import 'pool_online_page.dart';
 
@@ -122,6 +123,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
     }
     widget.net?.close();
     widget.online?.close();
+    TvCastServer.instance.stop();
     super.dispose();
   }
 
@@ -299,6 +301,11 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
     }
     final nt = widget.net;
     if (nt == null) return;
+    if (nt.isHost) {
+      // کاربر پنجم: همهٔ پیام‌های مسابقه به تلویزیون هم می‌رود؛ پیام‌های نشان‌دار «tv» فقط برای تلویزیون است.
+      TvCastServer.instance.push(raw);
+      if (raw.startsWith('{"k":"tv"')) return;
+    }
     try {
       final m = jsonDecode(raw) as Map<String, dynamic>;
       if (nt.isHost) {
@@ -356,6 +363,15 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
           break;
         case 'orient':
           _orient(n);
+          break;
+        case 'tv':
+          // نمایش روی تلویزیون (فقط میزبان مسابقهٔ چندنفره)
+          final tvs = TvCastServer.instance;
+          tvs.onCount = (c) {
+            if (mounted) _c.runJavaScript('window.__tvConn&&window.__tvConn($c)');
+          };
+          final tvUrl = await tvs.start();
+          if (mounted) _c.runJavaScript("window.__tv&&window.__tv(${jsonEncode(tvUrl ?? '')})");
           break;
         case 'pick':
           _pickPhoto();
