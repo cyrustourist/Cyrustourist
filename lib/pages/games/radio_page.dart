@@ -101,6 +101,7 @@ class _RadioPageState extends State<RadioPage> {
   List<RadioStation> _list = const [];
   List<RadioStation> _favs = [];
   List<String> _usb = const [];
+  String _headset = 'none';
   bool _loading = false;
   bool _showFavs = false;
   String? _error;
@@ -231,7 +232,62 @@ class _RadioPageState extends State<RadioPage> {
     try {
       found = await _radio.invokeListMethod<String>('usbDevices') ?? const [];
     } catch (_) {}
-    if (mounted) setState(() => _usb = found);
+    var headset = 'none';
+    try {
+      headset = await _radio.invokeMethod<String>('headset') ?? 'none';
+    } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _usb = found;
+        _headset = headset;
+      });
+    }
+  }
+
+  Future<void> _openFm() async {
+    var ok = false;
+    try {
+      await _radio.invokeMethod('stop');
+      ok = await _radio.invokeMethod<bool>('openFm') ?? false;
+    } catch (_) {}
+    if (!ok && mounted) {
+      gToast(context, _tr('برنامهٔ رادیو FM روی این گوشی پیدا نشد.', 'No FM radio app found on this phone.'));
+    }
+  }
+
+  Widget _fmPanel() {
+    final headset = {
+          'jack': _tr('هندزفری ۳٫۵ میلی‌متری وصل است ✓', '3.5 mm headphones connected ✓'),
+          'usb': _tr('هندزفری تایپ‌سی (USB) وصل است ✓ ممکن است برای آنتن FM کار نکند.', 'USB-C headphones connected ✓ They may not work as an FM antenna.'),
+        }[_headset] ??
+        _tr('هندزفری سیمی وصل نیست. آن را وصل کنید (نقش آنتن دارد).', 'No wired headphones. Plug them in (they act as the antenna).');
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        const Icon(Icons.headphones_rounded, color: gGold, size: 56),
+        const SizedBox(height: 14),
+        Text(headset, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, height: 1.8)),
+        const SizedBox(height: 14),
+        FilledButton.icon(
+          onPressed: _openFm,
+          style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 14)),
+          icon: const Icon(Icons.radio_rounded),
+          label: Text(_tr('باز کردن رادیو FM گوشی', 'Open phone FM radio')),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          _tr('جستجوی موج در برنامهٔ رادیوی خود گوشی انجام می‌شود. اگر گوشی تراشه یا برنامهٔ FM نداشته باشد، با هندزفری هم رادیو دریافت نمی‌شود.',
+              'Tuning happens in the phone\'s own radio app. Without an FM chip or app, headphones alone cannot receive radio.'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: gMuted, height: 1.8),
+        ),
+        TextButton.icon(
+          onPressed: () => _selectBand(_band),
+          icon: const Icon(Icons.refresh_rounded, color: gGold),
+          label: Text(_tr('بررسی دوباره', 'Check again'), style: const TextStyle(color: gGold)),
+        ),
+      ],
+    );
   }
 
   Widget _hardwareNotice() {
@@ -403,7 +459,7 @@ class _RadioPageState extends State<RadioPage> {
                 ],
               ),
             ),
-            Expanded(child: _band == 'Internet' ? _stations() : _hardwareNotice()),
+            Expanded(child: _band == 'Internet' ? _stations() : (_band == 'FM' ? _fmPanel() : _hardwareNotice())),
             if (_state != 'stopped')
               Material(
                 color: gPanel,
