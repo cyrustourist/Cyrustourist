@@ -45,6 +45,27 @@ input[type=range]{accent-color:var(--g);width:140px}
 .lives{color:#ff3b5c;letter-spacing:2px}.bigp{font-size:44px;font-weight:900;color:var(--g)}
 @media (max-height:420px){.logo{font-size:22px}.grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}.btn{padding:9px 14px}}
 body.moto #wm span{display:none}
+#gft{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 12px;background:radial-gradient(circle at 50% 45%,#1c3f9aee 0,#0a1440f2 55%,#04081aee 100%);color:#fff;font-family:Vazirmatn,Tahoma,system-ui,sans-serif;overflow:hidden;animation:gfi .35s ease}
+@keyframes gfi{from{opacity:0}to{opacity:1}}
+#gft canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#gft .wm{position:relative;display:flex;gap:8px;align-items:stretch;justify-content:center;width:100%;max-width:560px;z-index:2}
+#gft .wm button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:7px 8px;border-radius:14px;border:1px solid #d4af3766;background:#0b0e18cc;color:#fff;font:700 13px inherit;font-family:inherit}
+#gft .wm button small{color:#f1d77a;font-weight:800}
+#gft .wm .go{flex:0 0 auto;min-width:92px;background:linear-gradient(#f1d77a,#c99a2a);color:#1a1405;font-size:17px;font-weight:900;border:none;box-shadow:0 0 16px #f1d77a88;animation:gpl 1s infinite alternate}
+#gft .wm .go[disabled]{opacity:.35;animation:none;box-shadow:none}
+@keyframes gpl{to{transform:scale(1.07)}}
+#gft .gb{position:relative;z-index:2;text-align:center;margin-top:auto;margin-bottom:auto}
+#gft .gb .g1{font-size:15px;color:#ffe9a0;letter-spacing:.5px}
+#gft .gb .g2{font-size:min(15vw,66px);font-weight:900;color:#ffd23f;text-shadow:0 0 22px #ff9a1a;animation:gz .9s cubic-bezier(.2,1.5,.4,1)}
+@keyframes gz{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+#gft .bd{width:min(30vw,26vh,130px);height:min(30vw,26vh,130px);margin:8px auto;perspective:700px;display:none}
+#gft .bd i{display:flex;width:100%;height:100%;border-radius:50%;align-items:center;justify-content:center;flex-direction:column;font-style:normal;font-weight:900;font-size:12px;letter-spacing:1px;color:#3a2600;background:radial-gradient(circle at 35% 30%,#fff2b0,#e6b53c 55%,#8a5d00);box-shadow:0 0 30px #ffd23faa;animation:gsp 2.2s linear infinite}
+#gft .bd i b{font-size:30px}
+@keyframes gsp{to{transform:rotateY(360deg)}}
+#gft .nx{font-size:min(5.2vw,22px);font-weight:900;color:#7dff9b;text-shadow:0 0 12px #1ad65b;min-height:30px;animation:gz .7s}
+#gft .sk{position:relative;z-index:2;font-size:12px;color:#ffffffaa;text-decoration:underline;padding:6px}
+#gft .lad{position:absolute;inset:auto 12px 60px;z-index:4;background:#0b0e18f2;border:1px solid #d4af37;border-radius:14px;padding:10px;text-align:center}
+
 body.cres1 .ar,body.cres2 .ar{width:104px;height:152px;border:none;border-radius:0;font-size:40px;color:#10131c;transition:filter .08s}
 body.cres1 .ar{background:linear-gradient(135deg,#f6e08acc,#a8781ccc)}
 body.cres2 .ar{background:linear-gradient(135deg,#5af2ffcc,#1a6bffcc);box-shadow:0 0 14px #2fe3ff88;color:#04101f}
@@ -684,12 +705,31 @@ if(G.net&&!G.resSent&&(pl.fin||pl.dead)){G.resSent=1;const m={k:'res',nm:G.nm,cr
 function drawTraf(eye,env){const pl=G.pl,fx=sn(pl.yaw),fz=cs(pl.yaw),far=G.far*G.far;for(const v of G.traf){if(!v.vis)continue;const dx=v.x-eye[0],dz=v.z-eye[2],dd=dx*dx+dz*dz;if(dd>far)continue;if((v.x-pl.x)*fx+(v.z-pl.z)*fz<-30)continue;
 drawCar({row:v.row,col:v.col,x:v.x,y:v.y,z:v.z,yaw:v.yaw,spin:v.s*.7,str:0,brk:0,tl:0},eye,env);if(dd<22500)drawShadow(v.x,v.y,v.z,v.yaw,v.row[14])}}
 /* ---------- results (TV style) ---------- */
+
+/* ---------- هدیهٔ پایان بازی (والت · مارکت · گام‌ها) ---------- */
+const STP=[250,500,750,1000],STN=()=>[F2g('گام اول','Step 1'),F2g('گام دوم','Step 2'),F2g('گام سوم','Step 3'),F2g('گام چهارم','Step 4')];
+function giftFlow(){if(G.net||(G.cfg&&G.cfg.net)||G.gifted)return;G.gifted=true;const s=Math.min(SV.gs|0,3),gift=STP[s],win=!G.rdnf&&G.rpos==1,nx=s==0?1:win?Math.min(s+1,3):s;
+setTimeout(async()=>{if(!document.body||!G)return;const old=$('#gft');if(old)old.remove();const e=document.createElement('div');e.id='gft';const nm=STN();
+e.innerHTML=`<canvas></canvas><div class=wm><button id=gw><span>👛 ${F2g('والت','Wallet')} CyrusTourist</span><small>🪙 <span id=gb>${fn(BAL)}</span></small></button><button class=go id=gg disabled>${F2g('آغاز','Start')}</button><button id=gm><span>🏪 ${F2g('مارکت','Market')} CyrusTourist</span><small>${F2g('ماشین · موتور · ارتقا','Cars · Bikes · Upgrades')}</small></button></div>
+<div class=gb><div class=g1>🎁 ${F2g('هدیهٔ','Gift of')} ${nm[s]}</div><div class=g2 id=g2>+${fn(gift)} 🪙</div><div class=bd id=bd><i><b>🏆</b>CYRUS<br>TOURIST</i></div><div class=nx id=nx></div></div><div class=sk id=sk style="display:none">${F2g('نمایش نتایج','Show results')}</div>`;
+document.body.appendChild(e);const cv=e.querySelector('canvas'),c=cv.getContext('2d');let alive=true,P=[];const rs=()=>{cv.width=innerWidth;cv.height=innerHeight};rs();
+const col=['#ffd23f','#ff4d6d','#4ad8ff','#6dff8a','#fff','#ff9a1a'];const burst=(x,y)=>{const n=46,h=col[Math.random()*col.length|0];for(let i=0;i<n;i++){const a=i/n*TAU+Math.random()*.2,v=2+Math.random()*3.8;P.push({x,y,vx:cs(a)*v,vy:sn(a)*v,l:1,c:Math.random()<.3?'#fff':h})}};
+let fw=0,lt=performance.now();const loop=now=>{if(!alive)return;const dt=mn(.05,(now-lt)/1000);lt=now;c.clearRect(0,0,cv.width,cv.height);if(fw&&Math.random()<.07*60*dt)burst(60+Math.random()*(cv.width-120),60+Math.random()*cv.height*.45);
+for(const p of P){p.x+=p.vx*dt*60;p.y+=p.vy*dt*60;p.vy+=.06*dt*60;p.vx*=.992;p.l-=dt*.7;c.globalAlpha=mx(0,p.l);c.fillStyle=p.c;c.beginPath();c.arc(p.x,p.y,2.4,0,TAU);c.fill()}c.globalAlpha=1;P=P.filter(p=>p.l>0);requestAnimationFrame(loop)};requestAnimationFrame(loop);
+const close=()=>{alive=false;e.remove()};
+const got=await addCoins(gift);await refBal();SFX.coin();const gb=$('#gb'),b1=BAL,b0=mx(0,b1-got);let k=0;const iv=setInterval(()=>{k++;if(gb)gb.textContent=fn(Math.round(b0+(b1-b0)*mn(1,k/24)));if(k>=24)clearInterval(iv)},50);
+if(!got&&gift>0){const g2=$('#g2');if(g2)g2.textContent=F2g('سقف روزانهٔ سکه پر است','Daily coin cap reached')}
+SV.gs=nx;save();
+setTimeout(()=>{if(!alive)return;fw=1;burst(innerWidth*.3,innerHeight*.35);burst(innerWidth*.7,innerHeight*.3);SFX.fin();const bd=$('#bd');if(bd)bd.style.display='block';[0,.25,.5,.8].forEach(d=>setTimeout(()=>SFX.coin(),d*1000))},2200);
+setTimeout(()=>{if(!alive)return;const n=$('#nx');if(n)n.textContent=nx>s||s==3?`${nm[nx]} · ${fn(STP[nx])} 🪙`:F2g('برای گام بعدی پیروز شو: ','Win to unlock: ')+nm[s+1]+' · '+fn(STP[s+1])+' 🪙';const g=$('#gg');if(g)g.disabled=false;const sk=$('#sk');if(sk)sk.style.display='block'},4300);
+$('#gg').onclick=()=>{close();A('restart')};$('#gm').onclick=()=>{close();A('garage')};$('#sk').onclick=close;
+$('#gw').onclick=()=>{const o=$('.lad');if(o){o.remove();return}const l=document.createElement('div');l.className='lad';l.innerHTML='<b style="color:#ffd23f">👛 '+fn(BAL)+' 🪙</b><br>'+STP.map((v,i)=>(i<=s?'✅':i==s+1?'🎯':'🔒')+' '+STN()[i]+' · '+fn(v)+' 🪙').join('<br>');e.appendChild(l);l.onclick=()=>l.remove()}},1400)}
 function hwyAdj(raw,nm,cr){return raw>=999?999:Math.max(raw*.5,raw-.6*nm+1.5*cr)}
 function showHwyResults(){if(G.done)return;G.done=true;const pl=G.pl;
 const L=G.racers.map(r=>{const me=r.isP,nm=me?(G.nm||0):(r.nm||0),cr=me?(G.cr||0):(r.cr||0),sc=me?Math.round(G.score||0):(r.score||0),raw=me?(pl.fin?pl.finT:999):(r.resOK?(r.rawT||999):(r.fin?r.finT:999));return{r,me,name:r.name,row:r.row,nm,cr,sc,raw,adj:hwyAdj(raw,nm,cr)}});
 L.sort((a,b)=>a.adj-b.adj);const pos=L.findIndex(x=>x.me)+1,dnf=!!pl.dead&&!pl.fin;G.res=L;G.rpos=dnf?L.length:pos;G.rdnf=dnf;
 let coins=0;if(!dnf)coins=G.net?([40,25,15,10][pos-1]||8):Math.min(70,10+Math.floor((G.score||0)/120));
-G.coins=coins;G.paused=true;SV.hbest=Math.max(SV.hbest||0,Math.round(G.score||0));save();SFX.fin();setMusic('menu');addCoins(coins).then(g=>{G.coinsGot=g});uiHwyResults()}
+G.coins=coins;G.paused=true;SV.hbest=Math.max(SV.hbest||0,Math.round(G.score||0));save();SFX.fin();setMusic('menu');addCoins(coins).then(g=>{G.coinsGot=g});uiHwyResults();giftFlow()}
 function uiHwyResults(){document.body.classList.remove('play');document.body.classList.add('hres');CUR=null;BACK=()=>A('menu');VILL=false;document.body.classList.remove('vil');refBal();
 const best=Math.max(1,...G.res.map(x=>x.sc)),medals=['🥇','🥈','🥉'];
 const rows=G.res.map((x,i)=>`<div class="hrow ${x.me?'me':''}"><div class=hrk>${medals[i]||fn(i+1)}</div><div class=hnm><b>${x.name}</b><small>${carName(x.row)}</small><i style="width:${Math.max(4,x.sc/best*100)}%"></i></div><div class=hst><b>${x.adj>=999?t('dnf'):fmtT(x.adj)}</b><small>${t('h_time')}</small></div><div class=hst><b>${fn(x.sc)}</b><small>${t('h_score')}</small></div><div class=hst><b>${fn(x.nm)}</b><small>${t('h_near')}</small></div><div class=hst><b>${fn(x.cr)}</b><small>${t('h_cr')}</small></div></div>`).join('');
@@ -830,7 +870,7 @@ function showResults(){if(G.cfg.mode=='hwy')return showHwyResults();if(G.done)re
 res.sort((a,b)=>a.finT-b.finT);const pos=res.indexOf(pl)+1,dnf=!!pl.dead&&!pl.fin;G.res=res;G.rpos=dnf?res.length:pos;G.rdnf=dnf;
 let coins=0,stars=0,pts=0,first=false;if(!dnf){coins=[80,55,40,28,18,12,8,5][mn(pos,8)-1]+G.lives*4;if(G.cfg.net)coins=[40,25,15,10][mn(pos,4)-1]||8;if(G.cfg.mode=='trial')coins=20;stars=pos==1?3:pos<=3?2:pos<=5?1:0;pts=PTS[pos-1]||0}
 if(G.cfg.mode=='league'&&!dnf){const k=G.cfg.li+'-'+G.cfg.ri,o=SV.lg[k]||{s:0,p:99,t:0};if(stars>o.s){coins+=(stars-o.s)*20;o.s=stars}if(pos<o.p)o.p=pos;if(pl.finT&&(!o.t||pl.finT<o.t))o.t=pl.finT;SV.lg[k]=o;first=true}
-G.coins=coins;G.stars=stars;G.pts=pts;G.paused=true;save();SFX.fin();setMusic('menu');addCoins(coins).then(g=>{G.coinsGot=g});uiResults()}
+G.coins=coins;G.stars=stars;G.pts=pts;G.paused=true;save();SFX.fin();setMusic('menu');addCoins(coins).then(g=>{G.coinsGot=g});uiResults();giftFlow()}
 
 /* ================= render, HUD, input, net ================= */
 const hud=$('#hud'),hx=hud.getContext('2d');let W=800,H=400,DPR=1,showCar=null,showAng=0,SHOWROOM=null,LOGO=new Image();LOGO.src='../images/logo-new.jpg';
