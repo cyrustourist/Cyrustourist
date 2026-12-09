@@ -488,7 +488,7 @@ sp(0,1);sp(PI,1);sp(PI/2,-1);box(A,-.0,-.03,-.01,.12,.06,.05,ac,1);return new Me
 const BIKES=[
 ['cg125','City 125','موتور شهری ۱۲۵','ct',120,.4,.55,.5,190,.6,0,1,0,0,.45,1,.45],['scoot','City Scooter','اسکوتر شهری','sc',130,.45,.58,.55,200,.58,0,1,0,0,.45,1,.45],
 ['cross','Cross 250','کراس ۲۵۰','cx',165,.62,.7,.65,180,.62,0,1,0,0,.45,1,.45],['sp300','Sport 300','اسپرت ۳۰۰','sb',200,.68,.8,.75,210,.5,300,2,0,0,.45,1,.45],
-['sp600','Supersport 600','سوپراسپرت ۶۰۰','sb',255,.85,.88,.85,230,.46,800,4,0,0,.45,1,.45],['sbk','Superbike 1000','سوپربایک ۱۰۰۰','sb',290,.97,.94,.92,240,.44,1800,4,0,0,.45,1,.45]];
+['sp600','Supersport 600','سوپراسپرت ۶۰۰','sb',255,.85,.88,.85,230,.46,800,4,0,0,.45,1,.45],['sbk','Superbike 1000','سوپربایک ۱۰۰۰','sb',290,.97,.94,.92,240,.44,1800,4,0,0,.45,1,.45],['v4','Race V4 Corsa','ریس V4 کورسا','sb',320,1,.97,.96,250,.42,3200,5,0,0,.45,1,.45]];
 function limb(A,p,q,w,c,m){const d=nrm([q[0]-p[0],q[1]-p[1],q[2]-p[2]]),u=nrm(crs(d,Math.abs(d[0])>.9?[0,1,0]:[1,0,0])),v=crs(d,u),k=(o,i,j)=>[o[0]+(u[0]*i+v[0]*j)*w/2,o[1]+(u[1]*i+v[1]*j)*w/2,o[2]+(u[2]*i+v[2]*j)*w/2],E=[[-1,-1],[1,-1],[1,1],[-1,1]];
 for(let n=0;n<4;n++){const a=E[n],b=E[(n+1)%4];quad(A,k(p,...a),k(p,...b),k(q,...b),k(q,...a),c,m)}quad(A,...E.map(e=>k(p,...e)),c,m);quad(A,...E.map(e=>k(q,...e)),c,m)}
 const isBike=row=>['ct','sc','cx','sb'].includes(row[3]);
@@ -500,7 +500,14 @@ for(const s of[-1,1]){limb(A,[s*.12,wr,wz],[s*.12,.98+up,.42],.06,ch,1);limb(A,[
 /* tank, seat, tail */
 box(A,0,.6+up,.14,.34,.22,.42,P,2);box(A,0,.64+up,-.28,.24,.09,.5,blk,0);box(A,0,.68+up,-.6,.22,.13,.32,P,2);
 box(A,0,.68+up,-.77,.16,.07,.03,[.8,.05,.05],3);box(BL,0,.67+up,-.79,.2,.1,.03,[1,.1,.1],3);box(A,0,.5+up,-.84,.2,.13,.02,[.95,.95,.92],0);
-if(sport){box(A,0,.45,.45,.38,.4,.35,P,2);box(A,0,.85,.55,.28,.2,.12,P,2);box(A,0,1.03,.52,.24,.16,.04,[.25,.35,.45],1)}
+if(sport){const dk=[.07,.07,.09];
+/* بدنهٔ کامل سوپراسپرت: دماغه، پنل‌های کناری، شیشه جلو، چراغ دوتایی */
+limb(A,[0,.74,.5],[0,.8,1.0],.3,P,2);limb(A,[0,.72,.2],[0,.78,.62],.38,P,2);box(A,0,.3,.12,.34,.1,.9,P,2);
+for(const s of[-1,1]){limb(A,[s*.2,.5,.0],[s*.17,.76,.72],.15,P,2);limb(A,[s*.2,.38,.0],[s*.15,.5,.8],.1,dk,0);box(A,s*.2,.32,.18,.04,.16,.5,[.9,.1,.1],2);
+box(A,s*.09,.84,.98,.12,.05,.03,[1,.97,.85],3);box(A,s*.09,.8,.99,.1,.015,.03,[.1,.6,1],3);limb(A,[s*.1,.62,.7],[s*.1,.62,.98],.025,[.7,.72,.76],1)}
+limb(A,[0,.9,.46],[0,1.16,.24],.3,[.3,.4,.5],1);box(A,0,.74,.98,.16,.07,.05,dk,0);
+limb(A,[0,.7,-.35],[0,.9,-.88],.2,P,2);limb(A,[.19,.34,-.2],[.19,.52,-.78],.09,[.75,.77,.8],1);box(A,.19,.54,-.8,.09,.09,.05,[.2,.2,.22],1);
+for(const s of[-1,1])limb(A,[s*.1,.4,-.1],[s*.1,.4,-.72],.07,[.72,.74,.78],1)}
 else if(ty=='sc'){box(A,0,.32,.55,.42,.62,.12,P,2);box(A,0,.28,.2,.36,.07,.55,blk,0);box(A,0,.36,-.45,.4,.34,.55,P,2)}
 else if(ty=='cx'){box(A,0,wr*2+.06,wz,.22,.05,.5,P,2);box(A,0,.84,.5,.22,.2,.06,P,2)}
 else{box(A,0,wr*2+.02,wz,.2,.05,.42,P,2);cylA(A,0,.88,.52,.12,.08,12,ch,1,'z')}
@@ -515,12 +522,12 @@ for(const s of[-1,1]){const knee=[s*.24,.68+up,.14],foot=[s*.22,.32,-.04];limb(A
 const el=[s*.32,(sh[1]+hy0)/2-.02,(sh[2]+.4)/2-.06];limb(A,[s*.18,sh[1]-.04,sh[2]],el,.11,suit,0);limb(A,el,[s*.33,hy0+.03,.38],.09,suit,0)}
 sph(A,0,sh[1]+.2,sh[2]+.07,.17,14,10,P,2);box(A,0,sh[1]+.18,sh[2]+.2,.22,.08,.05,skin,1);
 /* wheel (centred) */
-cylA(W,-.08,0,0,wr,.16,22,[.035,.035,.04],0,'x');cylA(W,-.085,0,0,wr*.68,.17,20,rc>=0?RIMC[rc]:[.55,.56,.6],1,'x');cylA(W,-.09,0,0,wr*.55,.18,20,[.08,.08,.09],0,'x');cylA(W,-.1,0,0,wr*.16,.2,10,ch,1,'x');
+cylA(W,-.08,0,0,wr,.16,22,[.035,.035,.04],0,'x');cylA(W,-.085,0,0,wr*.68,.17,20,rc>=0?RIMC[rc]:[.55,.56,.6],1,'x');cylA(W,-.09,0,0,wr*.55,.18,20,[.08,.08,.09],0,'x');cylA(W,-.1,0,0,wr*.16,.2,10,ch,1,'x');if(sport)cylA(W,.075,0,0,wr*.6,.015,20,[.6,.62,.66],1,'x');
 for(let k=0;k<3;k++){const a=k/3*PI;for(const s of[-1,1])limb(W,[s*.095,-sn(a)*wr*.6,-cs(a)*wr*.6],[s*.095,sn(a)*wr*.6,cs(a)*wr*.6],.035,ch,1)}
-const e=new Mesh([]);return carCache[ck]={bike:1,body:new Mesh(A),wheel:new Mesh(W),bl:new Mesh(BL),d1:e,d2:e,K:{wb:wz*2,tk:0},wr,wz,front:.9,rear:-.9,hw:.35}}
+const e=new Mesh([]);return carCache[ck]={bike:1,body:new Mesh(A),wheel:new Mesh(W),bl:new Mesh(BL),d1:e,d2:e,K:{wb:wz*2,tk:0},wr,wz,front:.9,rear:-.9,hw:.35,sp:sport}}
 function drawBike(c){const cz=(c.shw||c.isP)?czOf(c.row[0]):null,m=bikeModel(c.row,cz),pc=cz&&cz.rgb?cz.rgb:PAINT[c.col%PAINT.length];let lean=c.rol||0;if(!(c.flipT>0))lean=cl(-lean*4.5,-.5,.5);
 let M0=mul(trs(c.x,c.y,c.z,c.yaw,c.pit||0,0),RZ(lean));if(c.flipY)M0=mul(S4(1,-1,1),M0);gl.useProgram(P1);gl.uniform4fv(P1.u.uFin,FIN[cz?cz.fin:0]);gl.uniform3fv(P1.u.uPaint2,cz&&cz.p2?cz.p2:pc);setPaint(pc);m.body.draw(M0);if(c.brk>.1||c.tl)m.bl.draw(M0);
-for(const f of[1,-1]){let M=mul(M0,T4(0,m.wr,f*m.wz));if(f>0)M=mul(M,RY(c.str||0));m.wheel.draw(mul(M,RX(-(c.spin||0))))}}
+for(const f of[1,-1]){let M=mul(M0,T4(0,m.wr,f*m.wz));if(f>0)M=mul(M,RY(c.str||0));else if(m.sp)M=mul(M,S4(1.5,1,1));m.wheel.draw(mul(M,RX(-(c.spin||0))))}}
 let HBAR=null;function handlebar(){if(HBAR)return HBAR;const A=[],blk=[.05,.05,.06],ch=[.7,.72,.76],gl0=[.1,.11,.14];
 limb(A,[-.42,0,0],[.42,0,0],.035,ch,1);box(A,0,-.12,-.02,.18,.14,.1,blk,0);cylA(A,0,.0,0,.075,.03,16,[.85,.86,.9],1,'z');box(A,-.005,.005,.032,.01,.055,.004,[.9,.1,.1],3);
 for(const s of[-1,1]){box(A,s*.42,-.03,0,.13,.06,.07,blk,0);box(A,s*.42,-.035,.03,.1,.075,.08,gl0,0);limb(A,[s*.44,-.02,.05],[s*.6,-.3,.25],.08,[.16,.17,.2],0);limb(A,[s*.2,.01,0],[s*.38,.17,-.03],.015,blk,0);box(A,s*.4,.13,-.03,.14,.09,.02,ch,1);box(A,s*.4,.14,-.015,.12,.07,.004,[.35,.45,.55],1)}
@@ -665,7 +672,7 @@ show(`<style>.hrow{display:flex;align-items:center;gap:14px;background:#0d111bcc
 function uiHome2(){document.body.classList.remove('hres');CUR=uiHome;BACK=()=>exitGame();refBal();showCar=carById(SV.car);
 show(`<div style="max-width:330px;display:flex;flex-direction:column;gap:8px;min-height:100%;justify-content:center"><div class=logo>CYRUS<br>TOURIST<small>${MOTO?'MOTO':'TRAFFIC'}</small></div>
 <div class=row style="justify-content:space-between"><span class=coin>${coinI}<span id=bal>${fn(BAL)}</span></span><button class="btn s" onclick="A('garage')">${MOTO?'🏍️':'🚗'} ${carName(carById(SV.car))}</button></div>
-<button class="btn p" onclick="A('hsolo')">${t('h_solo')}</button><button class=btn onclick="A('nearby')">${t('nearby')}</button>
+<button class="btn p" onclick="A('hsolo')">${t('h_solo')}</button>${MOTO?`<button class=btn onclick="A('quick')">🏁 ${F2g('مسابقه در پیست','Track race')}</button><button class=btn onclick="A('trial')">⏱️ ${F2g('تایم‌تریل پیست','Track time trial')}</button>`:''}<button class=btn onclick="A('nearby')">${t('nearby')}</button>
 <div class=row><button class="btn s grow" onclick="A('garage')">${t('garage')}</button><button class="btn s grow" onclick="A('settings')">${t('settings')}</button></div><button class="btn s r" onclick="A('exit')">${t('exit')}</button></div>`)}
 const hwChips=(c,pre)=>`<div class=row><span class=mut>${t('h_env')}</span>${[0,1,2,3].map(i=>chip(t(['day','dusk','night','rain'][i]),c.tr==24+i,`A('${pre}tr',${24+i})`)).join('')}</div><div class=row><span class=mut>${t('h_mode')}</span>${chip(t('h_one'),!c.md,`A('${pre}md',0)`)}${chip(t('h_two'),c.md==1,`A('${pre}md',1)`)}</div><div class=row><span class=mut>${t('h_dist')}</span>${[3000,5000,7000].map(n=>chip(fn(n/1000)+' km',c.dist==n,`A('${pre}dist',${n})`)).join('')}</div>`;
 function uiHwyPre(c){document.body.classList.remove('hres');CUR=()=>uiHwyPre(PRE);BACK=uiHome;if(c.ci==null)c.ci=Math.max(0,CARS.findIndex(x=>x[0]==SV.car));const row=CARS[c.ci],own=SV.own.includes(row[0]);showCar=row;refBal();
