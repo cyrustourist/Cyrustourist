@@ -18,7 +18,8 @@ enum _St { choose, host, joining, wait, error }
 
 /// لابی مشترک هاکی و مینی‌گلف: تک‌نفره با ربات، یا ۲ تا ۴ نفر با گوشی‌های اطراف (بدون اینترنت).
 class GgLobbyPage extends StatefulWidget {
-  const GgLobbyPage({super.key, required this.game});
+  const GgLobbyPage({super.key, required this.game, this.moto = false});
+  final bool moto; // حالت موتور برای بازی ترافیک
   final String game; // 'hockey' | 'golf' | 'billiards'
 
   @override
@@ -95,6 +96,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
     if (_rc || _sh || _tf) {
       return HtmlCoinGamePage(
         asset: 'assets/games/traffic.html',
+        startJs: widget.moto ? 'window.__moto&&window.__moto()' : null,
         titleFa: _tf ? 'ترافیک سایروس' : (_rc ? 'مسابقه سایروس' : 'تیراندازی سایروس'),
         titleEn: _tf ? 'Cyrus Traffic' : (_rc ? 'Cyrus Racing' : 'Cyrus Shooting'),
         prefKey: _tf ? 'tf' : (_rc ? 'rc' : 'sh'),
