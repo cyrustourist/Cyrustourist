@@ -107,7 +107,7 @@ class TvBrands {
     ports: [8009, 6466, 6467],
     bandsFa: 'معمولاً ۲٫۴ گیگاهرتز (بعضی مدل‌ها ۵ هم دارند) · اندروید تی‌وی / میرکست',
     bandsEn: 'Usually 2.4 GHz (some models also 5) · Android TV / Miracast',
-    miracastNames: ['Daewoo', 'DAEWOO', 'Android TV'],
+    miracastNames: ['Daewoo', 'DAEWOO', 'SMART TV_', 'Android TV'],
   );
 
   static const TvBrand xvision = TvBrand(
