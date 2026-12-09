@@ -105,8 +105,9 @@ jobs:
             exit 1
           fi
 
-          NEW_PATCH=$((PATCH + 1))
-          NEW_BUILD=$((BUILD + 1))
+          # هر بیلد ۱۰ واحد به پچ اضافه می‌شود تا رقم دهگان سریع‌تر بالا برود (مثلاً 7.3.8 ← 7.3.18)
+          NEW_PATCH=$((PATCH + 10))
+          NEW_BUILD=$((BUILD + 10))
 
           NEW_VERSION="${MAJOR}.${MINOR}.${NEW_PATCH}+${NEW_BUILD}"
 
@@ -433,8 +434,8 @@ jobs:
             # تا ۳ بار تلاش (برای خطاهای گذرای شبکه / مخزن Gradle)
             set +e
             BUILD_EXIT=1
-            for ATTEMPT in 1 2 3; do
-              echo "--- build attempt $ATTEMPT/3 ---"
+            for ATTEMPT in 1 2 3 4 5; do
+              echo "--- build attempt $ATTEMPT/5 ---"
               flutter build apk \
                 --release \
                 --target-platform "$PLATFORM" \
@@ -444,7 +445,8 @@ jobs:
                 2>&1 | tee "$LOG_FILE"
               BUILD_EXIT=${PIPESTATUS[0]}
               [ "$BUILD_EXIT" -eq 0 ] && break
-              sleep 15
+              # مخزن پلاگین Gradle گاهی چند دقیقه قطع است؛ فاصله‌ی تلاش‌ها بیشتر می‌شود
+              sleep $((ATTEMPT * 45))
             done
             set -e
 
