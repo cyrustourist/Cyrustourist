@@ -22,7 +22,7 @@ class GgNet {
 
   /// بعد از شروع مسابقه، بازیکن فقط وقتی «رفته» حساب می‌شود که این‌قدر هیچ پیامی نفرستاده باشد.
   /// قبلاً ۸ ثانیه بود و هر قطعی کوتاه Nearby (ارتقای پهنای باند، اتصال دوباره) مهمان را برای همیشه از بازی بیرون می‌کرد.
-  static const int _goneMs = 30000;
+  static const int _goneMs = 120000;
 
   final OfflineMeshService _mesh = OfflineMeshService.instance;
   StreamSubscription<Map<String, dynamic>>? _sub;
