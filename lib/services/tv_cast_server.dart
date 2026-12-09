@@ -6,7 +6,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'hotspot_service.dart';
 
 /// سرور کوچک «نمایش روی تلویزیون» (کاربر پنجم مسابقه).
-/// گوشی میزبان همین صفحهٔ مسابقه (racing.html) را روی شبکهٔ محلی می‌دهد؛ مرورگر تلویزیون آدرس
+/// گوشی میزبان همین صفحهٔ مسابقه (traffic.html) را روی شبکهٔ محلی می‌دهد؛ مرورگر تلویزیون آدرس
 /// http://IP:8765/tv را باز می‌کند و با وب‌سوکت `/ws` پیام‌های مسابقه را زنده می‌گیرد.
 /// تلویزیون فقط نگاه می‌کند و هیچ فرمانی به بازی نمی‌دهد. بدون اینترنت و بدون سرور بیرونی.
 class TvCastServer {
@@ -95,7 +95,7 @@ class TvCastServer {
       String? asset;
       var type = ContentType('text', 'html', charset: 'utf-8');
       if (p == '/tv' || p == '/tv/' || p == '/') {
-        asset = 'assets/games/racing.html';
+        asset = 'assets/games/traffic.html';
       } else if (p.startsWith('/images/') && !p.contains('..')) {
         asset = 'assets/images/${p.substring(8)}';
         type = ContentType('image', 'jpeg');
