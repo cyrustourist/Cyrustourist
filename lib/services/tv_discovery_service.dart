@@ -7,13 +7,17 @@ import 'package:flutter/services.dart';
 
 /// یک تلویزیون / گیرندهٔ پیداشده روی شبکه.
 class FoundTv {
-  FoundTv({required this.name, required this.kind, this.ip});
+  FoundTv({required this.name, required this.kind, this.ip, this.server, this.ports = const []});
 
   final String name;
 
   /// chromecast | airplay | dlna | roku | samsung | lg | androidtv | miracast | other
   final String kind;
   final String? ip;
+
+  /// هدر Server در پاسخ SSDP (برای تشخیص برند) و پورت‌های بازِ کنترل (از جاروی شبکه).
+  final String? server;
+  final List<int> ports;
 
   String get key => '${ip ?? name}|$kind|$name';
 }
@@ -101,12 +105,12 @@ class TvDiscoveryService {
                 st.contains('screen') ||
                 kind != 'dlna';
             if (!isTvLike) continue;
-            add(FoundTv(name: ip, kind: kind, ip: ip));
+            add(FoundTv(name: ip, kind: kind, ip: ip, server: server));
             if (loc != null && seenLocations.add(loc)) {
               _fetchName(loc).then((n) {
                 if (n == null || n.isEmpty) return;
                 _found.removeWhere((k, v) => v.ip == ip && v.name == ip);
-                add(FoundTv(name: n, kind: kind, ip: ip));
+                add(FoundTv(name: n, kind: kind, ip: ip, server: server));
               });
             }
           }
