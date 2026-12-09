@@ -209,6 +209,13 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
     if (!mounted) return;
     if (r != 'cast') {
       gToast(context, _fa ? 'از پردهٔ بالای گوشی گزینهٔ Cast / Smart View / Screen Cast را بزنید.' : 'Use Cast / Smart View / Screen Cast from the quick settings panel.');
+    } else {
+      gToast(
+        context,
+        _fa
+            ? 'اگر پنجرهٔ «اتصال به آخرین دستگاه» ماند: «لغو» را بزنید، Miracast را روشن کنید و نام تلویزیون (مثلاً SMART TV_3524) را از لیست انتخاب کنید.'
+            : 'If a "Connecting to last used device" dialog appears: tap Cancel, turn Miracast on and pick your TV (e.g. SMART TV_3524) from the list.',
+      );
     }
   }
 
