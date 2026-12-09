@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../services/screen_mirror_service.dart';
 import '../../services/tv_brand_profiles.dart';
 import '../../services/tv_cast_server.dart';
 import '../../services/tv_connect_service.dart';
@@ -31,6 +33,11 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
   String _status = '';
   String _error = '';
   String? _url;
+  bool _mirror = true; // بازتاب صفحهٔ گوشی (خاموش = فقط صفحهٔ بازی)
+  bool _audio = true;
+  bool _mirrorOn = false;
+  int _clients = 0;
+  Timer? _watchTimer;
   bool _onWifi = true;
   bool _hotspot = false;
   String _band = '';
@@ -41,6 +48,84 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
   void initState() {
     super.initState();
     _prepare();
+    _watch();
+  }
+
+  @override
+  void dispose() {
+    _watchTimer?.cancel();
+    super.dispose();
+  }
+
+  /// وضعیت واقعی بازتاب را هر ۲ ثانیه از سرویس می‌خواند (فعال بودن و تعداد تلویزیون‌های متصل).
+  void _watch() {
+    _watchTimer?.cancel();
+    Future<void> tick() async {
+      final st = await ScreenMirrorService.instance.status();
+      if (!mounted) return;
+      final on = st?['running'] == true;
+      final c = ((st?['clients'] as num?)?.toInt()) ?? 0;
+      if (on != _mirrorOn || c != _clients) setState(() {
+        _mirrorOn = on;
+        _clients = c;
+      });
+    }
+
+    tick();
+    _watchTimer = Timer.periodic(const Duration(seconds: 2), (_) => tick());
+  }
+
+  /// آدرسی که باید روی تلویزیون باز شود: صفحهٔ بازتاب (در صورت روشن بودن) یا صفحهٔ بازی.
+  Future<String?> _targetUrl() async {
+    final fa = _fa;
+    if (!_mirror) {
+      if (_url == null) {
+        setState(() {
+          _manual = true;
+          _error = fa ? 'گوشی به شبکه وصل نیست.' : 'The phone is not on a network.';
+        });
+      }
+      return _url;
+    }
+    final svc = ScreenMirrorService.instance;
+    var s = svc.session;
+    if (s == null || !await svc.isRunning()) {
+      if (mounted) setState(() => _status = fa ? 'در پنجرهٔ اندروید «شروع / Start now» را بزنید…' : 'Tap “Start now” in the Android prompt…');
+      final r = await svc.start(audio: _audio);
+      s = r.session;
+      if (s == null) {
+        if (mounted) {
+          setState(() {
+            _manual = true;
+            _error = r.error == 'denied'
+                ? (fa ? 'اجازهٔ ضبط صفحه داده نشد.' : 'Screen capture permission was denied.')
+                : r.error == 'no_network'
+                    ? (fa ? 'گوشی به شبکه وصل نیست.' : 'The phone is not on a network.')
+                    : (fa ? 'شروع بازتاب ممکن نشد (${r.error}).' : 'Could not start mirroring (${r.error}).');
+          });
+        }
+        return null;
+      }
+      _watch();
+    }
+    return s.url;
+  }
+
+  /// بعد از باز شدن مرورگر تلویزیون، واقعاً منتظر می‌مانیم تا تلویزیون به جریان تصویر وصل شود.
+  Future<TvConnectResult> _verify(TvConnectResult r) async {
+    if (!r.ok || !_mirror) return r;
+    if (mounted) setState(() => _status = _fa ? 'منتظر دریافت تصویر توسط تلویزیون…' : 'Waiting for the TV to receive the picture…');
+    for (var i = 0; i < 20; i++) {
+      if (await ScreenMirrorService.instance.clients() > 0) {
+        return TvConnectResult(true, _fa ? 'وصل شد؛ صفحهٔ گوشی روی تلویزیون پخش می‌شود.' : 'Connected — your phone screen is now on the TV.');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    return TvConnectResult(
+      false,
+      _fa ? 'مرورگر تلویزیون باز شد اما هنوز تصویری دریافت نکرد. آدرس زیر را در مرورگر تلویزیون باز کنید.' : 'The TV browser opened but did not receive the picture yet. Open the address below in the TV browser.',
+      needsManual: true,
+    );
   }
 
   /// گوشی خودش هات‌اسپات است؟ (اینترفیس ap / swlan / wlan1 با آدرس خصوصی)
@@ -148,14 +233,6 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
 
   Future<void> _connect(FoundTv tv) async {
     if (_busy) return;
-    final url = _url;
-    if (url == null) {
-      setState(() {
-        _manual = true;
-        _error = _fa ? 'گوشی به شبکه وصل نیست.' : 'The phone is not on a network.';
-      });
-      return;
-    }
     setState(() {
       _busy = true;
       _connected = false;
@@ -163,22 +240,19 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
       _error = '';
       _status = _fa ? 'در حال اتصال به ${tv.name}…' : 'Connecting to ${tv.name}…';
     });
+    final url = await _targetUrl();
+    if (url == null) {
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
     final r = await TvConnectService.instance.connect(tv, url, status: (s) {
       if (mounted) setState(() => _status = s);
     }, askPin: _askPin);
-    _done(r);
+    _done(await _verify(r));
   }
 
   Future<void> _connectAny() async {
     if (_busy) return;
-    final url = _url;
-    if (url == null) {
-      setState(() {
-        _manual = true;
-        _error = _fa ? 'گوشی به شبکه وصل نیست.' : 'The phone is not on a network.';
-      });
-      return;
-    }
     setState(() {
       _busy = true;
       _connected = false;
@@ -187,6 +261,11 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
       _tvs = const [];
       _searched = false;
     });
+    final url = await _targetUrl();
+    if (url == null) {
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
     final r = await TvConnectService.instance.connectAny(
       url,
       status: (s) {
@@ -198,7 +277,7 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
       },
     );
     if (mounted) _searched = true;
-    _done(r);
+    _done(await _verify(r));
   }
 
   Future<void> _openSystem() async {
@@ -270,6 +349,8 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
               ),
               _networkBanner(),
               const SizedBox(height: 12),
+              _mirrorCard(),
+              const SizedBox(height: 10),
               _universalButton(),
               const SizedBox(height: 14),
               Text(fa ? 'یا برند تلویزیون را انتخاب کنید:' : 'Or pick the TV brand:', style: const TextStyle(color: gMuted, fontSize: 12.5)),
@@ -384,6 +465,73 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
     );
   }
 
+  Widget _mirrorCard() {
+    final fa = _fa;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .05), borderRadius: BorderRadius.circular(14), border: Border.all(color: _mirrorOn ? gTeal : gLine)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.screen_share_rounded, color: gGold),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(fa ? 'بازتاب صفحهٔ گوشی روی تلویزیون' : 'Mirror the phone screen on the TV', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5)),
+              ),
+              Switch(value: _mirror, activeColor: gGold, onChanged: _busy ? null : (v) => setState(() => _mirror = v)),
+            ],
+          ),
+          if (_mirror)
+            InkWell(
+              onTap: _busy || _mirrorOn ? null : () => setState(() => _audio = !_audio),
+              child: Row(
+                children: [
+                  Checkbox(value: _audio, activeColor: gGold, checkColor: Colors.black, onChanged: _busy || _mirrorOn ? null : (v) => setState(() => _audio = v ?? true)),
+                  Expanded(child: Text(fa ? 'صدای گوشی هم پخش شود (اندروید ۱۰ به بالا)' : 'Also stream phone audio (Android 10+)', style: const TextStyle(color: gMuted, fontSize: 12))),
+                ],
+              ),
+            ),
+          Text(
+            _mirror
+                ? (fa ? 'تلویزیون‌های ال‌جی، سامسونگ و سونی خودکار وصل می‌شوند. بقیه: آدرس نمایش‌داده‌شده را در مرورگر تلویزیون باز کنید.' : 'LG, Samsung and Sony TVs connect automatically. Others: open the shown address in the TV browser.')
+                : (fa ? 'خاموش: فقط صفحهٔ بازی روی تلویزیون باز می‌شود.' : 'Off: only the game page opens on the TV.'),
+            style: const TextStyle(color: gMuted, fontSize: 11.5, height: 1.6),
+          ),
+          if (_mirrorOn) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(Icons.circle, size: 11, color: _clients > 0 ? gTeal : Colors.orangeAccent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _clients > 0
+                        ? (fa ? 'متصل — $_clients دستگاه در حال دریافت تصویر' : 'Connected — $_clients device(s) receiving')
+                        : (fa ? 'بازتاب روشن است؛ منتظر اتصال تلویزیون…' : 'Mirroring is on; waiting for a TV…'),
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    await ScreenMirrorService.instance.stop();
+                    if (mounted) setState(() {
+                      _mirrorOn = false;
+                      _clients = 0;
+                      _connected = false;
+                    });
+                  },
+                  child: Text(fa ? 'قطع اتصال' : 'Disconnect', style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _universalButton() {
     final fa = _fa;
     return FilledButton.icon(
@@ -450,7 +598,7 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
 
   Widget _manualPanel() {
     final fa = _fa;
-    final url = _url;
+    final url = (_mirror ? ScreenMirrorService.instance.session?.url : null) ?? _url;
     return Container(
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(12),
