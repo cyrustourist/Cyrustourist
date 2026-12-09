@@ -906,6 +906,7 @@ class _GamesHubPageState extends State<GamesHubPage> {
                     _gameCard('🎳', GameT.fa ? 'بولینگ سه‌بعدی' : '3D Bowling', () => _push(const HtmlCoinGamePage(asset: 'assets/games/bowling.html', titleFa: 'بولینگ سه‌بعدی', titleEn: '3D Bowling', prefKey: 'bw', bg: Color(0xFF070B1A), barColor: Color(0xFF12256A), dailyCap: 250))),
                     _gameCard('🏹', GameT.fa ? 'کمان‌اندازی سه‌بعدی' : '3D Archery', () => _push(const HtmlCoinGamePage(asset: 'assets/games/archery.html', titleFa: 'کمان‌اندازی سه‌بعدی', titleEn: '3D Archery', prefKey: 'ar', bg: Color(0xFF0B1A12), barColor: Color(0xFF14532D), dailyCap: 250))),
                     _gameCard('🚗', GameT.fa ? 'ترافیک سایروس' : 'Cyrus Traffic', () => _push(const HtmlCoinGamePage(asset: 'assets/games/traffic.html', titleFa: 'ترافیک سایروس', titleEn: 'Cyrus Traffic', prefKey: 'tf', bg: Color(0xFF07080C), barColor: Color(0xFF3A2E0A), dailyCap: 250))),
+                    _gameCard('🏍️', GameT.fa ? 'موتورسواری سایروس' : 'Cyrus Moto', () => _push(const HtmlCoinGamePage(asset: 'assets/games/traffic.html', titleFa: 'موتورسواری سایروس', titleEn: 'Cyrus Moto', prefKey: 'tf', bg: Color(0xFF07080C), barColor: Color(0xFF3A2E0A), startJs: 'window.__moto&&window.__moto()', dailyCap: 250))),
                   ],
                 ),
                 const SizedBox(height: 14),
