@@ -484,6 +484,31 @@ class MainActivity : FlutterActivity() {
 
         MethodChannel(messenger, "cyrus/system").setMethodCallHandler { call, result ->
             when (call.method) {
+                "vib" -> {
+                    try {
+                        val vb = cyrusVibrator()
+                        val tl = (call.argument<List<Number>>("t") ?: listOf(0, 30)).map { it.toLong() }.toLongArray()
+                        val al = (call.argument<List<Number>>("a") ?: listOf(0, 200)).map { it.toInt().coerceIn(0, 255) }.toIntArray()
+                        val rep = call.argument<Int>("r") ?: -1
+                        if (vb != null && vb.hasVibrator() && tl.size == al.size) {
+                            if (Build.VERSION.SDK_INT >= 26) {
+                                vb.vibrate(android.os.VibrationEffect.createWaveform(tl, al, rep))
+                            } else {
+                                @Suppress("DEPRECATION")
+                                vb.vibrate(tl, rep)
+                            }
+                            result.success(true)
+                        } else {
+                            result.success(false)
+                        }
+                    } catch (e: Exception) {
+                        result.success(false)
+                    }
+                }
+                "vibStop" -> {
+                    try { cyrusVibrator()?.cancel() } catch (e: Exception) {}
+                    result.success(true)
+                }
                 "openVoiceSettings" -> {
                     val attempts = listOf(
                         Intent("android.settings.VOICE_INPUT_SETTINGS"),
@@ -928,6 +953,15 @@ class MainActivity : FlutterActivity() {
             fallback
         } catch (e: Exception) {
             null
+        }
+    }
+
+    private fun cyrusVibrator(): android.os.Vibrator? {
+        return if (Build.VERSION.SDK_INT >= 31) {
+            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
         }
     }
 }
