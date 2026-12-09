@@ -76,99 +76,108 @@ class TvDiscoveryService {
     final seenLocations = <String>{};
 
     try {
-      // ---------- SSDP ----------
-      try {
-        final s = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0, reuseAddress: true);
-        sockets.add(s);
-        subs.add(s.listen((e) {
-          if (e != RawSocketEvent.read) return;
-          Datagram? d;
-          while ((d = s.receive()) != null) {
-            final text = utf8.decode(d!.data, allowMalformed: true);
-            final ip = d.address.address;
-            final loc = _hdr(text, 'location');
-            final server = (_hdr(text, 'server') ?? '').toLowerCase();
-            final st = (_hdr(text, 'st') ?? _hdr(text, 'nt') ?? '').toLowerCase();
-            var kind = 'dlna';
-            if (st.contains('roku') || server.contains('roku')) {
-              kind = 'roku';
-            } else if (server.contains('samsung') || st.contains('samsung')) {
-              kind = 'samsung';
-            } else if (server.contains('webos') || server.contains('lg ') || st.contains('lge')) {
-              kind = 'lg';
-            } else if (st.contains('dial') && server.contains('cast')) {
-              kind = 'chromecast';
-            }
-            final isTvLike = st.contains('mediarenderer') ||
-                st.contains('dial') ||
-                st.contains('roku') ||
-                st.contains('screen') ||
-                kind != 'dlna';
-            if (!isTvLike) continue;
-            add(FoundTv(name: ip, kind: kind, ip: ip, server: server));
-            if (loc != null && seenLocations.add(loc)) {
-              _fetchName(loc).then((n) {
-                if (n == null || n.isEmpty) return;
-                _found.removeWhere((k, v) => v.ip == ip && v.name == ip);
-                add(FoundTv(name: n, kind: kind, ip: ip, server: server));
-              });
-            }
-          }
-        }));
-        final targets = <String>[
-          'urn:schemas-upnp-org:device:MediaRenderer:1',
-          'urn:schemas-upnp-org:service:AVTransport:1',
-          'urn:dial-multiscreen-org:service:dial:1',
-          'roku:ecp',
-          'urn:samsung.com:device:RemoteControlReceiver:1',
-          'urn:lge-com:service:webos-second-screen:1',
-          'ssdp:all',
-        ];
-        void send() {
-          for (final t in targets) {
-            final msg = 'M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 2\r\nST: $t\r\n\r\n';
-            try {
-              s.send(utf8.encode(msg), InternetAddress('239.255.255.250'), 1900);
-            } catch (_) {}
-          }
-        }
+      // آدرس‌های محلی (وای‌فای / هات‌اسپات). روی هر کدام جداگانه سوکت می‌بندیم تا وقتی گوشی خودش
+      // هات‌اسپات است پیام جستجو از اینترفیس هات‌اسپات برود، نه از اینترنت همراه.
+      final addrs = await _localAddrs();
+      final binds = addrs.isEmpty ? <InternetAddress>[InternetAddress.anyIPv4] : addrs;
 
-        send();
-        Timer(const Duration(seconds: 2), send);
-        Timer(const Duration(seconds: 4), send);
-      } catch (_) {}
+      // ---------- SSDP ----------
+      const targets = <String>[
+        'urn:schemas-upnp-org:device:MediaRenderer:1',
+        'urn:schemas-upnp-org:service:AVTransport:1',
+        'urn:dial-multiscreen-org:service:dial:1',
+        'roku:ecp',
+        'urn:samsung.com:device:RemoteControlReceiver:1',
+        'urn:lge-com:service:webos-second-screen:1',
+        'ssdp:all',
+      ];
+      for (final bindAddr in binds) {
+        try {
+          final s = await RawDatagramSocket.bind(bindAddr, 0, reuseAddress: true);
+          sockets.add(s);
+          subs.add(s.listen((e) {
+            if (e != RawSocketEvent.read) return;
+            Datagram? d;
+            while ((d = s.receive()) != null) {
+              final text = utf8.decode(d!.data, allowMalformed: true);
+              final ip = d.address.address;
+              final loc = _hdr(text, 'location');
+              final server = (_hdr(text, 'server') ?? '').toLowerCase();
+              final st = (_hdr(text, 'st') ?? _hdr(text, 'nt') ?? '').toLowerCase();
+              var kind = 'dlna';
+              if (st.contains('roku') || server.contains('roku')) {
+                kind = 'roku';
+              } else if (server.contains('samsung') || st.contains('samsung')) {
+                kind = 'samsung';
+              } else if (server.contains('webos') || server.contains('lg ') || st.contains('lge')) {
+                kind = 'lg';
+              } else if (st.contains('dial') && server.contains('cast')) {
+                kind = 'chromecast';
+              }
+              final isTvLike = st.contains('mediarenderer') ||
+                  st.contains('dial') ||
+                  st.contains('roku') ||
+                  st.contains('screen') ||
+                  kind != 'dlna';
+              if (!isTvLike) continue;
+              add(FoundTv(name: ip, kind: kind, ip: ip, server: server));
+              if (loc != null && seenLocations.add(loc)) {
+                _fetchName(loc).then((n) {
+                  if (n == null || n.isEmpty) return;
+                  _found.removeWhere((k, v) => v.ip == ip && v.name == ip);
+                  add(FoundTv(name: n, kind: kind, ip: ip, server: server));
+                });
+              }
+            }
+          }));
+          void send() {
+            for (final t in targets) {
+              final msg = 'M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 2\r\nST: $t\r\n\r\n';
+              try {
+                s.send(utf8.encode(msg), InternetAddress('239.255.255.250'), 1900);
+              } catch (_) {}
+            }
+          }
+
+          send();
+          Timer(const Duration(seconds: 2), send);
+          Timer(const Duration(seconds: 4), send);
+        } catch (_) {}
+      }
 
       // ---------- mDNS ----------
-      try {
-        final m = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0, reuseAddress: true);
-        sockets.add(m);
-        final hostIps = <String, String>{}; // hostname -> ip
-        final pending = <_Svc>[];
-        subs.add(m.listen((e) {
-          if (e != RawSocketEvent.read) return;
-          Datagram? d;
-          while ((d = m.receive()) != null) {
-            try {
-              _parseMdns(d!.data, d.address.address, hostIps, pending);
-            } catch (_) {}
+      final hostIps = <String, String>{}; // hostname -> ip
+      final pending = <_Svc>[];
+      for (final bindAddr in binds) {
+        try {
+          final m = await RawDatagramSocket.bind(bindAddr, 0, reuseAddress: true);
+          sockets.add(m);
+          subs.add(m.listen((e) {
+            if (e != RawSocketEvent.read) return;
+            Datagram? d;
+            while ((d = m.receive()) != null) {
+              try {
+                _parseMdns(d!.data, d.address.address, hostIps, pending);
+              } catch (_) {}
+            }
+            for (final p in pending) {
+              final ip = hostIps[p.host] ?? p.srcIp;
+              add(FoundTv(name: p.name, kind: p.kind, ip: ip));
+            }
+          }));
+          void ask() {
+            for (final svc in _mdnsServices.keys) {
+              try {
+                m.send(_mdnsQuery(svc), InternetAddress('224.0.0.251'), 5353);
+              } catch (_) {}
+            }
           }
-          for (final p in pending) {
-            final ip = hostIps[p.host] ?? p.srcIp;
-            add(FoundTv(name: p.name, kind: p.kind, ip: ip));
-          }
-        }));
-        void ask() {
-          for (final svc in _mdnsServices.keys) {
-            try {
-              m.send(_mdnsQuery(svc), InternetAddress('224.0.0.251'), 5353);
-            } catch (_) {}
-          }
-        }
 
-        ask();
-        Timer(const Duration(seconds: 2), ask);
-        Timer(const Duration(seconds: 4), ask);
-      } catch (_) {}
+          ask();
+          Timer(const Duration(seconds: 2), ask);
+          Timer(const Duration(seconds: 4), ask);
+        } catch (_) {}
+      }
 
       // ---------- Miracast ----------
       final miraMs = duration.inMilliseconds.clamp(3000, 9000);
@@ -194,6 +203,23 @@ class TvDiscoveryService {
       _running = false;
     }
     return _found.values.toList();
+  }
+
+  /// آدرس‌های IPv4 خصوصی وای‌فای / هات‌اسپات گوشی (اینترنت همراه و تونل‌ها حذف می‌شوند).
+  static Future<List<InternetAddress>> _localAddrs() async {
+    final out = <InternetAddress>[];
+    try {
+      final ifs = await NetworkInterface.list(type: InternetAddressType.IPv4, includeLoopback: false);
+      for (final i in ifs) {
+        final n = i.name.toLowerCase();
+        if (n.startsWith('rmnet') || n.startsWith('ccmni') || n.startsWith('pdp') || n.startsWith('v4-') || n.startsWith('dummy') || n.contains('tun')) continue;
+        for (final a in i.addresses) {
+          final ip = a.address;
+          if (ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.')) out.add(a);
+        }
+      }
+    } catch (_) {}
+    return out;
   }
 
   // ---------------------------------------------------------------- SSDP helpers
