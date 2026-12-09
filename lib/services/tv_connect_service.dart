@@ -225,7 +225,7 @@ class TvConnectService {
 
   static Future<WebSocket> _ws(String u) {
     final c = HttpClient()
-      ..badCertificateCallback = (_, __, ___) => true
+      ..badCertificateCallback = ((_, __, ___) => true)
       ..connectionTimeout = const Duration(seconds: 3);
     return WebSocket.connect(u, customClient: c).timeout(const Duration(seconds: 5));
   }
@@ -304,7 +304,7 @@ class TvConnectService {
       return const TvConnectResult(false, 'تلویزیون ال‌جی اجازه نداد (روی تلویزیون «بله» را بزنید و دوباره امتحان کنید)');
     }
 
-    Future<Map<String, dynamic>?> req(String id, String uri, Map<String, dynamic> payload) {
+    Future<Map<String, dynamic>> req(String id, String uri, Map<String, dynamic> payload) {
       final c = Completer<Map<String, dynamic>>();
       waits[id] = c;
       socket.add(jsonEncode({'type': 'request', 'id': id, 'uri': uri, 'payload': payload}));
