@@ -29,6 +29,7 @@ class HtmlCoinGamePage extends StatefulWidget {
     required this.titleFa,
     required this.titleEn,
     required this.prefKey,
+    this.startJs,
     this.bg = const Color(0xFF101826),
     this.barColor = const Color(0xFF1B2A4A),
     this.dailyCap = 400,
@@ -45,6 +46,9 @@ class HtmlCoinGamePage extends StatefulWidget {
 
   /// پیشوند کلیدهای ذخیره‌ی سقف روزانه (برای هر بازی جدا)
   final String prefKey;
+
+  /// کد اجرایی بعد از بارگذاری صفحه (مثلاً حالت موتور).
+  final String? startJs;
   final Color bg;
   final Color barColor;
 
@@ -106,6 +110,9 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
       ..addJavaScriptChannel('Eco', onMessageReceived: (m) => _fromWeb(m.message))
       ..addJavaScriptChannel('NetCh', onMessageReceived: (m) => _fromNet(m.message))
       ..setNavigationDelegate(NavigationDelegate(onPageFinished: (_) {
+        // باید پیش از شروع بازی نزدیک اجرا شود
+        final js = widget.startJs;
+        if (js != null) _c.runJavaScript(js);
         _startNet();
         // زبان برنامه را به بازی‌های سه‌بعدی می‌دهد
         _c.runJavaScript("window.__setLang&&window.__setLang('${_lang()}')");
@@ -398,7 +405,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
           }
           break;
         case 'nearby':
-          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => GgLobbyPage(game: what == 'traffic' ? 'traffic' : (what == 'racing' ? 'racing' : (what == 'shooting' ? 'shooting' : 'billiards')))));
+          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => GgLobbyPage(moto: what == 'moto', game: what == 'traffic' || what == 'moto' ? 'traffic' : (what == 'racing' ? 'racing' : (what == 'shooting' ? 'shooting' : 'billiards')))));
           break;
       }
     } catch (_) {}
