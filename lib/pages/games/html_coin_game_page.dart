@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -122,6 +123,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
 
   @override
   void dispose() {
+    _rumT?.cancel();
     _keepAwake(false);
     if (_full) {
       // برگرداندن برنامه به حالت عادی
@@ -140,8 +142,12 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
     return c.isEmpty ? (GameT.fa ? 'fa' : 'en') : c;
   }
 
-  Future<void> _vibe(int n) async {
-    switch (n) {
+  /// لرزش لحظه‌ای. n = نوع رویداد (۱ ریز، ۲ متوسط، ۳ ضربهٔ سنگین، ۴ تصادف/واژگونی)
+  /// k = شدت انتخابی کاربر در تنظیمات بازی: ۱ کم، ۲ میانه، ۳ زیاد
+  Future<void> _vibe(int n, [int k = 2]) async {
+    if (k <= 1 && n <= 1) return; // در شدت کم، لرزش‌های بسیار ریز حذف می‌شوند
+    final lv = (n + (k - 2)).clamp(1, 4).toInt();
+    switch (lv) {
       case 2:
         await HapticFeedback.mediumImpact();
         break;
@@ -161,6 +167,35 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
       default:
         await HapticFeedback.lightImpact();
     }
+  }
+
+  Timer? _rumT;
+  int _rumMode = 0;
+
+  /// لرزش پیوسته: mode ۰ = قطع، ۱ = کنار جاده، ۲ = نیترو؛ k = شدت ۱ تا ۳
+  void _rumble(int mode, int k) {
+    if (mode == _rumMode && (mode == 0 || _rumT != null)) return;
+    _rumT?.cancel();
+    _rumT = null;
+    _rumMode = mode;
+    if (mode <= 0) return;
+    final lv = (mode + k - 1).clamp(1, 4).toInt();
+    final ms = lv == 1 ? 150 : (lv == 2 ? 110 : (lv == 3 ? 80 : 62));
+    _rumT = Timer.periodic(Duration(milliseconds: ms), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (lv == 1) {
+        HapticFeedback.selectionClick();
+      } else if (lv == 2) {
+        HapticFeedback.lightImpact();
+      } else if (lv == 3) {
+        HapticFeedback.mediumImpact();
+      } else {
+        HapticFeedback.heavyImpact();
+      }
+    });
   }
 
   bool _netStarted = false;
@@ -351,6 +386,17 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
       final id = (m['id'] as num?)?.toInt() ?? 0;
       final n = (m['n'] as num?)?.toInt() ?? 0;
       final what = '${m['w'] ?? ''}'.trim();
+      // لرزش باید فوری اجرا شود؛ منتظر بارگذاری کیف سکه نمی‌ماند
+      final act = '${m['a']}';
+      final kk = (m['k'] as num?)?.toInt() ?? 2;
+      if (act == 'vib') {
+        _vibe(n, kk);
+        return;
+      }
+      if (act == 'rum') {
+        _rumble(n, kk);
+        return;
+      }
       await GameEconomy.load();
       if (!mounted) return;
       switch ('${m['a']}') {
@@ -366,7 +412,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
           _reply(id, true, GameEconomy.balance, g);
           break;
         case 'vib':
-          _vibe(n);
+          _vibe(n, kk);
           break;
         case 'orient':
           _orient(n);
