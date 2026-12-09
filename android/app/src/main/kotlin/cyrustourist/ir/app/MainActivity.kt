@@ -99,6 +99,36 @@ class MainActivity : FlutterActivity() {
         return out
     }
 
+    private val mirrorRequestCode = 4821
+    private var mirrorResult: MethodChannel.Result? = null
+    private var mirrorAudio = false
+
+    private fun mirrorInfo(ok: Boolean, error: String): HashMap<String, Any> {
+        val m = HashMap<String, Any>()
+        m["ok"] = ok
+        m["error"] = error
+        m["running"] = MirrorService.running
+        m["port"] = MirrorService.PORT
+        m["token"] = MirrorService.token
+        m["audio"] = MirrorService.audioOn
+        m["clients"] = MirrorService.clients
+        return m
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != mirrorRequestCode) return
+        val r = mirrorResult ?: return
+        mirrorResult = null
+        if (resultCode == RESULT_OK && data != null) {
+            MirrorService.start(applicationContext, resultCode, data, mirrorAudio)
+            r.success(mirrorInfo(true, ""))
+        } else {
+            r.success(mirrorInfo(false, "denied"))
+        }
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode != permRequestCode) return
@@ -259,6 +289,35 @@ class MainActivity : FlutterActivity() {
 
         // وای‌فای محلی بازی (QR برای آیفون)
         HotspotBridge(applicationContext).register(messenger)
+
+        // بازتاب واقعی صفحه (MediaProjection + سرور MJPEG داخلی)
+        MethodChannel(messenger, "cyrus/mirror").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "start" -> {
+                    mirrorAudio = call.argument<Boolean>("audio") ?: false
+                    if (MirrorService.running) {
+                        result.success(mirrorInfo(true, ""))
+                    } else if (mirrorResult != null) {
+                        result.success(mirrorInfo(false, "busy"))
+                    } else {
+                        try {
+                            val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+                            mirrorResult = result
+                            startActivityForResult(mpm.createScreenCaptureIntent(), mirrorRequestCode)
+                        } catch (e: Throwable) {
+                            mirrorResult = null
+                            result.success(mirrorInfo(false, "unsupported"))
+                        }
+                    }
+                }
+                "stop" -> {
+                    MirrorService.stop(applicationContext)
+                    result.success(true)
+                }
+                "status" -> result.success(mirrorInfo(MirrorService.running, ""))
+                else -> result.notImplemented()
+            }
+        }
 
         // فشرده‌ساز ویدیوی استوری (HEVC، روی خود گوشی)
         VideoCompressor(applicationContext).register(messenger)
@@ -484,31 +543,6 @@ class MainActivity : FlutterActivity() {
 
         MethodChannel(messenger, "cyrus/system").setMethodCallHandler { call, result ->
             when (call.method) {
-                "vib" -> {
-                    try {
-                        val vb = cyrusVibrator()
-                        val tl = (call.argument<List<Number>>("t") ?: listOf(0, 30)).map { it.toLong() }.toLongArray()
-                        val al = (call.argument<List<Number>>("a") ?: listOf(0, 200)).map { it.toInt().coerceIn(0, 255) }.toIntArray()
-                        val rep = call.argument<Int>("r") ?: -1
-                        if (vb != null && vb.hasVibrator() && tl.size == al.size) {
-                            if (Build.VERSION.SDK_INT >= 26) {
-                                vb.vibrate(android.os.VibrationEffect.createWaveform(tl, al, rep))
-                            } else {
-                                @Suppress("DEPRECATION")
-                                vb.vibrate(tl, rep)
-                            }
-                            result.success(true)
-                        } else {
-                            result.success(false)
-                        }
-                    } catch (e: Exception) {
-                        result.success(false)
-                    }
-                }
-                "vibStop" -> {
-                    try { cyrusVibrator()?.cancel() } catch (e: Exception) {}
-                    result.success(true)
-                }
                 "openVoiceSettings" -> {
                     val attempts = listOf(
                         Intent("android.settings.VOICE_INPUT_SETTINGS"),
@@ -953,15 +987,6 @@ class MainActivity : FlutterActivity() {
             fallback
         } catch (e: Exception) {
             null
-        }
-    }
-
-    private fun cyrusVibrator(): android.os.Vibrator? {
-        return if (Build.VERSION.SDK_INT >= 31) {
-            (getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager)?.defaultVibrator
-        } else {
-            @Suppress("DEPRECATION")
-            getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
         }
     }
 }
