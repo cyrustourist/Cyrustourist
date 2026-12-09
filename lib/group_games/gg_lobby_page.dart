@@ -45,7 +45,8 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
   bool get _hockey => widget.game == 'hockey';
   bool get _rc => widget.game == 'racing';
   bool get _sh => widget.game == 'shooting';
-  bool get _bl => widget.game == 'billiards' || _rc || _sh;
+  bool get _tf => widget.game == 'traffic';
+  bool get _bl => widget.game == 'billiards' || _rc || _sh || _tf;
 
   @override
   void initState() {
@@ -91,12 +92,12 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
   }
 
   Widget _gamePage(GgConfig cfg, GgNet? net, int me) {
-    if (_rc || _sh) {
+    if (_rc || _sh || _tf) {
       return HtmlCoinGamePage(
-        asset: _rc ? 'assets/games/racing.html' : 'assets/games/shooting.html',
-        titleFa: _rc ? 'مسابقه سایروس' : 'تیراندازی سایروس',
-        titleEn: _rc ? 'Cyrus Racing' : 'Cyrus Shooting',
-        prefKey: _rc ? 'rc' : 'sh',
+        asset: _tf ? 'assets/games/traffic.html' : (_rc ? 'assets/games/racing.html' : 'assets/games/shooting.html'),
+        titleFa: _tf ? 'ترافیک سایروس' : (_rc ? 'مسابقه سایروس' : 'تیراندازی سایروس'),
+        titleEn: _tf ? 'Cyrus Traffic' : (_rc ? 'Cyrus Racing' : 'Cyrus Shooting'),
+        prefKey: _tf ? 'tf' : (_rc ? 'rc' : 'sh'),
         bg: const Color(0xFF05070D),
         barColor: const Color(0xFF12256A),
         dailyCap: 250,
@@ -410,7 +411,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
               if (_bl)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: Text(_rc ? 'تا ۴ نفر هم‌زمان در یک مسابقه · میزبان پیست و تعداد دور را انتخاب می‌کند' : _sh ? 'تا ۴ نفر · امتیاز همه هم‌زمان مقایسه می‌شود' : '۲ نفر: تک‌به‌تک · ۳ یا ۴ نفر: دو تیم که یک‌درمیان نوبت می‌زنند', textAlign: TextAlign.center, style: TextStyle(color: gMuted, fontSize: 12, height: 1.7)),
+                  child: Text(_tf ? 'تا ۴ نفر در یک بزرگراه با ترافیک یکسان · نتیجه برای نمایش روی تلویزیون آماده است' : _rc ? 'تا ۴ نفر هم‌زمان در یک مسابقه · میزبان پیست و تعداد دور را انتخاب می‌کند' : _sh ? 'تا ۴ نفر · امتیاز همه هم‌زمان مقایسه می‌شود' : '۲ نفر: تک‌به‌تک · ۳ یا ۴ نفر: دو تیم که یک‌درمیان نوبت می‌زنند', textAlign: TextAlign.center, style: TextStyle(color: gMuted, fontSize: 12, height: 1.7)),
                 )
               else
                 _options(),
@@ -461,7 +462,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
         appBar: AppBar(
           backgroundColor: gBg,
           foregroundColor: Colors.white,
-          title: Text(_hockey ? '🏒 هاکی روی میز' : (_rc ? '🏎️ مسابقه ماشین' : _sh ? '🎯 تیراندازی' : _bl ? '🎱 بیلیارد' : '⛳ مینی‌گلف'), style: const TextStyle(fontWeight: FontWeight.w900)),
+          title: Text(_hockey ? '🏒 هاکی روی میز' : (_tf ? '🚗 ترافیک بزرگراه' : _rc ? '🏎️ مسابقه ماشین' : _sh ? '🎯 تیراندازی' : _bl ? '🎱 بیلیارد' : '⛳ مینی‌گلف'), style: const TextStyle(fontWeight: FontWeight.w900)),
           actions: [
             if (!_bl) IconButton(icon: const Icon(Icons.tune_rounded, color: gGold), tooltip: 'تنظیمات و فروشگاه', onPressed: () => showGgSettings(context, widget.game)),
           ],
