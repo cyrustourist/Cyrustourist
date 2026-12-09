@@ -225,7 +225,7 @@ backtrk:'برگرد به مسیر!|Back to track!',playing:'در حال بازی
 league:'لیگ|League|الدوري|Lig|Лига|Ligue|Liga|Liga|联赛|Lega',quick:'مسابقه سریع|Quick Race|سباق سريع|Hızlı Yarış|Быстрая гонка|Course rapide|Schnellrennen|Carrera rápida|快速比赛|Gara veloce',
 trial:'زمان‌سنج با شبح|Time Trial|ضد الزمن|Zamana Karşı|На время|Contre-la-montre|Zeitfahren|Contrarreloj|计时赛|Cronometro',nearby:'گوشی‌های اطراف|Nearby Phones|الهواتف القريبة|Yakın Telefonlar|Телефоны рядом|Téléphones proches|Handys in der Nähe|Móviles cercanos|附近手机|Telefoni vicini',
 garage:'گاراژ|Garage|المرآب|Garaj|Гараж|Garage|Garage|Garaje|车库|Garage',settings:'تنظیمات|Settings|الإعدادات|Ayarlar|Настройки|Réglages|Einstellungen|Ajustes|设置|Impostazioni',
-exit:'خروج|Exit|خروج|Çıkış|Выход|Quitter|Beenden|Salir|退出|Esci',back:'بازگشت|Back|رجوع|Geri|Назад|Retour|Zurück|Atrás|返回|Indietro',resume:'ادامه|Resume|استئناف|Devam|Продолжить|Reprendre|Weiter|Continuar|继续|Riprendi',
+exit:'برون رفت|Exit|خروج|Çıkış|Выход|Quitter|Beenden|Salir|退出|Esci',back:'بازگشت|Back|رجوع|Geri|Назад|Retour|Zurück|Atrás|返回|Indietro',resume:'ادامه|Resume|استئناف|Devam|Продолжить|Reprendre|Weiter|Continuar|继续|Riprendi',
 restart:'شروع دوباره|Restart|إعادة|Yeniden|Заново|Recommencer|Neustart|Reiniciar|重新开始|Riavvia',mainmenu:'منوی اصلی|Main menu|القائمة|Ana menü|Меню|Menu|Hauptmenü|Menú|主菜单|Menu',
 start:'شروع|Start|ابدأ|Başla|Старт|Départ|Start|Salida|开始|Via',next:'بعدی|Next|التالي|Sonraki|Далее|Suivant|Weiter|Siguiente|下一个|Avanti',retry:'دوباره|Retry|إعادة|Tekrar|Повтор|Réessayer|Nochmal|Reintentar|重试|Riprova',
 coins:'سکه|Coins|عملات|Jeton|Монеты|Pièces|Münzen|Monedas|金币|Monete',lap:'دور|Lap|لفة|Tur|Круг|Tour|Runde|Vuelta|圈|Giro',laps:'تعداد دور|Laps|عدد اللفات|Tur sayısı|Круги|Tours|Runden|Vueltas|圈数|Giri',
@@ -341,7 +341,10 @@ else{let b=+(localStorage.cx_dev||800);if(a=='spend'){if(b<n){res({ok:false,bal:
 const msg=o=>{try{IN&&Eco.postMessage(JSON.stringify(o))}catch(e){}};
 const orient=n=>msg({id:0,a:'orient',n});
 const vibr=l=>{if(!SV.vib)return;if(IN)msg({id:0,a:'vib',n:l});else try{navigator.vibrate&&navigator.vibrate([[0],[15],[35],[90],[70,50,70,50,160]][l]||15)}catch(e){}};
-const exitGame=()=>{if(IN)msg({id:0,a:'exit'});else history.length>1&&history.back()};
+const exitReal=()=>{if(IN)msg({id:0,a:'exit'});else history.length>1&&history.back()};
+let EXC=false;const exitGame=()=>{if(!EXC&&(typeof NET!=='undefined'&&NET||G&&G.net)){EXC=true;const w=document.createElement('div');w.id='exq';w.style.cssText='position:fixed;inset:0;z-index:99;background:#000c;display:flex;align-items:center;justify-content:center;padding:20px';
+const fa0=(typeof LANG!=='undefined'&&LANG=='fa');w.innerHTML='<div style="background:#10141f;border:1px solid #d4af3766;border-radius:18px;padding:18px;max-width:320px;text-align:center;color:#fff;font:600 15px system-ui"><div style="font-size:30px">🏁</div><p style="margin:6px 0 12px;line-height:1.7">'+(fa0?'برون رفت از مسابقه؟<br><small style="opacity:.7">تا ۲ دقیقه می‌توانید دوباره به همین مسابقه برگردید.</small>':'Leave the race?<br><small style="opacity:.7">You can rejoin within 2 minutes.</small>')+'</p><div style="display:flex;gap:10px"><button id="exs" class="btn p" style="flex:1">'+(fa0?'ماندن':'Stay')+'</button><button id="exl" class="btn s r" style="flex:1">'+(fa0?'برون رفت':'Leave')+'</button></div></div>';
+document.body.appendChild(w);$('#exs').onclick=()=>{w.remove();EXC=false};$('#exl').onclick=()=>{w.remove();exitReal()};return}exitReal()};
 const addCoins=async n=>{n=Math.round(n);if(n<=0)return 0;let g=0;while(n>0){const k=mn(150,n);const r=await eco('add',k);g+=r.extra||0;n-=k}return g};
 /* ---------- audio ---------- */
 let AC=null,MG,SG,MuG,NB,E1=null,E2=null,SK=null,WN=null,RN=null,hornN=null,nextT=0,mStep=0,mMode='menu',mTm=0;
