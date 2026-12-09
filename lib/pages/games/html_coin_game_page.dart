@@ -124,6 +124,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
   @override
   void dispose() {
     _rumT?.cancel();
+    _sysCh.invokeMethod('vibStop').catchError((_) {});
     _keepAwake(false);
     if (_full) {
       // برگرداندن برنامه به حالت عادی
@@ -144,8 +145,44 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
 
   /// لرزش لحظه‌ای. n = نوع رویداد (۱ ریز، ۲ متوسط، ۳ ضربهٔ سنگین، ۴ تصادف/واژگونی)
   /// k = شدت انتخابی کاربر در تنظیمات بازی: ۱ کم، ۲ میانه، ۳ زیاد
+  static const MethodChannel _sysCh = MethodChannel('cyrus/system');
+
+  /// لرزش مستقیم موتور گوشی (بدون وابستگی به تنظیم «لمس/Haptic» سیستم)
+  Future<bool> _nativeVib(List<int> t, List<int> a, [int rep = -1]) async {
+    try {
+      return (await _sysCh.invokeMethod<bool>('vib', {'t': t, 'a': a, 'r': rep})) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _vibe(int n, [int k = 2]) async {
     if (k <= 1 && n <= 1) return; // در شدت کم، لرزش‌های بسیار ریز حذف می‌شوند
+    final dm = k <= 1 ? 0.6 : (k == 2 ? 1.0 : 1.5);
+    final am = k <= 1 ? 0.55 : (k == 2 ? 0.8 : 1.0);
+    int d(int v) => (v * dm).round().clamp(5, 600).toInt();
+    int a(int v) => (v * am).round().clamp(20, 255).toInt();
+    final List<int> t;
+    final List<int> amp;
+    switch (n) {
+      case 1:
+        t = [0, d(20)];
+        amp = [0, a(110)];
+        break;
+      case 2:
+        t = [0, d(40)];
+        amp = [0, a(190)];
+        break;
+      case 3:
+        t = [0, d(90), 40, d(60)];
+        amp = [0, a(255), 0, a(255)];
+        break;
+      default:
+        t = [0, d(120), 50, d(120), 50, d(260)];
+        amp = [0, a(255), 0, a(255), 0, a(255)];
+    }
+    if (await _nativeVib(t, amp)) return;
+    // پشتیبان: لرزش‌های Flutter
     final lv = (n + (k - 2)).clamp(1, 4).toInt();
     switch (lv) {
       case 2:
@@ -155,8 +192,6 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
         await HapticFeedback.heavyImpact();
         await Future<void>.delayed(const Duration(milliseconds: 90));
         await HapticFeedback.heavyImpact();
-        await Future<void>.delayed(const Duration(milliseconds: 90));
-        await HapticFeedback.vibrate();
         break;
       case 4:
         for (var i = 0; i < 6; i++) {
@@ -178,7 +213,21 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
     _rumT?.cancel();
     _rumT = null;
     _rumMode = mode;
-    if (mode <= 0) return;
+    if (mode <= 0) {
+      _sysCh.invokeMethod('vibStop').catchError((_) {});
+      return;
+    }
+    final km = k <= 1 ? 0.55 : (k == 2 ? 0.8 : 1.0);
+    final on = mode == 2 ? 45 : 28;
+    final off = mode == 2 ? 22 : 70;
+    final ampl = ((mode == 2 ? 170 : 90) * km).round().clamp(25, 255).toInt();
+    _nativeVib([0, on, off], [0, ampl, 0], 0).then((ok) {
+      if (ok || !mounted || _rumMode != mode) return;
+      _rumFallback(mode, k);
+    });
+  }
+
+  void _rumFallback(int mode, int k) {
     final lv = (mode + k - 1).clamp(1, 4).toInt();
     final ms = lv == 1 ? 150 : (lv == 2 ? 110 : (lv == 3 ? 80 : 62));
     _rumT = Timer.periodic(Duration(milliseconds: ms), (t) {
