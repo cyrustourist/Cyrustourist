@@ -50,6 +50,7 @@
     <!-- زنگ تماس تمام‌صفحه روی قفل گوشی + ادامهٔ میکروفن هنگام تماس (سرویس پیش‌زمینه) -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <!-- تماس تصویری: بدون نوع camera اندروید ۱۴+ هنگام رفتن اپ به پس‌زمینه دوربین را قطع می‌کند -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
@@ -118,6 +119,11 @@
             android:name=".RadioService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <service
+            android:name=".MirrorService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
 
         <!-- Flutter embedding -->
         <meta-data
