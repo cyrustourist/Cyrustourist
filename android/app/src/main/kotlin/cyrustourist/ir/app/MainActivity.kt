@@ -128,6 +128,26 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
     }
 
+    /// پیدا کردن صفحه‌های Miracast / Wi‑Fi Display / Screen Share در تنظیمات گوشی (برای مدل‌هایی که نام ثابت ندارند)
+    private fun findCastActivities(lgFirst: Boolean): List<Intent> {
+        val out = ArrayList<Intent>()
+        try {
+            val pkgs = arrayListOf("com.android.settings", "com.lge.wfds", "com.lge.wifisettings", "com.lge.sizechangable.settings", "com.lge.settings.share")
+            val rx = Regex("(wfd|wifidisplay|miracast|screenshar|screenmirror|wirelessdisplay)", RegexOption.IGNORE_CASE)
+            for (pkg in pkgs) {
+                try {
+                    val pi = packageManager.getPackageInfo(pkg, PackageManager.GET_ACTIVITIES)
+                    for (a in pi.activities ?: emptyArray()) {
+                        if (a.exported && rx.containsMatchIn(a.name)) {
+                            out.add(Intent().setClassName(pkg, a.name))
+                        }
+                    }
+                } catch (e: Exception) {}
+            }
+        } catch (e: Throwable) {}
+        return out
+    }
+
     private fun applyCallLockFlags(i: Intent?) {
         val payload = i?.getStringExtra("payload") ?: ""
         val isCall = payload.contains("\"type\":\"call\"")
@@ -489,6 +509,15 @@ class MainActivity : FlutterActivity() {
                 // تمام مسیرهای شناخته‌شدهٔ اندروید و برندها را به‌ترتیب امتحان می‌کند.
                 "openCastSettings" -> {
                     val castAttempts = ArrayList<Intent>()
+                    val isLg = (Build.MANUFACTURER ?: "").lowercase().contains("lg")
+                    if (isLg) {
+                        // ال‌جی: اینتنت CAST_SETTINGS پنجرهٔ «Connecting to last used device…» را باز می‌کند
+                        // و به تلویزیونِ قبلی گیر می‌کند. به‌جایش صفحهٔ لیست Miracast / Screen Share را باز می‌کنیم.
+                        castAttempts.add(Intent("android.settings.WIFI_DISPLAY_SETTINGS"))
+                        castAttempts.add(Intent().setClassName("com.android.settings", "com.android.settings.Settings\$WifiDisplaySettingsActivity"))
+                        castAttempts.add(Intent().setClassName("com.android.settings", "com.android.settings.wifi.display.WifiDisplaySettings"))
+                        castAttempts.addAll(findCastActivities(true))
+                    }
                     castAttempts.add(Intent("android.settings.CAST_SETTINGS"))
                     castAttempts.add(Intent().setClassName("com.android.settings", "com.android.settings.Settings\$WifiDisplaySettingsActivity"))
                     castAttempts.add(Intent().setClassName("com.android.settings", "com.android.settings.wifi.display.WifiDisplaySettings"))
