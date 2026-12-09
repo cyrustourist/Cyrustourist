@@ -43,8 +43,8 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
 
   static const List<String> _botNames = <String>['داریوش', 'میترا', 'کتایون', 'آرش', 'آناهیتا', 'مهرداد'];
   bool get _hockey => widget.game == 'hockey';
-  bool get _rc => widget.game == 'racing';
-  bool get _sh => widget.game == 'shooting';
+  bool get _rc => false;
+  bool get _sh => false;
   bool get _tf => widget.game == 'traffic';
   bool get _bl => widget.game == 'billiards' || _rc || _sh || _tf;
 
@@ -94,7 +94,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
   Widget _gamePage(GgConfig cfg, GgNet? net, int me) {
     if (_rc || _sh || _tf) {
       return HtmlCoinGamePage(
-        asset: _tf ? 'assets/games/traffic.html' : (_rc ? 'assets/games/racing.html' : 'assets/games/shooting.html'),
+        asset: 'assets/games/traffic.html',
         titleFa: _tf ? 'ترافیک سایروس' : (_rc ? 'مسابقه سایروس' : 'تیراندازی سایروس'),
         titleEn: _tf ? 'Cyrus Traffic' : (_rc ? 'Cyrus Racing' : 'Cyrus Shooting'),
         prefKey: _tf ? 'tf' : (_rc ? 'rc' : 'sh'),
