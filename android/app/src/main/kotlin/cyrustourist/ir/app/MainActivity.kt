@@ -558,6 +558,23 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                // وضعیت وای‌فای گوشی: وصل‌بودن و باند (۲٫۴ یا ۵ گیگاهرتز)
+                "wifiInfo" -> {
+                    val m = HashMap<String, Any>()
+                    try {
+                        val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                        val info = wm.connectionInfo
+                        val on = wm.isWifiEnabled && info != null && info.networkId != -1
+                        m["connected"] = on
+                        m["freq"] = if (on) info.frequency else 0
+                        m["speed"] = if (on) info.linkSpeed else 0
+                    } catch (e: Throwable) {
+                        m["connected"] = false
+                        m["freq"] = 0
+                    }
+                    result.success(m)
+                }
+
                 // قفل چندپخشی (Multicast) برای کشف دستگاه‌ها با SSDP / mDNS
                 "multicastLock" -> {
                     try {
