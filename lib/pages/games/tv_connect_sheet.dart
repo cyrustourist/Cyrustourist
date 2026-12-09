@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -30,6 +32,7 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
   String _error = '';
   String? _url;
   bool _onWifi = true;
+  bool _hotspot = false;
   String _band = '';
 
   bool get _fa => GameT.fa;
@@ -40,15 +43,37 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
     _prepare();
   }
 
+  /// گوشی خودش هات‌اسپات است؟ (اینترفیس ap / swlan / wlan1 با آدرس خصوصی)
+  Future<bool> _isHotspot() async {
+    try {
+      final ifs = await NetworkInterface.list(type: InternetAddressType.IPv4, includeLoopback: false);
+      for (final i in ifs) {
+        final n = i.name.toLowerCase();
+        if (!(n.startsWith('ap') || n.contains('swlan') || n.contains('softap') || n == 'wlan1')) continue;
+        for (final a in i.addresses) {
+          final ip = a.address;
+          if (ip.startsWith('192.168.') || ip.startsWith('10.') || ip.startsWith('172.')) return true;
+        }
+      }
+    } catch (_) {}
+    return false;
+  }
+
   Future<void> _prepare() async {
     try {
       final r = await _sys.invokeMethod<Map<dynamic, dynamic>>('wifiInfo');
       final freq = (r?['freq'] as num?)?.toInt() ?? 0;
-      final on = r?['connected'] == true;
+      var on = r?['connected'] == true;
+      var hot = false;
+      if (!on) {
+        hot = await _isHotspot();
+        on = hot;
+      }
       if (mounted) {
         setState(() {
           _onWifi = on;
-          _band = !on || freq <= 0 ? '' : (freq >= 4900 ? '5 GHz' : '2.4 GHz');
+          _hotspot = hot;
+          _band = !on || hot || freq <= 0 ? '' : (freq >= 4900 ? '5 GHz' : '2.4 GHz');
         });
       }
     } catch (_) {}
@@ -246,21 +271,7 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
-                  for (final b in TvBrands.all)
-                    ChoiceChip(
-                      label: Text(fa ? b.fa : b.en, style: TextStyle(color: _brand?.id == b.id ? Colors.black : Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
-                      selected: _brand?.id == b.id,
-                      selectedColor: gGold,
-                      backgroundColor: Colors.white.withValues(alpha: .07),
-                      side: BorderSide(color: _brand?.id == b.id ? gGold : gLine),
-                      showCheckmark: false,
-                      onSelected: _busy
-                          ? null
-                          : (_) {
-                              setState(() => _brand = _brand?.id == b.id ? null : b);
-                              _search();
-                            },
-                    ),
+                  for (final b in TvBrands.all) _brandChip(b),
                 ],
               ),
               if (_brand != null) ...[
@@ -300,6 +311,35 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
     );
   }
 
+  Widget _brandChip(TvBrand b) {
+    final sel = _brand?.id == b.id;
+    final r = BorderRadius.circular(12);
+    return Opacity(
+      opacity: _busy && !sel ? .55 : 1,
+      child: Material(
+        color: sel ? gGold : const Color(0xFF16384F),
+        borderRadius: r,
+        child: InkWell(
+          borderRadius: r,
+          onTap: _busy
+              ? null
+              : () {
+                  setState(() => _brand = sel ? null : b);
+                  _search();
+                },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            decoration: BoxDecoration(borderRadius: r, border: Border.all(color: sel ? gGold : gLine)),
+            child: Text(
+              _fa ? b.fa : b.en,
+              style: TextStyle(color: sel ? Colors.black : Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _networkBanner() {
     final fa = _fa;
     if (!_onWifi) {
@@ -312,6 +352,17 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
               ? 'گوشی به وای‌فای وصل نیست (فقط اینترنت همراه). گوشی و تلویزیون باید به یک مودم/هات‌اسپات وصل باشند، وگرنه هیچ تلویزیونی پیدا نمی‌شود.'
               : 'The phone is not on Wi‑Fi (mobile data only). Phone and TV must share the same router/hotspot or no TV can be found.',
           style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.6),
+        ),
+      );
+    }
+    if (_hotspot) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          fa
+              ? 'گوشی هات‌اسپات است. تلویزیون باید به همین هات‌اسپات وصل باشد (نه به مودم دیگر).'
+              : 'This phone is the hotspot. The TV must be connected to this hotspot (not another router).',
+          style: const TextStyle(color: gMuted, fontSize: 12, height: 1.6),
         ),
       );
     }
