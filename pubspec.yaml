@@ -2,7 +2,7 @@ name: cyrustourist_app3
 description: CyrusTourist base app - splash, home and tourist map.
 publish_to: "none"
 
-version: 7.3.2+6856
+version: 7.3.3+6857
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
