@@ -102,7 +102,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
         prefKey: _tf ? 'tf' : (_rc ? 'rc' : 'sh'),
         bg: const Color(0xFF05070D),
         barColor: const Color(0xFF12256A),
-        dailyCap: 250,
+        dailyCap: _tf ? 0 : 250,
         net: net,
         cfg: cfg,
         me: me,
