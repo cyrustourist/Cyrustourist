@@ -7,9 +7,13 @@ import 'hotspot_service.dart';
 
 /// یک نشست بازتاب فعال: آدرسی که مرورگر تلویزیون باید باز کند.
 class MirrorSession {
-  const MirrorSession(this.url, this.audio);
+  const MirrorSession(this.url, this.audio, {this.address = '', this.code = ''});
 
   final String url;
+
+  /// آدرس کوتاه برای تایپ در مرورگر تلویزیون (مثل http://192.168.1.5:8766) و کد ۶ رقمی ورود.
+  final String address;
+  final String code;
 
   /// true یعنی صدای گوشی هم پخش می‌شود (اندروید ۱۰ به بالا + اجازهٔ میکروفون).
   final bool audio;
@@ -51,7 +55,8 @@ class ScreenMirrorService {
     if (st?['running'] != true) return (session: null, error: 'not_running');
     final ip = await HotspotService.localIp();
     if (ip == null) return (session: null, error: 'no_network');
-    final s = MirrorSession('http://$ip:${st?['port']}/mirror?k=${st?['token']}', st?['audio'] == true);
+    final addr = 'http://$ip:${st?['port']}';
+    final s = MirrorSession('$addr/mirror?k=${st?['token']}', st?['audio'] == true, address: addr, code: '${st?['token']}');
     session = s;
     return (session: s, error: '');
   }
