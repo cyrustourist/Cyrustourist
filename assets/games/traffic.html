@@ -211,7 +211,7 @@ const l3=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
 function camFx(dt){const p=G.pl,c=G.cam;if(SV.cam>=2)return;
 if(G.state=='grid'&&G.cdOn){G.introT=(G.introT||0)+dt;const u=cl(G.introT/VIS.introSec,0,1);if(u<1){const e=u*u*(3-2*u),a=p.yaw+PI*(.25+.75*e),r=lerp(4.6,7,e),he=[p.x+sn(a)*r,p.y+lerp(.85,2.4,e),p.z+cs(a)*r];c.eye=l3(he,c.eye,e);c.tg=l3([p.x,p.y+.7,p.z],c.tg,e);c.fov=lerp(.72,c.fov,e)}}
 else if(VIS.orbitFinish&&G.state=='fin'&&p.fin){const u=cl(G.resTm/1.4,0,1),e=u*u*(3-2*u),a=p.yaw+PI-.35+G.resTm*.4;c.eye=l3(c.eye,[p.x+sn(a)*7.4,p.y+2.3,p.z+cs(a)*7.4],e);c.tg=l3(c.tg,[p.x,p.y+.9,p.z],e);c.fov=lerp(c.fov,.82,e)}}
-const fxSp=p=>mx(0,cl(Math.abs(p.vf)/p.st.vmax,0,1)-.5)*1.5+(p.nitOn?.55:0);
+const fxSp=p=>mx(0,cl(Math.abs(p.vf)/p.st.vmax,0,1)-.5)*1.5+.55*(p.nf||0);
 /* ---------- mesh ---------- */
 class Mesh{constructor(a,dyn){this.b=gl.createBuffer();this.n=0;this.set(a,dyn)}
 set(a,dyn){this.n=a.length/10;gl.bindBuffer(gl.ARRAY_BUFFER,this.b);gl.bufferData(gl.ARRAY_BUFFER,a instanceof Float32Array?a:new Float32Array(a),dyn?gl.DYNAMIC_DRAW:gl.STATIC_DRAW)}
@@ -859,7 +859,7 @@ function stepTraf(dt){const T=G.T,pl=G.pl,racing=G.state=='race',tt=(racing||G.s
 if(racing&&!pl.fin&&!pl.dead)G.score+=mx(0,pl.vf)*dt*.5;
 for(const v of G.traf){const s=v.s0+v.vs*tt;v.s=s;if(Math.abs(s-ps)>320){v.vis=false;continue}v.vis=true;const p=T.at(s);v.x=p.x+p.lx*v.d;v.z=p.z+p.lz*v.d;v.y=p.y;v.yaw=p.psi+(v.dir<0?PI:0);
 if(racing&&!pl.fin&&pl.flipT<=0&&Math.abs(s-ps)<10)trafHit(pl,v);
-if(racing&&!v.nm&&!pl.fin&&Math.abs(s-pl.s)<2.8){const gap=Math.abs(pl.d-v.d)-v.hw-(MOTO?.4:.95),rel=Math.abs(pl.vf-v.vs);if(gap>-.05&&gap<1.6&&rel>9){v.nm=true;G.nm++;G.combo=(G.t-G.lastNm<2.6)?mn(G.combo+1,9):1;G.lastNm=G.t;misAdd('near',1);misAdd('combo',G.combo,1);const pts=Math.round((60+mn(40,rel))*G.combo*(v.dir<0?2:1));G.score+=pts;SFX.beep();vibr(1);msgT(t('h_near')+' ×'+fn(G.combo)+'  +'+fn(pts),'#7dff9b',1.1)}}}
+if(racing&&!v.nm&&!pl.fin&&Math.abs(s-pl.s)<2.8){const gap=Math.abs(pl.d-v.d)-v.hw-(MOTO?.4:.95),rel=Math.abs(pl.vf-v.vs);if(gap>-.05&&gap<1.6&&rel>9){v.nm=true;G.nm++;G.combo=(G.t-G.lastNm<2.6)?mn(G.combo+1,9):1;G.lastNm=G.t;misAdd('near',1);misAdd('combo',G.combo,1);const pts=mn(100,Math.round((25+cl((rel-9)/30,0,1)*75+(G.combo-1)*5)*(v.dir<0?1.5:1)));G.score+=pts;SFX.beep();vibr(1);msgT(t('h_near')+' ×'+fn(G.combo)+'  +'+fn(pts),'#7dff9b',1.1)}}}
 if(G.net&&!G.resSent&&(pl.fin||pl.dead)){G.resSent=1;const m={k:'res',nm:G.nm,cr:G.cr,sc:Math.round(G.score),t:pl.fin?Math.round(pl.finT*100):99900};for(let i=0;i<3;i++)setTimeout(()=>netSend(m),i*400)}}
 function drawTraf(eye,env){const pl=G.pl,fx=sn(pl.yaw),fz=cs(pl.yaw),far=G.far*G.far;for(const v of G.traf){if(!v.vis)continue;const dx=v.x-eye[0],dz=v.z-eye[2],dd=dx*dx+dz*dz;if(dd>far)continue;if((v.x-pl.x)*fx+(v.z-pl.z)*fz<-30)continue;
 drawCar({row:v.row,col:v.col,x:v.x,y:v.y,z:v.z,yaw:v.yaw,spin:v.s*.7,str:0,brk:0,tl:0},eye,env);if(dd<22500)drawShadow(v.x,v.y,v.z,v.yaw,v.row[14])}}
@@ -980,9 +980,9 @@ if(m=='wheel'){if(!wheelHeld)wT=SV.wcen!==0?0:inp.wheelA;inp.wheelA+=(wT-inp.whe
 if(kl||kr){const tg=(kr?1:0)-(kl?1:0);inp.sv+=(tg-inp.sv)*mn(1,dt*6);st=inp.sv;inp.wheelA=st*W_MAX}else if(m!='arrows')inp.sv=0;
 inp.steer=cl(st,-1,1);const g=inp.gas||keys.ArrowUp||keys.w,b=inp.brk||keys.ArrowDown||keys.s;inp.gasV+=((g?1:0)-inp.gasV)*mn(1,dt*(g?7:12));inp.brkV+=((b?1:0)-inp.brkV)*mn(1,dt*14)}
 const gearTop=(vm,g)=>vm*[.17,.32,.48,.64,.82,1][g-1];
-function stepP(r,dt){const gm=r.gm||'D',T=G.T,st=r.st,hw=T.W/2,ok=G.state=='race'&&!r.fin&&r.flipT<=0&&!r.dead,nit0=ok&&(inp.nit||keys.Shift)&&r.nitro>.02;
+function stepP(r,dt){const gm=r.gm||'D',T=G.T,st=r.st,hw=T.W/2,ok=G.state=='race'&&!r.fin&&r.flipT<=0&&!r.dead,nit0=ok&&(inp.nit||keys.Shift)&&r.nitro>.02&&!r.nitLock;
 let thr=ok?inp.gasV:0;const thrIn=thr;if(gm=='N'||gm=='P')thr=0;let brk=ok?inp.brkV:0,hb=ok&&(inp.hb||keys[' ']),str=ok?inp.steer*(1-(r.wh||0)*.45):0;if(G.state=='grid'){thr=0;brk=0}if((r.fin||r.dead)&&r.flipT<=0){thr=0;brk=.7}
-const sp=Math.abs(r.vf),vmE=st.vmax*(1-.18*r.dmg)*(gm=='L'?.42:gm=='S'?1.03:1)*(nit0?1.14:1);r.nitOn=nit0;
+r.nf=(r.nf||0)+((nit0?1:0)-(r.nf||0))*mn(1,dt*(nit0?10:3.2));const sp=Math.abs(r.vf),vmE=st.vmax*(1-.18*r.dmg)*(gm=='L'?.42:gm=='S'?1.03:1)*(1+.14*r.nf);r.nitOn=nit0;if(!(inp.nit||keys.Shift))r.nitLock=0;else if(r.nitro<=.02)r.nitLock=1;
 if(nit0){r.nitro=mx(0,r.nitro-dt/(3.6*st.nit))}else r.nitro=mn(1,r.nitro+dt*.045);if(nit0&&!r.nitP){SFX.nit();vibr(2)}r.nitP=nit0;
 let mu=st.mu*(r.off?.62:1)*(G.wet?.82:1)*(r.flipT>0?.2:1);if(hb)mu*=.4;if(!SV.abs&&brk>.8)mu*=.72;if(SV.stab&&!hb)mu*=1.07;r.slipMu=mu;
 const sfac=1/(1+sp*sp/4200);let wt=-str*sfac*Math.min(mu*1.12/mx(sp,3),sp/2.7*.9)*sgn(r.vf||1)*1.35;wt*=.78;if(hb)wt*=1.4;
@@ -995,7 +995,7 @@ r.w+=(wt-r.w)*mn(1,dt*(hb?6:10));if(SV.stab&&Math.abs(r.vl)>3&&!hb&&SV.sa)r.w*=1
 r.yaw+=r.w*dt;const vf0=r.vf,vl0=r.vl;r.vf=vf0+r.w*vl0*dt;r.vl=vl0-vf0*r.w*dt;
 const sl=Math.abs(r.vl),fric=mn(sl,mn(sl*20,mu*(sl>2.8?.96:1.04))*dt);r.vl-=sgn(r.vl)*fric;
 /* longitudinal */const rev=r.vf<-.3;let a=0;const lim=SV.man&&r.vf>gearTop(vmE,r.gear)*1.02;
-if(thr>0&&gm!='R')a+=st.acc*(gm=='S'?1.15:gm=='L'?1.3:1)*thr*(nit0?1.75:1)*mx(0,1-Math.pow(mx(r.vf,0)/vmE,2))*(lim?.15:1)*(r.off?.7:1);
+if(thr>0&&gm!='R')a+=st.acc*(gm=='S'?1.15:gm=='L'?1.3:1)*thr*(1+.75*(r.nf||0))*mx(0,1-Math.pow(mx(r.vf,0)/vmE,2))*(lim?.15:1)*(r.off?.7:1);
 if(gm=='R'&&thr>0){const vr=mn(14,st.vmax*.2);a-=st.acc*.55*thr*mx(0,1-Math.pow(mx(-r.vf,0)/vr,2))*(r.off?.7:1)}
 if(brk>.02){if(r.vf>.6)a-=st.brk*brk;else if(r.vf<-.6&&gm=='R')a+=st.brk*brk;else if(gm!='P'&&thr<.05)a-=5.5*brk*(r.vf>-9?1:0)}
 a-=sgn(r.vf)*(.35+.00042*r.vf*r.vf+(r.off?5+.14*sp:0))*(thr>0?.5:1);if(hb)a-=sgn(r.vf)*2.4;if(r.flipT>0)a-=sgn(r.vf)*(r.flipBk?15:8);
@@ -1140,7 +1140,7 @@ hx.setTransform(DPR,0,0,DPR,0,0);hx.clearRect(0,0,W,H);const cx=W>H?W*.65:W/2,y=
 /* ---------- camera / world ---------- */
 function camUpdate(dt){const p=G.pl,c=G.cam,mode=SV.cam,sp=p.vf,K=carModel(p.row),sl=p.row[14],T=G.T;const dir=[sn(c.yaw),cs(c.yaw)];
 if(mode<2){const tg=p.yaw-cl(p.vl/mx(8,Math.abs(p.vf)),-.5,.5)*.4;c.yaw+=wrapA(tg-c.yaw)*mn(1,dt*(mode?4.2:5.5))}else c.yaw=p.yaw;
-const sf=cl(Math.abs(sp)/p.st.vmax,0,1),fov=(mode==3?70:mode==2?66:58+sf*14+(p.nitOn?7:0))*PI/180;c.fov=fov;const s=sn(c.yaw),co=cs(c.yaw);let eye,tg,up=[0,1,0];
+const sf=cl(Math.abs(sp)/p.st.vmax,0,1),fov=(mode==3?70:mode==2?66:58+sf*14+7*(p.nf||0))*PI/180;c.fov=fov;const s=sn(c.yaw),co=cs(c.yaw);let eye,tg,up=[0,1,0];
 if(mode<2){const dist=(MOTO?(mode?7.4:5):(mode?9.6:6.4))*(1+(sl-1)*.6),h=MOTO?(mode?2.7:1.75):(mode?3.3:2.2);eye=[p.x-s*dist,p.y+h,p.z-co*dist];tg=[p.x+s*6,p.y+1.1,p.z+co*6]}
 else{const ps=sn(p.yaw),pc=cs(p.yaw),lx=pc,lz=-ps;if(mode==2){eye=[p.x+ps*1.5*sl,p.y+1.2,p.z+pc*1.5*sl]}else{const ex=MOTO?0:.36;eye=[p.x+lx*ex+ps*.22,p.y+(MOTO?1.4:1.16),p.z+lz*ex+pc*.22]}
 tg=[eye[0]+ps*20,eye[1]-Math.tan(p.pit+(p.dive||0)*1.3-(p.wh||0)*.5)*20-.55,eye[2]+pc*20];const r=p.rol*(mode==3?.6:.4);up=[-lx*sn(r),cs(r),-lz*sn(r)]}
@@ -1155,7 +1155,7 @@ const hideSelf=SV.cam==3||SV.cam==2;for(const r of G.racers){if(hy(r.x-c.eye[0],
 if(G.cfg.mode=='trial'&&G.ghost&&G.state=='race'){const i=Math.floor((G.t-G.lapStart)/.1),g=G.ghost[i];if(g){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.uniform1f(P1.u.uAlpha,.4);const pj=T.proj(g[0],g[1],-1);drawCar({row:p.row,col:3,x:g[0],y:T.at(pj.s).y,z:g[1],yaw:g[2],spin:i,str:0,brk:0},c.eye,env);gl.uniform1f(P1.u.uAlpha,1);gl.disable(gl.BLEND)}}
 const H0=cv.height/(2*Math.tan(fov/2));drawParticles(VP,H0,PTL.filter(q=>!q.add),false);drawParticles(VP,H0,PTL.filter(q=>q.add),true);
 if(SV.cam==3){const PP=persp(fov,asp,.05,10);drawCockpit(PP,inp.wheelA/W_MAX,env)}
-FX.end(fxSp(p),p.nitOn?.012:0,cl(G.shake,0,1)*.6,env.night);drawHUD()}
+FX.end(fxSp(p),.012*(p.nf||0),cl(G.shake,0,1)*.6,env.night);drawHUD()}
 /* ---------- HUD ---------- */
 const sk=(x)=>x*1;function rr2(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
 function heart(c,x,y,s,col){c.fillStyle=col;c.beginPath();c.moveTo(x,y+s*.3);c.bezierCurveTo(x-s,y-s*.5,x-s*.2,y-s*.9,x,y-s*.3);c.bezierCurveTo(x+s*.2,y-s*.9,x+s,y-s*.5,x,y+s*.3+s*.5);c.fill();}
