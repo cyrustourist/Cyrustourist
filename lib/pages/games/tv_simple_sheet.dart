@@ -1,0 +1,482 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../services/screen_mirror_service.dart';
+import '../../services/tv_brand_profiles.dart';
+import '../../services/tv_connect_service.dart';
+import '../../services/tv_discovery_service.dart';
+import '../groups/group_ui.dart';
+import 'game_texts.dart';
+import 'tv_connect_sheet.dart';
+
+/// «بازتاباندن» ساده، مثل میرکست گوشی‌های دیگر:
+/// لیست تلویزیون‌ها خودکار پیدا می‌شود ← روی یکی بزنید ← وصل می‌شود.
+///
+/// مستقل از شبکهٔ مش بازی: فقط روی همان وای‌فای/هات‌اسپات (LAN) کار می‌کند و از Wi‑Fi Direct
+/// استفاده نمی‌کند، پس Nearby Connections (مش گوشی‌ها) را خراب نمی‌کند.
+class TvSimpleSheet extends StatefulWidget {
+  const TvSimpleSheet({super.key});
+
+  @override
+  State<TvSimpleSheet> createState() => _TvSimpleSheetState();
+}
+
+class _TvSimpleSheetState extends State<TvSimpleSheet> {
+  static const MethodChannel _sys = MethodChannel('cyrus/system');
+
+  List<FoundTv> _tvs = const [];
+  bool _searching = false;
+  bool _connecting = false;
+  bool _onWifi = true;
+  String _status = '';
+  String _error = '';
+  String? _connectedName;
+  bool _showAddress = false;
+  Timer? _watch;
+  int _clients = 0;
+
+  bool get _fa => GameT.fa;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+    _watch = Timer.periodic(const Duration(seconds: 2), (_) => _tick());
+  }
+
+  @override
+  void dispose() {
+    _watch?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _tick() async {
+    final st = await ScreenMirrorService.instance.status();
+    if (!mounted) return;
+    final c = ((st?['clients'] as num?)?.toInt()) ?? 0;
+    final on = st?['running'] == true;
+    if (c != _clients || (!on && _connectedName != null)) {
+      setState(() {
+        _clients = c;
+        if (!on) _connectedName = null;
+      });
+    }
+  }
+
+  Future<void> _init() async {
+    var on = true;
+    try {
+      final r = await _sys.invokeMethod<Map<dynamic, dynamic>>('wifiInfo');
+      on = r?['connected'] == true;
+    } catch (_) {}
+    if (!on) {
+      // گوشی خودش هات‌اسپات است؟
+      try {
+        final ifs = await NetworkInterface.list(type: InternetAddressType.IPv4, includeLoopback: false);
+        for (final i in ifs) {
+          final n = i.name.toLowerCase();
+          if (n.startsWith('ap') || n.contains('swlan') || n.contains('softap') || n == 'wlan1') on = true;
+        }
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() => _onWifi = on);
+    if (on) _search();
+  }
+
+  Future<void> _search() async {
+    if (_searching || _connecting) return;
+    setState(() {
+      _searching = true;
+      _error = '';
+      _status = _fa ? 'در حال جستجوی تلویزیون‌ها…' : 'Searching for TVs…';
+    });
+    final r = await TvConnectService.instance.search(
+      miracast: false, // بدون Wi‑Fi Direct تا شبکهٔ مش بازی خراب نشود
+      onFound: (l) {
+        if (mounted) setState(() => _tvs = _clean(l));
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      _tvs = _clean(r);
+      _searching = false;
+      _status = '';
+    });
+  }
+
+  /// فقط دستگاه‌های واقعاً قابل‌نمایش (تلویزیون/گیرنده) و بدون تکرار.
+  List<FoundTv> _clean(List<FoundTv> l) {
+    final seen = <String>{};
+    final out = <FoundTv>[];
+    for (final t in l) {
+      if (t.ip == null || t.kind == 'miracast') continue;
+      if (seen.add(t.ip!)) out.add(t);
+    }
+    // اول تلویزیون‌هایی که اتصال خودکار دارند (ال‌جی، سامسونگ، سونی)
+    int rank(FoundTv t) {
+      final p = TvBrands.detect(t).protocol;
+      return (p == 'lg' || p == 'samsung' || p == 'sony') ? 0 : 1;
+    }
+
+    out.sort((a, b) => rank(a).compareTo(rank(b)));
+    return out;
+  }
+
+  Future<String?> _askPin() async {
+    final c = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: gPanel,
+        title: Text(_fa ? 'کد PIN تلویزیون' : 'TV PIN', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
+        content: TextField(
+          controller: c,
+          keyboardType: TextInputType.number,
+          autofocus: true,
+          style: const TextStyle(color: Colors.white, fontSize: 22, letterSpacing: 6),
+          decoration: InputDecoration(hintText: _fa ? 'کدِ روی تلویزیون' : 'Code on the TV', hintStyle: const TextStyle(color: gMuted, fontSize: 13, letterSpacing: 0)),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_fa ? 'انصراف' : 'Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, c.text.trim()),
+            style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: Colors.black),
+            child: Text(_fa ? 'تأیید' : 'OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// یک کلیک: شروع بازتاب (پنجرهٔ مجوز اندروید) ← باز کردن صفحه روی تلویزیون ← منتظر ماندن تا تصویر برسد.
+  Future<void> _connect(FoundTv tv) async {
+    if (_connecting) return;
+    setState(() {
+      _connecting = true;
+      _error = '';
+      _showAddress = false;
+      _connectedName = null;
+      _status = _fa ? 'در پنجرهٔ اندروید «Start now / شروع» را بزنید…' : 'Tap “Start now” in the Android prompt…';
+    });
+    final svc = ScreenMirrorService.instance;
+    var s = svc.session;
+    if (s == null || !await svc.isRunning()) {
+      final r = await svc.start(audio: true);
+      s = r.session;
+      if (s == null) {
+        if (!mounted) return;
+        setState(() {
+          _connecting = false;
+          _status = '';
+          _error = r.error == 'denied'
+              ? (_fa ? 'اجازهٔ ضبط صفحه داده نشد.' : 'Screen capture permission was denied.')
+              : r.error == 'no_network'
+                  ? (_fa ? 'گوشی به وای‌فای وصل نیست.' : 'The phone is not on Wi‑Fi.')
+                  : (_fa ? 'شروع بازتاب ممکن نشد (${r.error}).' : 'Could not start mirroring (${r.error}).');
+        });
+        return;
+      }
+    }
+    if (mounted) setState(() => _status = _fa ? 'در حال اتصال به ${tv.name}…' : 'Connecting to ${tv.name}…');
+    final res = await TvConnectService.instance.connect(tv, s.url, status: (t) {
+      if (mounted) setState(() => _status = t);
+    }, askPin: _askPin);
+
+    var ok = false;
+    if (res.ok) {
+      if (mounted) setState(() => _status = _fa ? 'منتظر دریافت تصویر…' : 'Waiting for the picture…');
+      for (var i = 0; i < 24; i++) {
+        if (await svc.clients() > 0) {
+          ok = true;
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _connecting = false;
+      _status = '';
+      _connectedName = ok ? tv.name : null;
+      if (!ok) {
+        // اتصال خودکار نشد (مثلاً تلویزیون Android TV/Cast): آدرس کوتاه + کد را نشان می‌دهیم
+        _showAddress = true;
+        _error = res.message.isNotEmpty
+            ? res.message
+            : (_fa ? 'این تلویزیون اتصال خودکار ندارد. آدرس زیر را در مرورگر تلویزیون باز کنید.' : 'This TV has no auto-connect. Open the address below in the TV browser.');
+      }
+    });
+  }
+
+  Future<void> _disconnect() async {
+    await ScreenMirrorService.instance.stop();
+    if (!mounted) return;
+    setState(() {
+      _connectedName = null;
+      _clients = 0;
+      _showAddress = false;
+      _error = '';
+    });
+  }
+
+  /// وقتی تلویزیونی پیدا نشد یا اتصال خودکار نداشت: فقط بازتاب را روشن می‌کند و آدرس + کد را نشان می‌دهد.
+  Future<void> _manual() async {
+    if (_connecting) return;
+    setState(() {
+      _connecting = true;
+      _error = '';
+      _status = _fa ? 'در پنجرهٔ اندروید «Start now / شروع» را بزنید…' : 'Tap “Start now” in the Android prompt…';
+    });
+    final svc = ScreenMirrorService.instance;
+    if (svc.session == null || !await svc.isRunning()) {
+      final r = await svc.start(audio: true);
+      if (r.session == null) {
+        if (!mounted) return;
+        setState(() {
+          _connecting = false;
+          _status = '';
+          _error = _fa ? 'شروع بازتاب ممکن نشد (${r.error}).' : 'Could not start mirroring (${r.error}).';
+        });
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _connecting = false;
+      _status = '';
+      _showAddress = true;
+    });
+  }
+
+  void _help() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: gPanel,
+        title: Text(_fa ? 'راهنما' : 'Help', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
+        content: Text(
+          _fa
+              ? '۱) تلویزیون را روشن کنید و به همان وای‌فای گوشی وصل باشد.\n'
+                  '۲) روی نام تلویزیون بزنید و در پنجرهٔ اندروید «شروع» را تأیید کنید.\n'
+                  '۳) اگر روی تلویزیون پیام «اجازه / بله» آمد، با کنترل تأیید کنید.\n\n'
+                  'این روش از وای‌فای خانه استفاده می‌کند و Wi‑Fi Direct را درگیر نمی‌کند، پس شبکهٔ مش بازی خراب نمی‌شود. برای کمترین تأخیر، گوشی و تلویزیون هر دو روی ۵ گیگاهرتز باشند.'
+              : '1) Turn the TV on and join the phone’s Wi‑Fi.\n'
+                  '2) Tap the TV name and accept “Start now” on Android.\n'
+                  '3) If the TV asks for permission, accept it with the remote.\n\n'
+                  'This uses your Wi‑Fi only and never touches Wi‑Fi Direct, so the game mesh network is not disturbed. For the lowest delay use 5 GHz on both.',
+          style: const TextStyle(color: Colors.white, height: 1.7, fontSize: 13),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_fa ? 'باشه' : 'OK'))],
+      ),
+    );
+  }
+
+  void _advanced() {
+    final nav = Navigator.of(context);
+    nav.pop();
+    showModalBottomSheet<void>(
+      context: nav.context,
+      isScrollControlled: true,
+      backgroundColor: gPanel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => const TvConnectSheet(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fa = _fa;
+    final maxH = MediaQuery.of(context).size.height * .85;
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxH),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(child: Container(width: 44, height: 4, decoration: BoxDecoration(color: gMuted.withValues(alpha: .5), borderRadius: BorderRadius.circular(4)))),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      fa ? 'انتخاب دستگاه (${_tvs.length})' : 'Select device (${_tvs.length})',
+                      style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 18),
+                    ),
+                  ),
+                  if (_searching)
+                    const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: gGold))
+                  else
+                    IconButton(onPressed: _connecting ? null : _search, icon: const Icon(Icons.refresh_rounded, color: gGold), tooltip: fa ? 'جستجوی دوباره' : 'Search again'),
+                ],
+              ),
+              if (!_onWifi)
+                Container(
+                  margin: const EdgeInsets.only(top: 6, bottom: 6),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.redAccent.withValues(alpha: .12), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.redAccent)),
+                  child: Text(
+                    fa ? 'گوشی به وای‌فای وصل نیست. گوشی و تلویزیون باید به یک مودم/هات‌اسپات وصل باشند.' : 'The phone is not on Wi‑Fi. Phone and TV must share the same router/hotspot.',
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.6),
+                  ),
+                ),
+              if (_connectedName != null) _connectedCard(),
+              const SizedBox(height: 4),
+              if (_tvs.isEmpty && !_searching && _onWifi && _connectedName == null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  child: Text(
+                    fa ? 'تلویزیونی پیدا نشد. تلویزیون را روشن کنید و به همان وای‌فای وصل کنید، بعد دکمهٔ تازه‌سازی را بزنید.' : 'No TV found. Turn it on, join the same Wi‑Fi, then tap refresh.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: gMuted, height: 1.7),
+                  ),
+                ),
+              for (final t in _tvs) _tile(t),
+              if (_status.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(_status, style: const TextStyle(color: gSky, fontSize: 13, height: 1.6)),
+                ),
+              if (_error.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(_error, style: const TextStyle(color: Colors.orangeAccent, fontSize: 12.5, height: 1.6)),
+                ),
+              if (_showAddress) _addressBox(),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _help,
+                      style: OutlinedButton.styleFrom(foregroundColor: gGold, side: const BorderSide(color: gLine), padding: const EdgeInsets.symmetric(vertical: 13)),
+                      child: Text(fa ? 'راهنما' : 'Help', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      style: OutlinedButton.styleFrom(foregroundColor: gGold, side: const BorderSide(color: gLine), padding: const EdgeInsets.symmetric(vertical: 13)),
+                      child: Text(fa ? 'لغو' : 'Cancel', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  TextButton(onPressed: _connecting ? null : _manual, child: Text(fa ? 'با آدرس (دستی)' : 'By address', style: const TextStyle(color: gMuted, fontSize: 12.5))),
+                  TextButton(onPressed: _advanced, child: Text(fa ? 'تنظیمات پیشرفته' : 'Advanced', style: const TextStyle(color: gMuted, fontSize: 12.5))),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tile(FoundTv t) {
+    final b = TvBrands.detect(t);
+    final brand = b.id == 'other' ? '' : (_fa ? b.fa : b.en);
+    final busy = _connecting;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: Colors.white.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: busy ? null : () => _connect(t),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                const Icon(Icons.tv_rounded, color: gGold, size: 26),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+                      if (brand.isNotEmpty || t.ip != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text('${brand.isEmpty ? '' : '$brand  •  '}${t.ip ?? ''}', style: const TextStyle(color: gMuted, fontSize: 11.5)),
+                        ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: gMuted),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _connectedCard() {
+    final fa = _fa;
+    return Container(
+      margin: const EdgeInsets.only(top: 6, bottom: 6),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: gTeal.withValues(alpha: .12), borderRadius: BorderRadius.circular(14), border: Border.all(color: gTeal)),
+      child: Row(
+        children: [
+          const Icon(Icons.check_circle_rounded, color: gTeal),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              fa ? 'متصل به $_connectedName — صفحهٔ گوشی روی تلویزیون است.' : 'Connected to $_connectedName — your screen is on the TV.',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, height: 1.5),
+            ),
+          ),
+          TextButton(onPressed: _disconnect, child: Text(fa ? 'قطع' : 'Stop', style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w900))),
+        ],
+      ),
+    );
+  }
+
+  Widget _addressBox() {
+    final ss = ScreenMirrorService.instance.session;
+    if (ss == null || ss.address.isEmpty) return const SizedBox.shrink();
+    final fa = _fa;
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .05), borderRadius: BorderRadius.circular(14), border: Border.all(color: gLine)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            fa ? 'در مرورگر تلویزیون این آدرس را باز کنید و کد را وارد کنید:' : 'Open this address in the TV browser and enter the code:',
+            style: const TextStyle(color: gMuted, fontSize: 12, height: 1.6),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(child: SelectableText(ss.address, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: const TextStyle(color: gSky, fontWeight: FontWeight.w900, fontSize: 17))),
+              IconButton(
+                icon: const Icon(Icons.copy_rounded, color: gGold, size: 20),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: ss.url));
+                  gToast(context, fa ? 'کپی شد' : 'Copied');
+                },
+              ),
+            ],
+          ),
+          SelectableText(fa ? 'کد: ${ss.code}' : 'Code: ${ss.code}', textAlign: TextAlign.center, style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 22, letterSpacing: 3)),
+        ],
+      ),
+    );
+  }
+}
