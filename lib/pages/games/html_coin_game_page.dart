@@ -78,6 +78,9 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
     if (state == AppLifecycleState.resumed) {
       _keepAwake(true);
       widget.net?.kick();
+    } else if (widget.asset.endsWith('/traffic.html')) {
+      // رفتن به پس‌زمینه: مسابقه خودکار متوقف می‌شود
+      _c.runJavaScript('window.__bg&&window.__bg()');
     }
   }
 
@@ -339,12 +342,12 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
     final online = widget.online != null && !_over;
     final twoPhones = widget.net != null;
     final title = online
-        ? (fa ? 'از بازی آنلاین خارج می‌شوید؟' : 'Leave the online game?')
-        : (fa ? 'از بازی خارج می‌شوید؟' : 'Leave the game?');
+        ? (fa ? 'برون رفت از بازی آنلاین؟' : 'Leave the online game?')
+        : (fa ? 'برون رفت از بازی؟' : 'Leave the game?');
     final msg = online
-        ? (fa ? 'اگر خارج شوید، بازی را باخته‌اید.' : 'If you leave, you lose the game.')
+        ? (fa ? 'با برون رفت، بازی را باخته‌اید.' : 'If you leave, you lose the game.')
         : twoPhones
-            ? (fa ? 'با خروج شما بازی دو نفره برای حریف هم بسته می‌شود.' : 'Leaving ends the match for your opponent too.')
+            ? (fa ? 'با برون رفت شما بازی دو نفره برای حریف هم بسته می‌شود.' : 'Leaving ends the match for your opponent too.')
             : (fa ? 'بازی جاری از بین می‌رود.' : 'The current game will be lost.');
     final ok = await showDialog<bool>(
       context: context,
@@ -365,7 +368,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
             ElevatedButton(
               onPressed: () => Navigator.of(ctx).pop(true),
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xffd32f2f), foregroundColor: Colors.white),
-              child: Text(fa ? 'خروج' : 'Exit'),
+              child: Text(fa ? 'برون رفت' : 'Exit'),
             ),
           ],
         ),
