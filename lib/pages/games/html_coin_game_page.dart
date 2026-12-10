@@ -68,8 +68,18 @@ class HtmlCoinGamePage extends StatefulWidget {
   State<HtmlCoinGamePage> createState() => _HtmlCoinGamePageState();
 }
 
-class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
+class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBindingObserver {
   late final WebViewController _c;
+  int _reloads = 0;
+
+  /// بازگشت از پس‌زمینه: صفحه روشن می‌ماند و ارتباط بازی چندنفره فوری تازه می‌شود (تا «قطع‌شده» حساب نشود).
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _keepAwake(true);
+      widget.net?.kick();
+    }
+  }
 
   /// بیلیارد تمام‌صفحه اجرا می‌شود (بدون نوار عنوان و نوارهای سیستم) تا میز بزرگ‌تر دیده شود.
   bool get _full => widget.asset.endsWith('/pool.html') || widget.asset.endsWith('/bowling.html') || widget.asset.endsWith('/archery.html') || widget.asset.endsWith('/traffic.html');
@@ -102,6 +112,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (_full) SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _keepAwake(true);
     GameEconomy.load();
@@ -110,7 +121,13 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
       ..setBackgroundColor(widget.bg)
       ..addJavaScriptChannel('Eco', onMessageReceived: (m) => _fromWeb(m.message))
       ..addJavaScriptChannel('NetCh', onMessageReceived: (m) => _fromNet(m.message))
-      ..setNavigationDelegate(NavigationDelegate(onPageFinished: (_) {
+      ..setNavigationDelegate(NavigationDelegate(onWebResourceError: (e) {
+        // خرابی/ازبین‌رفتن صفحهٔ اصلی (مثلاً کمبود حافظه): به‌جای صفحهٔ سفید، حداکثر دو بار دوباره بارگذاری می‌شود
+        if (e.isForMainFrame != true || !mounted || _reloads >= 2) return;
+        _reloads++;
+        _netStarted = false;
+        _c.loadFlutterAsset(widget.asset);
+      }, onPageFinished: (_) {
         // باید پیش از شروع بازی نزدیک اجرا شود
         final js = widget.startJs;
         if (js != null) _c.runJavaScript(js);
@@ -140,6 +157,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _rumT?.cancel();
     _sysCh.invokeMethod('vibStop').catchError((_) {});
     _keepAwake(false);
