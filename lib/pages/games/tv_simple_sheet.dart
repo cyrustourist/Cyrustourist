@@ -10,7 +10,6 @@ import '../../services/tv_connect_service.dart';
 import '../../services/tv_discovery_service.dart';
 import '../groups/group_ui.dart';
 import 'game_texts.dart';
-import 'tv_connect_sheet.dart';
 
 /// «بازتاباندن» ساده، مثل میرکست گوشی‌های دیگر:
 /// لیست تلویزیون‌ها خودکار پیدا می‌شود ← روی یکی بزنید ← وصل می‌شود.
@@ -223,35 +222,6 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
     });
   }
 
-  /// وقتی تلویزیونی پیدا نشد یا اتصال خودکار نداشت: فقط بازتاب را روشن می‌کند و آدرس + کد را نشان می‌دهد.
-  Future<void> _manual() async {
-    if (_connecting) return;
-    setState(() {
-      _connecting = true;
-      _error = '';
-      _status = _fa ? 'در پنجرهٔ اندروید «Start now / شروع» را بزنید…' : 'Tap “Start now” in the Android prompt…';
-    });
-    final svc = ScreenMirrorService.instance;
-    if (svc.session == null || !await svc.isRunning()) {
-      final r = await svc.start(audio: true);
-      if (r.session == null) {
-        if (!mounted) return;
-        setState(() {
-          _connecting = false;
-          _status = '';
-          _error = _fa ? 'شروع بازتاب ممکن نشد (${r.error}).' : 'Could not start mirroring (${r.error}).';
-        });
-        return;
-      }
-    }
-    if (!mounted) return;
-    setState(() {
-      _connecting = false;
-      _status = '';
-      _showAddress = true;
-    });
-  }
-
   void _help() {
     showDialog<void>(
       context: context,
@@ -272,18 +242,6 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_fa ? 'باشه' : 'OK'))],
       ),
-    );
-  }
-
-  void _advanced() {
-    final nav = Navigator.of(context);
-    nav.pop();
-    showModalBottomSheet<void>(
-      context: nav.context,
-      isScrollControlled: true,
-      backgroundColor: gPanel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => const TvConnectSheet(),
     );
   }
 
@@ -367,14 +325,6 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
                       child: Text(fa ? 'لغو' : 'Cancel', style: const TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  TextButton(onPressed: _connecting ? null : _manual, child: Text(fa ? 'با آدرس (دستی)' : 'By address', style: const TextStyle(color: gMuted, fontSize: 12.5))),
-                  TextButton(onPressed: _advanced, child: Text(fa ? 'تنظیمات پیشرفته' : 'Advanced', style: const TextStyle(color: gMuted, fontSize: 12.5))),
                 ],
               ),
             ],
