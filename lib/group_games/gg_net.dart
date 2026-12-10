@@ -267,7 +267,8 @@ class GgNet {
 
   void _client(Map<String, dynamic> m, String from) {
     if (hostUid.isNotEmpty && from != hostUid) return;
-    if (hostUid.isEmpty && m['t'] != 'welcome' && m['t'] != 'lobby') return;
+    // «پر است/شروع شده» برای کسی که هنوز لابی را ندیده هم باید برسد (وگرنه برای همیشه منتظر می‌ماند)
+    if (hostUid.isEmpty && m['t'] != 'welcome' && m['t'] != 'lobby' && m['t'] != 'full' && m['t'] != 'busy') return;
     _lastHost = _now();
     if (_hostWeak) {
       _hostWeak = false;
