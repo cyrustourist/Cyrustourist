@@ -647,6 +647,11 @@ class MainActivity : FlutterActivity() {
                 }
 
                 // وضعیت وای‌فای گوشی: وصل‌بودن و باند (۲٫۴ یا ۵ گیگاهرتز)
+                // Miracast به Wi‑Fi Direct نیاز دارد؛ اگر گوشی آن را ندارد، میرکست ندارد.
+                "wifiDirect" -> {
+                    result.success(packageManager.hasSystemFeature("android.hardware.wifi.direct"))
+                }
+
                 "wifiInfo" -> {
                     val m = HashMap<String, Any>()
                     try {
