@@ -455,7 +455,8 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
     final earnK = '${widget.prefKey}_earned';
     var earned = p.getString(dayK) == today ? (p.getInt(earnK) ?? 0) : 0;
     var g = n;
-    if (earned + g > widget.dailyCap) g = widget.dailyCap - earned;
+    // dailyCap <= 0 یعنی بدون سقف روزانه (ترافیک و موتور)
+    if (widget.dailyCap > 0 && earned + g > widget.dailyCap) g = widget.dailyCap - earned;
     if (g <= 0) return 0;
     earned += g;
     await WheelStore.instance.addCoins(g);
@@ -491,7 +492,8 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
         return;
       }
       await GameEconomy.load();
-      if (!mounted) return;
+      // سکهٔ پایان بازی حتی اگر بازیکن زود از صفحه خارج شد باید ذخیره شود
+      if (!mounted && act != 'add') return;
       switch ('${m['a']}') {
         case 'bal':
           _reply(id, true, GameEconomy.balance);
