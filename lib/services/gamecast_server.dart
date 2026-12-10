@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -8,14 +7,14 @@ import 'hotspot_service.dart';
 
 /// سرور «بیلیارد روی تلویزیون» (GameCast) داخل خود برنامه؛ همان کاری که gamecast/server.js روی کامپیوتر می‌کرد.
 /// گوشی میزبان دو صفحه را روی شبکهٔ محلی می‌دهد:
-///  • http://IP:8766/billiards.html  ← در مرورگر تلویزیون (میز و فیزیک روی تلویزیون اجرا می‌شود)
-///  • http://IP:8766/billiards-pad.html ← در مرورگر گوشی‌ها (دستهٔ بازی، تا ۴ نفر)
+///  • http://IP:8767/billiards.html  ← در مرورگر تلویزیون (میز و فیزیک روی تلویزیون اجرا می‌شود)
+///  • http://IP:8767/billiards-pad.html ← در مرورگر گوشی‌ها (دستهٔ بازی، تا ۴ نفر)
 /// و پیام‌ها را با وب‌سوکت `/ws` بین تلویزیون و دسته‌ها رد و بدل می‌کند. بدون اینترنت و بدون سرور بیرونی.
 class GameCastServer {
   GameCastServer._();
   static final GameCastServer instance = GameCastServer._();
 
-  static const int port = 8766;
+  static const int port = 8767;
   static const int maxPlayers = 4;
   static const List<String> _colors = <String>['#ff4d4d', '#3da5ff', '#46d160', '#ffd23d'];
   static const Map<String, String> _pages = <String, String>{
@@ -37,7 +36,7 @@ class GameCastServer {
   /// تعداد دسته‌های (گوشی‌های) واردشده.
   int get playerCount => _players.where((p) => p != null).length;
 
-  /// سرور را روشن می‌کند و آدرس پایه را برمی‌گرداند (مثلاً http://192.168.1.20:8766)؛ بدون شبکه null.
+  /// سرور را روشن می‌کند و آدرس پایه را برمی‌گرداند (مثلاً http://192.168.1.20:8767)؛ بدون شبکه null.
   Future<String?> start() async {
     if (_srv == null) {
       try {
