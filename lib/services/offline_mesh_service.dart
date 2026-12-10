@@ -711,8 +711,11 @@ class OfflineMeshService extends ChangeNotifier {
       _hello(id);
       unawaited(_syncTo(id, uid));
     } else {
-      peers.remove(id);
-      if (running) _retryLater(id);
+      // اگر همین همتا قبلاً وصل بوده (درخواست هم‌زمان دو طرف)، نتیجهٔ ناموفق نباید او را از فهرست حذف کند؛
+      // قطع واقعی را _onDisc خبر می‌دهد.
+      if (!peers.containsKey(id)) {
+        if (running) _retryLater(id);
+      }
     }
     notifyListeners();
   }
