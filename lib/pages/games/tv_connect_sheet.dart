@@ -388,6 +388,28 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
                 ],
               ),
               _networkBanner(),
+              const SizedBox(height: 10),
+              FilledButton.tonalIcon(
+                onPressed: _openSystem,
+                style: FilledButton.styleFrom(
+                  backgroundColor: gTeal.withValues(alpha: .18),
+                  foregroundColor: gTeal,
+                  side: const BorderSide(color: gTeal),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                icon: const Icon(Icons.cast_connected_rounded),
+                label: Text(
+                  fa ? 'میرکست سریع (مثل بازتاب خود گوشی)' : 'Quick Miracast (same as the phone’s own mirroring)',
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  fa ? 'اول روی تلویزیون «Screen Share / Screen Mirroring» را روشن کن، بعد این دکمه را بزن و نام تلویزیون را انتخاب کن.' : 'Turn on Screen Share / Screen Mirroring on the TV first, then tap this and pick the TV.',
+                  style: const TextStyle(color: gMuted, fontSize: 11.5, height: 1.6),
+                ),
+              ),
               const SizedBox(height: 12),
               _poolCard(),
               if (!_pool) _mirrorCard(),
@@ -426,13 +448,6 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
                 ),
               ],
               if (_manual) _manualPanel(),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _openSystem,
-                style: OutlinedButton.styleFrom(foregroundColor: gGold, side: const BorderSide(color: gGold), padding: const EdgeInsets.symmetric(vertical: 13)),
-                icon: const Icon(Icons.cast_rounded),
-                label: Text(fa ? 'میرکست / Cast گوشی (روش دستی)' : 'Phone Miracast / Cast (manual)', style: const TextStyle(fontWeight: FontWeight.w900)),
-              ),
             ],
           ),
         ),
