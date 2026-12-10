@@ -39,6 +39,7 @@ class GgNet {
   final Set<int> _weakSeats = <int>{};
   final Set<int> _goneSeats = <int>{};
   bool _hostWeak = false;
+  bool _hostGone = false;
   Map<String, dynamic> startCfg = <String, dynamic>{};
 
   void Function()? onLobby;
@@ -82,7 +83,11 @@ class GgNet {
   void close({bool notify = true}) {
     if (notify) {
       if (isHost) {
+        // یک بار کافی نیست (ممکن است گم شود)؛ چند بار با فاصله تکرار می‌شود
         _send(<String, dynamic>{'t': 'closed'});
+        for (var i = 1; i <= 4; i++) {
+          Future<void>.delayed(Duration(milliseconds: 400 * i), () => _send(<String, dynamic>{'t': 'closed'}));
+        }
       } else if (joined) {
         _send(<String, dynamic>{'t': 'leave'});
       }
@@ -189,6 +194,11 @@ class GgNet {
         }
         onError?.call('ارتباط با میزبان قطع شد؛ در حال اتصال دوباره…');
         _sendJoin();
+        // اگر میزبان بدون خبر ناپدید شد (برنامه بسته/گوشی خاموش)، مهمان تا ابد منتظر نمی‌ماند
+        if (!_hostGone && t - _lastHost > _goneMs) {
+          _hostGone = true;
+          onClosed?.call('ارتباط با میزبان قطع شد.');
+        }
       }
     }
   }
