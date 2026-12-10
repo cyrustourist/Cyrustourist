@@ -37,6 +37,7 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
   bool _mirror = true; // بازتاب صفحهٔ گوشی (خاموش = فقط صفحهٔ بازی)
   bool _audio = true;
   bool _mirrorOn = false;
+  bool _miracast = true; // گوشی Wi‑Fi Direct (پیش‌نیاز میرکست) دارد؟
   int _clients = 0;
   bool _pool = false; // بیلیارد روی تلویزیون با دستهٔ گوشی‌ها (GameCast)
   bool _mirrorPrev = true;
@@ -185,6 +186,10 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
   }
 
   Future<void> _prepare() async {
+    try {
+      final p2p = await _sys.invokeMethod<bool>('wifiDirect');
+      if (mounted && p2p == false) setState(() => _miracast = false);
+    } catch (_) {}
     try {
       final r = await _sys.invokeMethod<Map<dynamic, dynamic>>('wifiInfo');
       final freq = (r?['freq'] as num?)?.toInt() ?? 0;
@@ -389,6 +394,7 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
               ),
               _networkBanner(),
               const SizedBox(height: 10),
+              if (_miracast) ...[
               FilledButton.tonalIcon(
                 onPressed: _openSystem,
                 style: FilledButton.styleFrom(
@@ -408,6 +414,15 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
                 child: Text(
                   fa ? 'اول روی تلویزیون «Screen Share / Screen Mirroring» را روشن کن، بعد این دکمه را بزن و نام تلویزیون را انتخاب کن.' : 'Turn on Screen Share / Screen Mirroring on the TV first, then tap this and pick the TV.',
                   style: const TextStyle(color: gMuted, fontSize: 11.5, height: 1.6),
+                ),
+              ),
+              ] else
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: gTeal.withValues(alpha: .10), borderRadius: BorderRadius.circular(12), border: Border.all(color: gTeal)),
+                child: Text(
+                  fa ? 'این گوشی میرکست ندارد، ولی مشکلی نیست: بازتاب داخل برنامه روی همین گوشی کار می‌کند. فقط وای‌فای کافی است.' : 'This phone has no Miracast — that is fine: the in-app mirroring works with Wi‑Fi only.',
+                  style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.6),
                 ),
               ),
               const SizedBox(height: 12),
@@ -582,6 +597,7 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
                 ),
               ],
             ),
+            if (_clients == 0) _shortAccess(),
           ],
         ],
       ),
@@ -748,6 +764,28 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
     );
   }
 
+  /// آدرس کوتاه + کد ۶ رقمی برای تلویزیونی که خودکار باز نمی‌شود (فقط تایپ با کنترل).
+  Widget _shortAccess() {
+    final ss = ScreenMirrorService.instance.session;
+    if (_pool || ss == null || ss.address.isEmpty) return const SizedBox.shrink();
+    final fa = _fa;
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            fa ? 'تلویزیون خودکار باز نشد؟ در مرورگر تلویزیون این آدرس را بزنید و کد را وارد کنید:' : 'TV did not open by itself? Type this address in the TV browser and enter the code:',
+            style: const TextStyle(color: gMuted, fontSize: 11.5, height: 1.6),
+          ),
+          const SizedBox(height: 4),
+          SelectableText(ss.address, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: const TextStyle(color: gSky, fontWeight: FontWeight.w900, fontSize: 17)),
+          SelectableText(fa ? 'کد: ${ss.code}' : 'Code: ${ss.code}', textAlign: TextAlign.center, style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 22, letterSpacing: 3)),
+        ],
+      ),
+    );
+  }
+
   Widget _manualPanel() {
     final fa = _fa;
     final url = _pool ? (_poolBase == null ? null : '$_poolBase/billiards.html') : ((_mirror ? ScreenMirrorService.instance.session?.url : null) ?? _url);
@@ -761,7 +799,7 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
           if (_error.isNotEmpty) Text(_error, style: const TextStyle(color: Colors.orangeAccent, fontSize: 12.5, height: 1.6)),
           const SizedBox(height: 6),
           Text(
-            fa ? 'اتصال خودکار ممکن نشد. دو راه دستی: ۱) میرکست/Cast گوشی (دکمهٔ پایین)؛ ۲) این آدرس را در مرورگر تلویزیون باز کنید:' : 'Auto-connect failed. Manual options: 1) phone Miracast/Cast (button below); 2) open this address in the TV browser:',
+            fa ? 'اتصال خودکار ممکن نشد. دو راه دستی: ۱) میرکست/Cast گوشی (دکمهٔ بالا)؛ ۲) این آدرس را در مرورگر تلویزیون باز کنید:' : 'Auto-connect failed. Manual options: 1) phone Miracast/Cast (top button); 2) open this address in the TV browser:',
             style: const TextStyle(color: gMuted, fontSize: 12, height: 1.6),
           ),
           if (url != null)
@@ -777,6 +815,7 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
                 ),
               ],
             ),
+          _shortAccess(),
         ],
       ),
     );
