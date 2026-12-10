@@ -1385,14 +1385,16 @@ const carIdx=id=>Math.max(0,CARS.findIndex(c=>c[0]==id));
 window.__net=m=>{if(!NET||!m)return;try{netRecv(m)}catch(e){console.error(e)}};
 window.__netConn=(i,c)=>{if(!NET||c)return;if(G){const r=G.racers.find(x=>x.idx==i);if(r){r.gone=true;r.fin=true;r.finT=r.finT||9999;msgT(r.name+' '+t('left'),'#ff9a9a',2)}}if(NET.me==0)netSend({k:'gone',s:i})};
 window.__netLink=(i,ok)=>{if(!NET)return;toast(ok?'✓':t('weak'));};
+/* جای هر بازیکن دیگر را روی خودروی او اعمال می‌کند */
+function netApply(e){if(e[0]==NET.me)return;const r=G.racers.find(x=>x.idx==e[0]);if(!r)return;r.tx=e[1]/10;r.tz=e[2]/10;r.tyaw=e[3]/100;r.tv=e[4]/10;r.rprog=e[5]/10;r.fl=e[7];if(e[6]>0&&!r.fin){r.fin=true;r.finT=e[6]/100}if(!r.seen){r.seen=1;r.x=r.tx;r.z=r.tz;r.yaw=r.tyaw}r.lastSeen=simT}
 function netRecv(m){const k=m.k;if(k=='sel'&&NET.me==0){NET.roster[m.f]=[m.c,m.o];if(!G)uiNetLobby(true)}
 else if(k=='cfg'&&NET.me!=0){if(NET.cfgGot||G)return;NET.cfgGot=true;NET.ros=m.ros;startNetRace(m)}
 else if(k=='rdy'&&NET.me==0){NET.rdy[m.f]=1;netGoCheck()}
 else if(k=='go'){if(G&&G.state=='grid'&&!G.cdOn){G.cd=3.2;G.cdOn=true}}
 else if(k=='res'&&G){const r=G.racers.find(x=>x.idx==m.f);if(r){r.nm=m.nm;r.cr=m.cr;r.score=m.sc;r.rawT=m.t/100;r.resOK=1}}
 else if(k=='gone'){if(G){const r=G.racers.find(x=>x.idx==m.s);if(r&&!r.gone){r.gone=true;r.fin=true;r.finT=r.finT||9999}}}
-else if(k=='p'&&NET.me==0){NET.snap[m.f]=[m.f,m.x,m.z,m.a,m.v,m.g,m.fi,m.fl,m.n];}
-else if(k=='s'&&G){for(const e of m.a){if(e[0]==NET.me)continue;const r=G.racers.find(x=>x.idx==e[0]);if(!r)continue;r.tx=e[1]/10;r.tz=e[2]/10;r.tyaw=e[3]/100;r.tv=e[4]/10;r.rprog=e[5]/10;r.fl=e[7];if(e[6]>0&&!r.fin){r.fin=true;r.finT=e[6]/100}if(!r.seen){r.seen=1;r.x=r.tx;r.z=r.tz;r.yaw=r.tyaw}r.lastSeen=simT}}}
+else if(k=='p'&&NET.me==0){NET.snap[m.f]=[m.f,m.x,m.z,m.a,m.v,m.g,m.fi,m.fl,m.n];if(G)netApply(NET.snap[m.f])}
+else if(k=='s'&&G){for(const e of m.a)netApply(e)}}
 function netHostStart(tr,laps){if(!NET||NET.me!=0)return;const n=NET.names.length,ros=[];for(let i=0;i<n;i++)ros.push(NET.roster[i]||[0,0]);const cfg={k:'cfg',tr,laps,ros,md:NSEL.md||0,dist:NSEL.dist||5000,sd:(Math.random()*2e9)|0};NET.ros=ros;NET.cfgGot=true;for(let i=0;i<3;i++)setTimeout(()=>netSend(cfg),i*450);startNetRace(cfg)}
 function startNetRace(m){clearInterval(NET.hi);const players=NET.names.map((nm,i)=>({name:nm,car:(m.ros[i]||[0,0])[0],col:(m.ros[i]||[0,0])[1]}));launch({mode:'hwy',tr:m.tr,laps:1,li:2,diff:1,md:m.md,dist:m.dist,sd:m.sd,net:{me:NET.me,players}});
 const me=G.racers[0];me.idx=NET.me;me.name=NET.names[NET.me]||me.name;const slot=NET.me;G.racers.forEach(r=>{const s=r.isP?NET.me:r.idx;r.slot=s;place(r,slotS(s,G.cfg),slotD(s,G.cfg,G.T))});G.state='grid';G.cdOn=false;if(NET.me==0)netSend({k:'tv',t:'cfg',id:Date.now()%1000000007,tr:m.tr,laps:m.laps,ros:m.ros,names:NET.names})}
