@@ -140,6 +140,20 @@ class GgNet {
     }
   }
 
+  /// بعد از بازگشت برنامه از پس‌زمینه: ضربان/پیوستن را بی‌درنگ می‌فرستد و زمان آخرین پیام‌ها را تازه می‌کند.
+  void kick() {
+    final t = _now();
+    _last.updateAll((k, v) => t);
+    if (_lastHost != 0) _lastHost = t;
+    if (isHost) {
+      _send(<String, dynamic>{'t': 'ping'});
+    } else if (joined) {
+      _send(<String, dynamic>{'t': 'hb', 'to': hostUid.isEmpty ? null : hostUid});
+    } else {
+      _sendJoin();
+    }
+  }
+
   void _every() {
     final t = _now();
     if (isHost) {
