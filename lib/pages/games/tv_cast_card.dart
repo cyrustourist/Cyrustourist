@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../groups/group_ui.dart';
 import 'game_texts.dart';
-import 'tv_connect_sheet.dart';
+import 'tv_simple_sheet.dart';
 
 /// کارت افقی «نمایش روی تلویزیون»: تنظیمات Cast / Smart View / Screen Mirroring گوشی را باز می‌کند.
 class TvCastCard extends StatelessWidget {
@@ -14,7 +14,7 @@ class TvCastCard extends StatelessWidget {
       isScrollControlled: true,
       backgroundColor: gPanel,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (_) => const TvConnectSheet(),
+      builder: (_) => const TvSimpleSheet(),
     );
   }
 
@@ -47,7 +47,7 @@ class TvCastCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      GameT.fa ? 'انتخاب برند (سامسونگ، ال‌جی، سونی، اسنوا، دوو، ...) یا «کلید همگانی» برای اتصال خودکار' : 'Pick a brand (Samsung, LG, Sony, Snowa, Daewoo…) or use the universal key to auto-connect',
+                      GameT.fa ? 'لیست تلویزیون‌ها خودکار پیدا می‌شود؛ روی تلویزیون بزنید تا وصل شود' : 'TVs are found automatically — tap one to connect',
                       style: const TextStyle(color: gMuted, fontSize: 12, height: 1.5),
                     ),
                   ],
