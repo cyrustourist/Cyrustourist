@@ -114,11 +114,28 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
         // باید پیش از شروع بازی نزدیک اجرا شود
         final js = widget.startJs;
         if (js != null) _c.runJavaScript(js);
+        _psInject();
         _startNet();
         // زبان برنامه را به بازی‌های سه‌بعدی می‌دهد
         _c.runJavaScript("window.__setLang&&window.__setLang('${_lang()}')");
       }))
       ..loadFlutterAsset(widget.asset);
+  }
+
+  /// تنظیمات مسابقه (مدل/رنگ/جای کیلومتر، رنگ ماشین و ...) علاوه بر localStorage وب‌ویو
+  /// در SharedPreferences هم نگه‌داری می‌شود تا با بسته‌شدن برنامه از بین نرود.
+  Future<void> _psInject() async {
+    if (!widget.asset.endsWith('/traffic.html')) return;
+    try {
+      final p = await SharedPreferences.getInstance();
+      final m = <String, String>{};
+      for (final k in const ['cx_rc2', 'cx_mt1']) {
+        final v = p.getString('traffic_ps_$k');
+        if (v != null && v.isNotEmpty) m[k] = v;
+      }
+      if (m.isEmpty || !mounted) return;
+      await _c.runJavaScript('window.__psLoad&&window.__psLoad(${jsonEncode(m)})');
+    } catch (_) {}
   }
 
   @override
@@ -444,6 +461,15 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> {
       }
       if (act == 'rum') {
         _rumble(n, kk);
+        return;
+      }
+      if (act == 'ps') {
+        final k = '${m['sk'] ?? ''}';
+        final v = '${m['sv'] ?? ''}';
+        if ((k == 'cx_rc2' || k == 'cx_mt1') && v.isNotEmpty && v.length < 400000) {
+          final p = await SharedPreferences.getInstance();
+          await p.setString('traffic_ps_$k', v);
+        }
         return;
       }
       await GameEconomy.load();
