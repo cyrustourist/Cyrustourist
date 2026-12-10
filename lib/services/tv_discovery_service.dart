@@ -49,6 +49,7 @@ class TvDiscoveryService {
   Future<List<FoundTv>> scan({
     void Function(List<FoundTv> all)? onFound,
     Duration duration = const Duration(seconds: 8),
+    bool miracast = true,
   }) async {
     if (_running) return _found.values.toList();
     _running = true;
@@ -180,15 +181,19 @@ class TvDiscoveryService {
       }
 
       // ---------- Miracast ----------
+      // اسکن فعال MediaRouter از Wi‑Fi Direct استفاده می‌کند و با شبکهٔ مش بازی (Nearby) تداخل دارد؛
+      // پس در حالت ساده ([miracast] = false) فقط روی شبکهٔ محلی (LAN) می‌گردیم.
       final miraMs = duration.inMilliseconds.clamp(3000, 9000);
-      try {
-        final r = await _sys.invokeMethod<List<dynamic>>('scanMiracast', {'ms': miraMs});
-        for (final n in (r ?? const [])) {
-          add(FoundTv(name: n.toString(), kind: 'miracast'));
-        }
-      } catch (_) {}
-
-      final spent = Duration(milliseconds: miraMs);
+      var spent = Duration.zero;
+      if (miracast) {
+        try {
+          final r = await _sys.invokeMethod<List<dynamic>>('scanMiracast', {'ms': miraMs});
+          for (final n in (r ?? const [])) {
+            add(FoundTv(name: n.toString(), kind: 'miracast'));
+          }
+        } catch (_) {}
+        spent = Duration(milliseconds: miraMs);
+      }
       if (duration > spent) await Future<void>.delayed(duration - spent);
     } finally {
       for (final s in subs) {
