@@ -167,7 +167,7 @@ const snd={hit:v=>{const t=performance.now();if(t-hitT<22)return;hitT=t;const a=
  cheer:()=>{if(!AC||!S.cheer)return;nz(700,.6,'bandpass',.5,3.2,.05,1500);nz(1300,.5,'bandpass',.3,3,.2,2200);for(let i=0;i<46;i++){const d=.15+i*.055+Math.random()*.05;nz(1500+Math.random()*2600,1.6,'bandpass',.18+Math.random()*.14,.045,d)}[0,.35,.7].forEach((d,i)=>tone(2300+i*260,.28,'sine',.07,.4+d,2600+i*200));[392,523,659].forEach((f,i)=>tone(f,.9,'sawtooth',.05,.1+i*.05,f*1.01));vib([80,50,80,50,160])},
  lose:()=>[400,330,260].forEach((f,i)=>tone(f,.4,'sawtooth',.14,i*.18)),foul:()=>{tone(180,.3,'square',.15);vib(100)}};
 /* ---- layout / transform ---- */
-let SW,SH,DP,DPCAP=3,sc=1,cxs=0,cys=0,portrait=false,TC=null,PWV=false;
+let RS_K='',SW,SH,DP,DPCAP=((navigator.deviceMemory||4)<=3?1.5:2),sc=1,cxs=0,cys=0,portrait=false,TC=null,PWV=false;
 const box=(el,o)=>{const st=$(el).style;['left','top','right','bottom','width','height'].forEach(k=>st[k]=o[k]==null?'':o[k]+'px')};
 /* چیدمان تطبیقی: از چند چیدمان، آن که بزرگ‌ترین میز را می‌دهد انتخاب می‌شود (۹:۱۶ تا ۲۱:۹، افقی و عمودی) */
 function layout(){const tw=W+2*M,th=H+2*M,fit=a=>portrait?Math.min(a.w/th,a.h/tw):Math.min(a.w/tw,a.h/th);
@@ -185,14 +185,14 @@ function layout(){const tw=W+2*M,th=H+2*M,fit=a=>portrait?Math.min(a.w/th,a.h/tw
   box('pw',Object.assign(side(42,8),{top:8,bottom:60}));box('sp',flip?{right:7,bottom:8}:{left:7,bottom:8})}
  if(k!='ls'){const bs=k=='lt'?Math.min(44,(SH-60)/5-6):Math.min(46,(SW-66)/5-6);['fl','fr','tr','zm','rt'].forEach(i=>{$(i).style.width=bs+'px';$(i).style.height=Math.min(44,bs)+'px'})}
  box('tools',{left:a.x+6,top:a.y+6});box('zl',{left:a.x+6,top:a.y+48});return a}
-function rs(){DP=Math.min(devicePixelRatio||1,DPCAP);SW=innerWidth;SH=innerHeight;cv.width=Math.round(SW*DP);cv.height=Math.round(SH*DP);g.setTransform(DP,0,0,DP,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';portrait=SH>SW*1.02;
+function rs(){RS_K=innerWidth+'|'+innerHeight;DP=Math.min(devicePixelRatio||1,DPCAP);SW=innerWidth;SH=innerHeight;if(TC){try{TC.width=TC.height=0}catch(e){}}cv.width=Math.round(SW*DP);cv.height=Math.round(SH*DP);g.setTransform(DP,0,0,DP,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';portrait=SH>SW*1.02;
  const a=AV=layout(),tw=W+2*M,th=H+2*M;sc=portrait?Math.min(a.w/th,a.h/tw):Math.min(a.w/tw,a.h/th);cxs=a.x+a.w/2;cys=a.y+a.h/2;TC=null}
 let VZ=1,FX=W/2,FY=H/2,AV={};
 const s2w=(x,y)=>{const k=sc*VZ,dx=x-cxs,dy=y-cys;return portrait?[FX-dy/k,FY+dx/k]:[FX+dx/k,FY+dy/k]};
 const w2s=(x,y)=>{const k=sc*VZ;return portrait?[cxs+(y-FY)*k,cys-(x-FX)*k]:[cxs+(x-FX)*k,cys+(y-FY)*k]};
 const sd2w=(dx,dy)=>{const k=sc*VZ;return portrait?[-dy/k,dx/k]:[dx/k,dy/k]};
 function rr(t,x,y,w,h,r){t.beginPath();t.moveTo(x+r,y);t.arcTo(x+w,y,x+w,y+h,r);t.arcTo(x+w,y+h,x,y+h,r);t.arcTo(x,y+h,x,y,r);t.arcTo(x,y,x+w,y,r);t.closePath()}
-function buildTable(){const T=TB[PR.eq.t],c=document.createElement('canvas');const cs=Math.min(sc*DP*1.8,3200/(W+2*M));c.width=Math.ceil((W+2*M)*cs);c.height=Math.ceil((H+2*M)*cs);const t=c.getContext('2d');t.scale(cs,cs);t.translate(M,M);
+function buildTable(){const T=TB[PR.eq.t],c=document.createElement('canvas');if(TC){try{TC.width=TC.height=0}catch(e){}TC=null}const cs=Math.min(sc*DP*1.5,1800/(W+2*M));c.width=Math.ceil((W+2*M)*cs);c.height=Math.ceil((H+2*M)*cs);const t=c.getContext('2d');t.scale(cs,cs);t.translate(M,M);
  let f=t.createLinearGradient(0,-M,0,H+M);f.addColorStop(0,T.rail[0]);f.addColorStop(1,T.rail[1]);t.fillStyle=f;rr(t,-M,-M,W+2*M,H+2*M,36);t.fill();
  t.save();rr(t,-M,-M,W+2*M,H+2*M,36);t.clip();{const rg=mb(11);for(let k=0;k<240;k++){const y=-M+rg()*(H+2*M),x=-M+rg()*(W+2*M),l=40+rg()*200;t.strokeStyle=`rgba(${rg()<.5?'0,0,0':'255,230,190'},${.03+rg()*.07})`;t.lineWidth=.6+rg()*1.6;t.beginPath();t.moveTo(x,y);t.bezierCurveTo(x+l/3,y+rg()*3-1.5,x+l*2/3,y+rg()*3-1.5,x+l,y+rg()*2-1);t.stroke()}}t.restore();
  t.strokeStyle='rgba(255,255,255,.18)';t.lineWidth=2;rr(t,-M+3,-M+3,W+2*M-6,H+2*M-6,33);t.stroke();
@@ -719,7 +719,7 @@ function emPick(e,t){const n=performance.now();if(n-emT<1200)return;emT=n;$('emp
 $('emp').innerHTML='<div class=emg>'+EMO.map(e=>`<button onclick="emPick('${e}')">${e}</button>`).join('')+'</div><div class=emq>'+EMQ.map((q,i)=>`<button onclick="emPick('${EMS[i]}','${q}')">${EMS[i]} ${q}</button>`).join('')+'</div>';
 function netExtra(m){if(!NET)return;const t=(m.f|0)%2;if(m.k=='pf'){if(!NET.ol||(m.f|0)==NET.me)return;NET.ph=NET.ph||[];NET.ph[t]=(typeof m.ph=='string'&&m.ph.length<30000&&m.ph.startsWith('data:image/'))?m.ph:'';if(m.n&&NET.P&&NET.P[t])NET.P[t].n=String(m.n).slice(0,14);pf();hud();return}if(m.k=='em'){if((m.f|0)==NET.me)return;showEm(t,String(m.e||'').slice(0,8),String(m.t||'').slice(0,24))}}
 {const _nt=window.__net,_ns=window.__netStart;window.__net=m=>{if(m&&(m.k=='pf'||m.k=='em')){try{netExtra(m)}catch(e){rep('netExtra',e)}return}_nt(m)};window.__netStart=c=>{_ns(c);setTimeout(pfSend,1500);setTimeout(pfSend,4500)}}
-addEventListener('resize',()=>{rs();setPw(G.pw||0)});rs();preview();P=[{n:'تو',a:0},{n:'ربات',a:1}];
+{let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(RS_K==innerWidth+'|'+innerHeight)return;rs();setPw(G.pw||0)},250)})}rs();preview();P=[{n:'تو',a:0},{n:'ربات',a:1}];
 /* ---- گزارش خطا: به‌جای بلعیدن بی‌صدا، خطا ثبت می‌شود (کنسول + window.__errs)؛ در حالت دیباگ روی صفحه هم دیده می‌شود ---- */
 const ERRS=window.__errs=[],ERK={};let ERC=0,ERB=null,ERH=0,DBGT=0,DBGN=0;
 const DBG=()=>{try{return /[?&]debug\b/.test(location.search)||localStorage.getItem('plDbg')=='1'}catch(e){return false}};
@@ -730,7 +730,7 @@ window.addEventListener('unhandledrejection',ev=>rep('promise',ev.reason));
 function dbgTap(){const n=performance.now();DBGN=n-DBGT<1500?DBGN+1:1;DBGT=n;if(DBGN>=7){DBGN=0;let on=!DBG();try{localStorage.setItem('plDbg',on?'1':'0')}catch(e){}errToast(on?'debug ON':'debug OFF',1)}}
 /* بررسی سلامت فیزیک: توپِ NaN یا بیرون از میز (مثلاً اشکال فک جیب‌ها) */
 function chk(){if(G.ph!='roll')return;for(const b of B){if(!b.on||b.sink)continue;if(!isFinite(b.x)||!isFinite(b.y)||b.x<-60||b.x>W+60||b.y<-60||b.y>H+60)rep('physics',new Error('ball '+b.n+' invalid/out of table'))}}
-let PF={n:0,s:0};(function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;let wh='frame';try{frame(dt);wh='draw';draw();chk();ERC=0}catch(e){rep(wh,e);if(++ERC==90)errToast('خطای بازی: اگر بازی گیر کرد، از منو خارج شوید و دوباره وارد شوید',1)}if(!paused&&dt>0){PF.n++;PF.s+=dt;if(PF.n>=90){if(PF.s/PF.n>.032&&DPCAP>1.5){DPCAP=DPCAP>2?2:1.5;rs();setPw(G.pw||0)}PF.n=0;PF.s=0}}requestAnimationFrame(loop)})(0);
+let PF={n:0,s:0};(function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;let wh='frame';try{frame(dt);wh='draw';draw();chk();ERC=0}catch(e){rep(wh,e);if(++ERC==90)errToast('خطای بازی: اگر بازی گیر کرد، از منو خارج شوید و دوباره وارد شوید',1)}if(!paused&&dt>0){PF.n++;PF.s+=dt;if(PF.n>=90){if(PF.s/PF.n>.032&&DPCAP>1){DPCAP=DPCAP>1.5?1.5:1;rs();setPw(G.pw||0)}PF.n=0;PF.s=0}}requestAnimationFrame(loop)})(0);
 if(IN_APP&&S.ori)eco('orient',S.ori);
 eco('bal').then(r=>{if(r)PR.coins=r.bal});mainMenu();
 </script></body></html>
