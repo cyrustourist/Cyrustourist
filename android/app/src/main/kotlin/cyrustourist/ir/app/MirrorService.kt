@@ -133,7 +133,7 @@ class MirrorService : Service() {
                 }
             }, handler)
 
-            token = java.lang.Long.toString(Math.abs(java.util.Random().nextLong()), 36).take(8)
+            token = (100000 + java.security.SecureRandom().nextInt(900000)).toString()
             startCapture(mp)
             audioOn = wantAudio && startAudio(mp)
             startServer()
@@ -291,7 +291,11 @@ class MirrorService : Service() {
             val ok = query.split('&').any { it == "k=$token" }
             val os = BufferedOutputStream(sock.getOutputStream(), 64 * 1024)
             if (!ok) {
-                respond(os, 403, "text/plain", "Forbidden".toByteArray())
+                if (path == "/" || path == "/mirror") {
+                    respond(os, 200, "text/html; charset=utf-8", pinPage().toByteArray(Charsets.UTF_8))
+                } else {
+                    respond(os, 403, "text/plain", "Forbidden".toByteArray())
+                }
                 sock.close()
                 return
             }
@@ -395,6 +399,18 @@ class MirrorService : Service() {
         b.put("data".toByteArray()); b.putInt(0x7FFFFFFF)
         return b.array()
     }
+
+    /** صفحهٔ ورود کد: برای تلویزیون‌هایی که خودکار باز نمی‌شوند؛ فقط آدرس کوتاه + کد ۶ رقمی لازم است. */
+    private fun pinPage(): String = """<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>CYRUS TOURIST</title>
+<style>body{margin:0;background:#06131c;color:#ffd36a;font-family:sans-serif;text-align:center;padding-top:12%}
+h1{font-size:40px;margin:0 0 10px}p{color:#fff;font-size:22px}
+input{font-size:38px;width:260px;text-align:center;letter-spacing:8px;padding:10px;border-radius:12px;border:2px solid #ffd36a;background:#0b2636;color:#fff}
+button{font-size:28px;margin-top:22px;padding:12px 40px;border-radius:12px;border:0;background:#ffd36a;color:#000;font-weight:700}</style></head>
+<body><h1>CYRUS TOURIST</h1><p>کد ۶ رقمیِ نمایش‌داده‌شده روی گوشی را وارد کنید</p>
+<input id="c" type="number" maxlength="6" autofocus><br><button onclick="go()">اتصال</button>
+<script>function go(){var v=document.getElementById('c').value;if(v){location.href='/mirror?k='+v;}}
+document.getElementById('c').onkeydown=function(e){if(e.keyCode===13){go();}};</script></body></html>"""
 
     private fun page(): String = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>CYRUS TOURIST</title>
