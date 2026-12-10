@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../services/gamecast_server.dart';
 import '../../services/screen_mirror_service.dart';
 import '../../services/tv_brand_profiles.dart';
 import '../../services/tv_cast_server.dart';
@@ -37,6 +38,12 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
   bool _audio = true;
   bool _mirrorOn = false;
   int _clients = 0;
+  bool _pool = false; // بیلیارد روی تلویزیون با دستهٔ گوشی‌ها (GameCast)
+  bool _mirrorPrev = true;
+  bool _poolOn = false;
+  bool _gcTv = false;
+  int _gcPlayers = 0;
+  String? _poolBase;
   Timer? _watchTimer;
   bool _onWifi = true;
   bool _hotspot = false;
@@ -65,9 +72,14 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
       if (!mounted) return;
       final on = st?['running'] == true;
       final c = ((st?['clients'] as num?)?.toInt()) ?? 0;
-      if (on != _mirrorOn || c != _clients) setState(() {
+      final gc = GameCastServer.instance;
+      final gOn = gc.running, gTv = gc.tvConnected, gP = gc.playerCount;
+      if (on != _mirrorOn || c != _clients || gOn != _poolOn || gTv != _gcTv || gP != _gcPlayers) setState(() {
         _mirrorOn = on;
         _clients = c;
+        _poolOn = gOn;
+        _gcTv = gTv;
+        _gcPlayers = gP;
       });
     }
 
@@ -78,6 +90,20 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
   /// آدرسی که باید روی تلویزیون باز شود: صفحهٔ بازتاب (در صورت روشن بودن) یا صفحهٔ بازی.
   Future<String?> _targetUrl() async {
     final fa = _fa;
+    if (_pool) {
+      final base = await GameCastServer.instance.start();
+      if (base == null) {
+        if (mounted) {
+          setState(() {
+            _manual = true;
+            _error = fa ? 'گوشی به شبکه وصل نیست.' : 'The phone is not on a network.';
+          });
+        }
+        return null;
+      }
+      if (mounted) setState(() => _poolBase = base);
+      return '$base/billiards.html';
+    }
     if (!_mirror) {
       if (_url == null) {
         setState(() {
@@ -113,6 +139,20 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
 
   /// بعد از باز شدن مرورگر تلویزیون، واقعاً منتظر می‌مانیم تا تلویزیون به جریان تصویر وصل شود.
   Future<TvConnectResult> _verify(TvConnectResult r) async {
+    if (r.ok && _pool) {
+      if (mounted) setState(() => _status = _fa ? 'منتظر باز شدن میز بیلیارد روی تلویزیون…' : 'Waiting for the pool table to open on the TV…');
+      for (var i = 0; i < 20; i++) {
+        if (GameCastServer.instance.tvConnected) {
+          return TvConnectResult(true, _fa ? 'وصل شد؛ میز بیلیارد روی تلویزیون است. گوشی‌های دیگر آدرس دسته را باز کنند.' : 'Connected — the pool table is on the TV. Other phones open the controller address.');
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+      return TvConnectResult(
+        false,
+        _fa ? 'مرورگر تلویزیون باز شد اما هنوز صفحهٔ بیلیارد وصل نشد. آدرس زیر را در مرورگر تلویزیون باز کنید.' : 'The TV browser opened but the pool page has not connected yet. Open the address below in the TV browser.',
+        needsManual: true,
+      );
+    }
     if (!r.ok || !_mirror) return r;
     if (mounted) setState(() => _status = _fa ? 'منتظر دریافت تصویر توسط تلویزیون…' : 'Waiting for the TV to receive the picture…');
     for (var i = 0; i < 20; i++) {
@@ -349,7 +389,8 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
               ),
               _networkBanner(),
               const SizedBox(height: 12),
-              _mirrorCard(),
+              _poolCard(),
+              if (!_pool) _mirrorCard(),
               const SizedBox(height: 10),
               _universalButton(),
               const SizedBox(height: 14),
@@ -532,6 +573,102 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
     );
   }
 
+  Widget _poolCard() {
+    final fa = _fa;
+    final padUrl = _poolBase == null ? null : '$_poolBase/billiards-pad.html';
+    return Container(
+      margin: EdgeInsets.only(bottom: _pool ? 10 : 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .05), borderRadius: BorderRadius.circular(14), border: Border.all(color: _pool ? gTeal : gLine)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.sports_esports_rounded, color: gGold),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(fa ? 'بیلیارد روی تلویزیون (دستهٔ گوشی‌ها)' : 'Pool on the TV (phones as controllers)', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5)),
+              ),
+              Switch(
+                value: _pool,
+                activeColor: gGold,
+                onChanged: _busy
+                    ? null
+                    : (v) => setState(() {
+                          if (v) {
+                            _mirrorPrev = _mirror;
+                            _mirror = false;
+                          } else {
+                            _mirror = _mirrorPrev;
+                          }
+                          _pool = v;
+                          _connected = false;
+                          _manual = false;
+                          _error = '';
+                        }),
+              ),
+            ],
+          ),
+          Text(
+            _pool
+                ? (fa
+                    ? 'میز و فیزیک روی تلویزیون اجرا می‌شود و تا ۴ نفر با گوشی خودشان نشانه می‌گیرند و ضربه می‌زنند. بعد از «کلید همگانی» یا انتخاب تلویزیون، میز روی تلویزیون باز می‌شود. اینترنت لازم نیست.'
+                    : 'The table and physics run on the TV; up to 4 people aim and shoot from their own phones. Connect the TV below and the table opens. No internet needed.')
+                : (fa ? 'روشن کنید تا بیلیارد روی تلویزیون بازی شود و گوشی‌ها دسته باشند (به‌جای بازتاب صفحه).' : 'Turn on to play pool on the TV with phones as controllers (instead of mirroring).'),
+            style: const TextStyle(color: gMuted, fontSize: 11.5, height: 1.6),
+          ),
+          if (_pool && _poolOn) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(Icons.circle, size: 11, color: _gcTv ? gTeal : Colors.orangeAccent),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _gcTv
+                        ? (fa ? 'تلویزیون وصل است — $_gcPlayers بازیکن وارد شده' : 'TV connected — $_gcPlayers player(s) joined')
+                        : (fa ? 'سرور روشن است؛ منتظر باز شدن صفحه روی تلویزیون…' : 'Server is on; waiting for the TV page…'),
+                    style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () async {
+                    await GameCastServer.instance.stop();
+                    if (mounted) {
+                      setState(() {
+                        _poolOn = false;
+                        _gcTv = false;
+                        _gcPlayers = 0;
+                        _connected = false;
+                      });
+                    }
+                  },
+                  child: Text(fa ? 'قطع' : 'Stop', style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+            if (padUrl != null) ...[
+              Text(fa ? 'آدرس دسته برای گوشی‌ها (همین گوشی هم می‌تواند وارد شود):' : 'Controller address for phones (this phone can join too):', style: const TextStyle(color: gMuted, fontSize: 11.5, height: 1.6)),
+              Row(
+                children: [
+                  Expanded(child: SelectableText(padUrl, textDirection: TextDirection.ltr, style: const TextStyle(color: gSky, fontWeight: FontWeight.w800, fontSize: 12.5))),
+                  IconButton(
+                    icon: const Icon(Icons.copy_rounded, color: gGold, size: 20),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: padUrl));
+                      gToast(context, fa ? 'کپی شد' : 'Copied');
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _universalButton() {
     final fa = _fa;
     return FilledButton.icon(
@@ -598,7 +735,7 @@ class _TvConnectSheetState extends State<TvConnectSheet> {
 
   Widget _manualPanel() {
     final fa = _fa;
-    final url = (_mirror ? ScreenMirrorService.instance.session?.url : null) ?? _url;
+    final url = _pool ? (_poolBase == null ? null : '$_poolBase/billiards.html') : ((_mirror ? ScreenMirrorService.instance.session?.url : null) ?? _url);
     return Container(
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(12),
