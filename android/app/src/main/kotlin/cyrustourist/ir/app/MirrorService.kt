@@ -120,7 +120,10 @@ class MirrorService : Service() {
 
         try {
             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-            val mp = mpm.getMediaProjection(code, data)
+            val mp: MediaProjection = mpm.getMediaProjection(code, data) ?: run {
+                stopSelf()
+                return START_NOT_STICKY
+            }
             projection = mp
             thread = HandlerThread("cyrus-mirror").also { it.start() }
             handler = Handler(thread!!.looper)
