@@ -112,7 +112,7 @@ class TvConnectService {
   // ------------------------------------------------------------------ جستجو
 
   /// جستجوی کامل: SSDP + mDNS + میرکست + جاروی پورت‌ها. اگر [brand] بدهید فقط همان برند برمی‌گردد.
-  Future<List<FoundTv>> search({TvBrand? brand, void Function(List<FoundTv> all)? onFound}) async {
+  Future<List<FoundTv>> search({TvBrand? brand, bool miracast = true, void Function(List<FoundTv> all)? onFound}) async {
     final merged = <String, FoundTv>{};
     void put(Iterable<FoundTv> list) {
       for (final t in list) {
@@ -138,7 +138,7 @@ class TvConnectService {
 
     void emit() => onFound?.call(view());
 
-    final a = TvDiscoveryService.instance.scan(onFound: (l) {
+    final a = TvDiscoveryService.instance.scan(miracast: miracast, duration: Duration(seconds: miracast ? 8 : 6), onFound: (l) {
       put(l);
       emit();
     }).then((l) => put(l));
