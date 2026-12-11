@@ -22,7 +22,6 @@ import 'word_trip_page.dart';
 import 'html_coin_game_page.dart';
 import 'pool_icon.dart';
 import 'word_wheel_icon.dart';
-import 'vehicle_icons.dart';
 import 'iran_puzzle_page.dart';
 import 'mines_page.dart';
 import 'mini_games_page.dart';
@@ -882,17 +881,13 @@ class _GamesHubPageState extends State<GamesHubPage> {
                   crossAxisSpacing: 12,
                   childAspectRatio: 1.15,
                   children: [
-                    _gameCard('🚗', GameT.fa ? 'ترافیک سایروس' : 'Cyrus Traffic', () => _push(const HtmlCoinGamePage(asset: 'assets/games/traffic.html', titleFa: 'ترافیک سایروس', titleEn: 'Cyrus Traffic', prefKey: 'tf', bg: Color(0xFF07080C), barColor: Color(0xFF3A2E0A), dailyCap: 0)), icon: const TrafficCarIcon()),
-                    _gameCard('🏍️', GameT.fa ? 'موتورسواری سایروس' : 'Cyrus Moto', () => _push(const HtmlCoinGamePage(asset: 'assets/games/traffic.html', titleFa: 'موتورسواری سایروس', titleEn: 'Cyrus Moto', prefKey: 'tf', bg: Color(0xFF07080C), barColor: Color(0xFF3A2E0A), startJs: 'window.__moto&&window.__moto()', dailyCap: 0)), icon: const MotoBikeIcon()),
-                    _gameCard('♠️♥️', GameT.t('hokm'), _pickHokmLevel),
-                    _gameCard('🎱', GameT.fa ? 'بیلیارد سایروس' : 'Cyrus Pool', () => _push(const HtmlCoinGamePage(asset: 'assets/games/pool.html', titleFa: 'بیلیارد سایروس', titleEn: 'Cyrus Pool', prefKey: 'pl', bg: Color(0xFF07101F), barColor: Color(0xFF12256A), dailyCap: 200)), icon: const PoolIcon()),
                     _gameCard('♟️', GameT.t('chess'), _openChessMode),
                     _gameCard('⚪🔴', GameT.t('backgammon'), _openBgMode),
+                    _gameCard('♠️♥️', GameT.t('hokm'), _pickHokmLevel),
+                    _gameCard('🎲🎲', GameT.fa ? 'تاس ۱ تا ۳' : 'Dice 1–3', () => _push(const DiceRollerPage())),
                     _gameCard('🎲', GameT.t('ludo'), () => _openDiceMode(DiceKind.ludo)),
-                    _gameCard('🔤', GameT.fa ? 'کلمه‌گردی' : 'Word Trip', () => _push(const WordTripPage()), icon: const WordWheelIcon()),
                     _gameCard('✍️', GameT.fa ? 'اسم و فامیل' : 'Name · Family', _openEsmMode),
                     _gameCard('🎭', GameT.fa ? 'پانتومیم' : 'Charades', () => _push(const PantomimePage())),
-                    _gameCard('🎲🎲', GameT.fa ? 'تاس ۱ تا ۳' : 'Dice 1–3', () => _push(const DiceRollerPage())),
                     _gameCard('🐍', GameT.t('snakes'), () => _openDiceMode(DiceKind.snakes)),
                     _gameCard('🔷', GameT.fa ? 'نقطه‌بازی' : 'Dots & Boxes', _openDotsMode),
                     _gameCard('🍓🍊', GameT.t('fruit'), () => _push(const FruitPage())),
@@ -903,13 +898,17 @@ class _GamesHubPageState extends State<GamesHubPage> {
                     _gameCard('🟦', GameT.fa ? 'بلاک‌پازل' : 'Block Puzzle', () => _push(const MiniGamesPage(initial: 1))),
                     _gameCard('🏒⛳', GameT.fa ? 'مسابقات گروهی آفلاین' : 'Offline Group Matches', () => _push(const GgHubPage())),
                     _gameCard('🗺️', GameT.fa ? 'ایران‌شناسی' : 'Know Iran', () => _push(const IranQuizPage())),
+                    _gameCard('🔤', GameT.fa ? 'کلمه‌گردی' : 'Word Trip', () => _push(const WordTripPage()), icon: const WordWheelIcon(size: 86)),
                     _gameCard('🧩', GameT.fa ? 'پازل ایران‌گردی' : 'Iran Jigsaw', () => _push(const IranPuzzlePage())),
                     _gameCard('🔢', GameT.fa ? 'سودوکو' : 'Sudoku', () => _push(const HtmlCoinGamePage(asset: 'assets/games/sudoku.html', titleFa: 'سودوکو', titleEn: 'Sudoku', prefKey: 'sd', bg: Color(0xFF1B2A4A), barColor: Color(0xFF26396B)))),
                     _gameCard('💎', GameT.fa ? 'گنج معبد' : 'Temple Gems', () => _push(const HtmlCoinGamePage(asset: 'assets/games/jewels.html', titleFa: 'گنج معبد', titleEn: 'Temple Gems', prefKey: 'jw', bg: Color(0xFF1D1209), barColor: Color(0xFF3A2512)))),
                     _gameCard('🧪', GameT.fa ? 'سورت رنگ' : 'Color Sort', () => _push(const HtmlCoinGamePage(asset: 'assets/games/watersort.html', titleFa: 'سورت رنگ', titleEn: 'Color Sort', prefKey: 'ws', bg: Color(0xFF050818), barColor: Color(0xFF12186A), dailyCap: 150))),
                     _gameCard('😎', GameT.fa ? 'حدس ایموجی' : 'Emoji Guess', () => _push(const HtmlCoinGamePage(asset: 'assets/games/emoji.html', titleFa: 'حدس ایموجی', titleEn: 'Emoji Guess', prefKey: 'em', bg: Color(0xFF8A5A1E), barColor: Color(0xFFE8545E), dailyCap: 150))),
+                    _gameCard('🎱', GameT.fa ? 'بیلیارد سایروس' : 'Cyrus Pool', () => _push(const HtmlCoinGamePage(asset: 'assets/games/pool.html', titleFa: 'بیلیارد سایروس', titleEn: 'Cyrus Pool', prefKey: 'pl', bg: Color(0xFF07101F), barColor: Color(0xFF12256A), dailyCap: 200)), icon: const PoolIcon()),
                     _gameCard('🎳', GameT.fa ? 'بولینگ سه‌بعدی' : '3D Bowling', () => _push(const HtmlCoinGamePage(asset: 'assets/games/bowling.html', titleFa: 'بولینگ سه‌بعدی', titleEn: '3D Bowling', prefKey: 'bw', bg: Color(0xFF070B1A), barColor: Color(0xFF12256A), dailyCap: 250))),
                     _gameCard('🏹', GameT.fa ? 'کمان‌اندازی سه‌بعدی' : '3D Archery', () => _push(const HtmlCoinGamePage(asset: 'assets/games/archery.html', titleFa: 'کمان‌اندازی سه‌بعدی', titleEn: '3D Archery', prefKey: 'ar', bg: Color(0xFF0B1A12), barColor: Color(0xFF14532D), dailyCap: 250))),
+                    _gameCard('🚗', GameT.fa ? 'ترافیک سایروس' : 'Cyrus Traffic', () => _push(const HtmlCoinGamePage(asset: 'assets/games/traffic.html', titleFa: 'ترافیک سایروس', titleEn: 'Cyrus Traffic', prefKey: 'tf', bg: Color(0xFF07080C), barColor: Color(0xFF3A2E0A), dailyCap: 0))),
+                    _gameCard('🏍️', GameT.fa ? 'موتورسواری سایروس' : 'Cyrus Moto', () => _push(const HtmlCoinGamePage(asset: 'assets/games/traffic.html', titleFa: 'موتورسواری سایروس', titleEn: 'Cyrus Moto', prefKey: 'tf', bg: Color(0xFF07080C), barColor: Color(0xFF3A2E0A), startJs: 'window.__moto&&window.__moto()', dailyCap: 0))),
                   ],
                 ),
                 const SizedBox(height: 14),
