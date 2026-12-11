@@ -40,6 +40,9 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> with WidgetsBindingObserv
   bool _showAddress = false;
   Timer? _watch;
   int _clients = 0;
+  bool _viaSystem = false; // اتصال از راه Miracast سیستم
+  String? _pendingCast; // نام تلویزیونی که در صفحهٔ Cast سیستم منتظر انتخابش هستیم
+  bool _hasDirect = true;
 
   bool get _fa => GameT.fa;
 
@@ -47,6 +50,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> with WidgetsBindingObserv
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _checkDirect();
     _search();
     _watch = Timer.periodic(const Duration(seconds: 2), (_) => _tick());
   }
@@ -61,10 +65,43 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> with WidgetsBindingObserv
   /// برگشت از تنظیمات وای‌فای/هات‌اسپات ← دوباره جستجو.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _tvs.isEmpty && _connectedName == null) {
+    if (state != AppLifecycleState.resumed) return;
+    // برگشت از صفحهٔ Cast سیستم: اگر وصل شده باشیم، کارت «متصل» را نشان بده
+    if (_pendingCast != null) {
+      Future<void>.delayed(const Duration(milliseconds: 1200), () async {
+        final cur = await _miraState();
+        if (!mounted) return;
+        setState(() {
+          _pendingCast = null;
+          _status = '';
+          if (cur.isNotEmpty) {
+            _viaSystem = true;
+            _connectedName = cur;
+            _error = '';
+          }
+        });
+      });
+      return;
+    }
+    if (_tvs.isEmpty && _connectedName == null) {
       Future<void>.delayed(const Duration(seconds: 2), () {
         if (mounted) _search();
       });
+    }
+  }
+
+  Future<void> _checkDirect() async {
+    try {
+      final v = await _sys.invokeMethod<bool>('wifiDirect');
+      if (mounted) setState(() => _hasDirect = v ?? true);
+    } catch (_) {}
+  }
+
+  Future<String> _miraState() async {
+    try {
+      return (await _sys.invokeMethod<String>('miracastState')) ?? '';
+    } catch (_) {
+      return '';
     }
   }
 
@@ -75,6 +112,17 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> with WidgetsBindingObserv
   }
 
   Future<void> _tick() async {
+    if (_viaSystem) {
+      final cur = await _miraState();
+      if (!mounted) return;
+      if (cur.isEmpty && _connectedName != null) {
+        setState(() {
+          _connectedName = null;
+          _viaSystem = false;
+        });
+      }
+      return;
+    }
     final st = await ScreenMirrorService.instance.status();
     if (!mounted) return;
     final c = ((st?['clients'] as num?)?.toInt()) ?? 0;
@@ -141,6 +189,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> with WidgetsBindingObserv
   /// نام تلویزیون‌هایی که Miracast / Screen Share روشن دارند. فقط با دکمهٔ «جستجو»، تا مش بازی بی‌دلیل درگیر نشود.
   Future<void> _scanDirect() async {
     if (_scanningDirect || _connecting) return;
+    if (!_hasDirect) return; // گوشی Miracast ندارد؛ فقط راه هات‌اسپات/وای‌فای
     setState(() => _scanningDirect = true);
     var names = <String>[];
     try {
@@ -155,34 +204,54 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> with WidgetsBindingObserv
     });
   }
 
-  /// تلویزیون Miracast: آینه‌سازی را خود اندروید انجام می‌دهد؛ گوشی بدون Miracast از راه هات‌اسپات وصل می‌شود.
+  /// یک کلیک روی نام تلویزیون Miracast:
+  ///  ۱) اول خود برنامه از راه MediaRouter سیستم وصل می‌کند (روی بعضی گوشی‌ها جواب می‌دهد)؛
+  ///  ۲) اگر اندروید اجازه نداد، بدون هیچ پنجرهٔ اضافه مستقیم لیست Cast باز می‌شود
+  ///     و با برگشتن به برنامه، وضعیت اتصال خودکار تشخیص داده می‌شود.
   Future<void> _openMiracast(String name) async {
+    if (_connecting) return;
     final fa = _fa;
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: gPanel,
-        title: Text(name, style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
-        content: Text(
-          fa
-              ? 'گوشی Miracast دارد: «باز کردن Cast» را بزنید و همین نام را انتخاب کنید.\n\nگوشی Miracast ندارد: تلویزیون را از تنظیمات شبکه به هات‌اسپات گوشی وصل کنید، بعد دوباره «جستجوی تلویزیون» را بزنید.'
-              : 'Phone with Miracast: tap “Open Cast” and pick this name.\n\nPhone without Miracast: join the TV to the phone hotspot in its network settings, then search again.',
-          style: const TextStyle(color: Colors.white, height: 1.7, fontSize: 13),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(fa ? 'بستن' : 'Close')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: Colors.black),
-            child: Text(fa ? 'باز کردن Cast' : 'Open Cast'),
-          ),
-        ],
-      ),
-    );
-    if (go != true) return;
+    setState(() {
+      _connecting = true;
+      _error = '';
+      _showAddress = false;
+      _connectedName = null;
+      _status = fa ? 'در حال اتصال به $name…' : 'Connecting to $name…';
+    });
+    var r = 'failed';
     try {
-      await _sys.invokeMethod('openCastSettings');
+      r = (await _sys.invokeMethod<String>('connectMiracast', {'name': name})) ?? 'failed';
     } catch (_) {}
+    if (!mounted) return;
+    if (r == 'connected') {
+      setState(() {
+        _connecting = false;
+        _status = '';
+        _viaSystem = true;
+        _connectedName = name;
+      });
+      return;
+    }
+    // سیستم اجازهٔ اتصال مستقیم نداد ← مستقیم به لیست Cast می‌رویم
+    setState(() {
+      _connecting = false;
+      _pendingCast = name;
+      _status = fa ? 'در لیست Cast روی «$name» بزنید.' : 'Tap “$name” in the Cast list.';
+    });
+    var kind = 'none';
+    try {
+      kind = (await _sys.invokeMethod<String>('openCastSettings')) ?? 'none';
+    } catch (_) {}
+    if (!mounted) return;
+    if (kind == 'none') {
+      setState(() {
+        _pendingCast = null;
+        _status = '';
+        _error = fa
+            ? 'صفحهٔ Cast در این گوشی باز نشد. از پردهٔ اعلان (Quick Settings) گزینهٔ Cast / Smart View / Screen Mirroring را بزنید.'
+            : 'Could not open Cast. Use Cast / Smart View / Screen Mirroring from Quick Settings.';
+      });
+    }
   }
 
   Widget _miraTile(String name) {
@@ -290,10 +359,23 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> with WidgetsBindingObserv
   }
 
   Future<void> _disconnect() async {
-    await ScreenMirrorService.instance.stop();
+    if (_viaSystem) {
+      var ok = false;
+      try {
+        ok = (await _sys.invokeMethod<bool>('disconnectMiracast')) ?? false;
+      } catch (_) {}
+      if (!ok) {
+        try {
+          await _sys.invokeMethod('openCastSettings');
+        } catch (_) {}
+      }
+    } else {
+      await ScreenMirrorService.instance.stop();
+    }
     if (!mounted) return;
     setState(() {
       _connectedName = null;
+      _viaSystem = false;
       _clients = 0;
       _showAddress = false;
       _error = '';
@@ -352,7 +434,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> with WidgetsBindingObserv
                     IconButton(onPressed: _connecting ? null : _search, icon: const Icon(Icons.refresh_rounded, color: gGold), tooltip: fa ? 'جستجوی دوباره' : 'Search again'),
                 ],
               ),
-              if (!_onWifi)
+              if (!_onWifi && _mira.isEmpty)
                 Container(
                   margin: const EdgeInsets.only(top: 6, bottom: 6),
                   padding: const EdgeInsets.all(12),
@@ -362,7 +444,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> with WidgetsBindingObserv
                     style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.6),
                   ),
                 ),
-              if (!_onWifi)
+              if (!_onWifi && _mira.isEmpty)
                 Row(
                   children: [
                     Expanded(child: _netButton(Icons.wifi_tethering_rounded, fa ? 'هات‌اسپات' : 'Hotspot', 'hotspot')),
@@ -505,7 +587,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> with WidgetsBindingObserv
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              fa ? 'متصل به $_connectedName — صفحهٔ گوشی روی تلویزیون است.' : 'Connected to $_connectedName — your screen is on the TV.',
+              fa ? 'متصل به $_connectedName — صفحهٔ گوشی روی تلویزیون است. با چرخاندن گوشی، تصویر افقی یا عمودی می‌شود.' : 'Connected to $_connectedName — your screen is on the TV. Rotate the phone for landscape or portrait.',
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, height: 1.5),
             ),
           ),
