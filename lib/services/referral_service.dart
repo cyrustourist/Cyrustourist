@@ -100,4 +100,14 @@ class ReferralService extends ChangeNotifier {
     notifyListeners();
     return GiftClaim((j['coins'] as num?)?.toInt() ?? 0, titles);
   }
+
+  /// پاداش اشتراک‌گذاری لینک را در حساب کاربر (کیف سکهٔ سرور) ذخیره می‌کند.
+  /// خروجی: سکهٔ واریزشده، یا -1 اگر اتصال برقرار نشد.
+  Future<int> saveShares(int n) async {
+    final j = await GameApi.post('/api/ref/share', <String, dynamic>{'n': n});
+    if (j == null || j['success'] != true) return -1;
+    GameWallet.instance.applyWallet(j['wallet']);
+    notifyListeners();
+    return (j['credited'] as num?)?.toInt() ?? 0;
+  }
 }
