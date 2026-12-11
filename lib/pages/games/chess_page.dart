@@ -766,7 +766,7 @@ class _ChessPageState extends State<ChessPage> {
       case 'ch_open':
         if (stage == 'join') {
           final c = '${m['code']}';
-          setState(() => rooms[c] = _ChRoom(c, from, '${m['n']}', _now()));
+          setState(() => rooms[from] = _ChRoom(c, from, '${m['n']}', _now()));
         }
         break;
       case 'ch_join':
@@ -799,7 +799,7 @@ class _ChessPageState extends State<ChessPage> {
 
   void _createNearby() {
     if (!_mesh.running) return;
-    code = '${1000 + _rnd.nextInt(9000)}';
+    code = OfflineMeshService.instance.freshRoomCode();
     isHost = true;
     myIdx = 0;
     started = false;
