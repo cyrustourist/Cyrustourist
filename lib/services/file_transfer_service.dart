@@ -299,6 +299,7 @@ class FileTransferService extends ChangeNotifier {
         onDisconnected: _onDisc,
       );
     } catch (e) {
+      _inflight.remove(id);
       if (!adding) stage = 'search';
       error = 'failed';
       notifyListeners();
