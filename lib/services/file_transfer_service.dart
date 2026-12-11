@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -116,6 +117,33 @@ class FileTransferService extends ChangeNotifier {
   /// همهٔ گوشی‌های وصل‌شده (برای ارسال به چند گوشی همزمان)
   final Map<String, String> _peers = <String, String>{};
   bool _sentOnce = false;
+
+  /// کد یک‌بارمصرف QR: گوشی گیرنده کد خودش را در QR نشان می‌دهد؛ فرستنده با اسکن آن
+  /// بدون تأیید کد دستی وصل می‌شود. کدهای مجاز هر دو طرف اینجاست.
+  final Set<String> _okNonces = <String>{};
+  String _myNonce = '';
+  final Map<String, String> _raw = <String, String>{};
+  final Set<String> _inflight = <String>{};
+
+  /// متن QR گوشی گیرنده (فقط در حالت «دیده شدن»)
+  String get qrData => _myNonce.isEmpty ? '' : '$qrPrefix$_myNonce';
+  static const String qrPrefix = 'cyrus-ft1|';
+
+  static String _clean(String n) {
+    final i = n.lastIndexOf('|');
+    return i > 0 ? n.substring(0, i) : n;
+  }
+
+  static String _nonceOf(String n) {
+    final i = n.lastIndexOf('|');
+    return i > 0 ? n.substring(i + 1) : '';
+  }
+
+  static String _newNonce() {
+    const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
+    final r = Random.secure();
+    return List<String>.generate(8, (_) => chars[r.nextInt(chars.length)]).join();
+  }
   final Map<String, String> _names = <String, String>{};
   final Map<int, TransferItem> _byPid = <int, TransferItem>{};
   final Map<int, String> _uris = <int, String>{};
@@ -161,6 +189,10 @@ class FileTransferService extends ChangeNotifier {
     _peerId = '';
     _peers.clear();
     _sentOnce = false;
+    _okNonces.clear();
+    _myNonce = '';
+    _raw.clear();
+    _inflight.clear();
     pending = null;
     found.clear();
     _names.clear();
@@ -170,9 +202,11 @@ class FileTransferService extends ChangeNotifier {
   Future<bool> startWaiting() async {
     if (!await _prepare()) return false;
     _mode = 'wait';
+    _myNonce = _newNonce();
+    _okNonces.add(_myNonce);
     try {
       final ok = await Nearby().startAdvertising(
-        myName,
+        '$myName|$_myNonce',
         Strategy.P2P_CLUSTER,
         onConnectionInitiated: _onInit,
         onConnectionResult: _onResult,
@@ -189,6 +223,34 @@ class FileTransferService extends ChangeNotifier {
     }
   }
 
+  /// «اسکن QR»: فرستنده کد QR گوشی گیرنده را خوانده؛ جستجو شروع می‌شود و به‌محض دیدن همان گوشی وصل می‌شود.
+  /// اگر همین الان به گوشی دیگری وصل است و هنوز چیزی نفرستاده، گوشی تازه به فهرست اضافه می‌شود.
+  Future<bool> connectByQr(String data) async {
+    if (!data.startsWith(qrPrefix)) return false;
+    final nonce = data.substring(qrPrefix.length).trim();
+    if (nonce.isEmpty || nonce.length > 32) return false;
+    if (stage == 'linked' && canAddMore) {
+      _okNonces.add(nonce);
+      for (final e in _raw.entries.toList()) {
+        if (_nonceOf(e.value) == nonce) {
+          connectTo(e.key);
+          break;
+        }
+      }
+      return true;
+    }
+    final ok = await startSearch();
+    if (!ok) return false;
+    _okNonces.add(nonce);
+    for (final e in _raw.entries.toList()) {
+      if (_nonceOf(e.value) == nonce) {
+        connectTo(e.key);
+        break;
+      }
+    }
+    return true;
+  }
+
   /// «پیدا کردن گوشی»: گوشی‌های در حال دیده‌شدن را فهرست می‌کند (برای ارسال).
   Future<bool> startSearch() async {
     if (!await _prepare()) return false;
@@ -198,11 +260,15 @@ class FileTransferService extends ChangeNotifier {
         myName,
         Strategy.P2P_CLUSTER,
         onEndpointFound: (id, name, serviceId) {
-          found[id] = name;
+          _raw[id] = name;
+          found[id] = _clean(name);
           notifyListeners();
+          // گوشی‌ای که QR آن اسکن شده بود پیدا شد → خودکار وصل شو
+          if (_okNonces.contains(_nonceOf(name)) && (stage == 'search' || canAddMore)) connectTo(id);
         },
         onEndpointLost: (id) {
           found.remove(id);
+          _raw.remove(id);
           notifyListeners();
         },
         serviceId: _serviceId,
@@ -220,11 +286,13 @@ class FileTransferService extends ChangeNotifier {
   Future<void> connectTo(String id) async {
     final adding = stage == 'linked' && canAddMore;
     if (stage != 'search' && !adding) return;
+    if (_peers.containsKey(id) || !_inflight.add(id)) return;
     if (!adding) stage = 'connecting';
     notifyListeners();
     try {
+      final n = _nonceOf(_raw[id] ?? '');
       await Nearby().requestConnection(
-        myName,
+        _okNonces.contains(n) ? '$myName|$n' : myName,
         id,
         onConnectionInitiated: _onInit,
         onConnectionResult: _onResult,
@@ -246,8 +314,13 @@ class FileTransferService extends ChangeNotifier {
   }
 
   void _onInit(String id, ConnectionInfo info) {
-    _names[id] = info.endpointName;
-    pending = PendingConn(id, info.endpointName, '${info.authenticationToken}');
+    _names[id] = _clean(info.endpointName);
+    pending = PendingConn(id, _names[id] ?? '', '${info.authenticationToken}');
+    // اتصال با QR: کد در QR مخفی بوده، پس نیازی به تأیید دستی نیست
+    if (_okNonces.contains(_nonceOf(info.endpointName))) {
+      accept();
+      return;
+    }
     notifyListeners();
   }
 
@@ -279,6 +352,7 @@ class FileTransferService extends ChangeNotifier {
   }
 
   void _onResult(String id, Status s) {
+    _inflight.remove(id);
     if (s == Status.CONNECTED) {
       _peerId = id;
       _peers[id] = _names[id] ?? '';
