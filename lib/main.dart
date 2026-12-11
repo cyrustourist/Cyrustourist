@@ -55,6 +55,7 @@ import 'widgets/voice_search_sheet.dart';
 import 'widgets/settings/cyrus_settings_screen.dart';
 import 'pages/favorites_page.dart';
 import 'services/deep_link_service.dart';
+import 'widgets/gift_celebration.dart';
 import 'widgets/home/cyrus_home_view.dart';
 import 'widgets/home/cyrus_home_style.dart';
 import 'pages/registration_hub_page.dart';
@@ -360,6 +361,8 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     NotificationService.instance.maybePlayNewAnnouncementSound();
+    // هدیه‌های منتظر (پاداش معرفی، هدیهٔ مدیر): آتش‌بازی + نمایش سکه + ادامه
+    GiftCelebration.checkOnOpen(() => mounted ? context : null);
     // بررسی سلامت سرور در پس‌زمینه (بدون قفل‌کردن UI) طبق دستور کار Android:
     // اگر API در دسترس نبود، بقیه‌ی سرویس‌ها (که خودشان API → Cache → محلی
     // را مدیریت می‌کنند) بدون تغییر رفتار عادی ادامه می‌دهند.
