@@ -502,7 +502,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
           _reply(id, true, GameEconomy.balance);
           break;
         case 'spend':
-          final ok = n > 0 && n <= 1000 && await GameEconomy.pay(context, n, what.isEmpty ? (GameT.fa ? widget.titleFa : widget.titleEn) : what);
+          final ok = n > 0 && n <= 20000 && await GameEconomy.pay(context, n, what.isEmpty ? (GameT.fa ? widget.titleFa : widget.titleEn) : what);
           _reply(id, ok, GameEconomy.balance);
           break;
         case 'add':
