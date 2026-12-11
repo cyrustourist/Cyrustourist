@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,10 +7,9 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../services/account_service.dart';
-import '../../services/badge_service.dart';
 import '../../services/public_link_service.dart';
-import '../../services/user_profile_service.dart';
+import '../../services/referral_service.dart';
+import '../../widgets/gift_celebration.dart';
 import '../groups/group_ui.dart';
 import 'game_texts.dart';
 import 'game_wheel.dart';
@@ -30,26 +30,8 @@ class InviteStore extends ChangeNotifier {
   /// پاداش هر بار ارسال لینک و سقف روزانه (برای جلوگیری از سوءاستفاده)
   static const int rewardCoins = 100;
   static const int dailyCap = 5;
-  /// پاداش معرفی موفق دوست (فقط برای نمایش روی دکمه؛ پرداخت واقعی توسط سرور انجام می‌شود)
-  static const int referralCoins = 500;
-  static String get referralText => GameT.fa ? wFa(referralCoins) : '$referralCoins';
   static String get coinsText => GameT.fa ? wFa(rewardCoins) : '$rewardCoins';
   String friendCode = '';
-  bool needAccount = false; // هنوز با جی‌میل یا شماره‌ی همراه ثبت‌نام نکرده
-  bool restored = false; // بازیابی سکه‌های ذخیره‌شده فقط یک‌بار در هر نصب
-  int savedCoins = 0; // آخرین مقدار سکه‌ی ذخیره‌شده روی سرور
-  int invited = 0; // تعداد دوستانی که با کد تو ثبت‌نام کرده‌اند (از سرور)
-  /// پیشنهاد کد از سمت اندروید (CYRUS + شش رقم، ثابت برای هر حساب). اگر روی سرور تکراری بود،
-  /// سرور خودش کد دیگری می‌دهد و اپ همان را می‌پذیرد.
-  static String candidate(String uid) {
-    var h = 2166136261;
-    for (final c in uid.codeUnits) {
-      h = ((h ^ c) * 16777619) & 0xFFFFFFFF;
-    }
-    return 'CYRUS${100000 + h % 900000}';
-  }
-
-  static final RegExp codeRe = RegExp(r'^CYRUS\d{3,12}$');
 
   /// لینک بازار با کد معرف (همان لینک بازار برنامه، با شناسه‌ی کاربر)
   String get link {
@@ -63,11 +45,12 @@ class InviteStore extends ChangeNotifier {
   bool get rewardReady => rewardDay != WheelStore.dayKey(DateTime.now()) || todayCount < dailyCap;
 
   Future<void> load() async {
-    if (loaded) {
-      syncServer();
-      return;
-    }
+    if (loaded) return;
     try {
+      // کد یکتا (Cyrus + عدد) را ورکر می‌سازد؛ اول کش محلی، بعد تازه‌سازی از سرور
+      final rs = ReferralService.instance;
+      await rs.init();
+      code = rs.code;
       final p = await SharedPreferences.getInstance();
       final raw = p.getString(_k);
       if (raw != null) {
@@ -77,84 +60,29 @@ class InviteStore extends ChangeNotifier {
         todayCount = (m['cnt'] as num?)?.toInt() ?? 0;
         earned = (m['earned'] as num?)?.toInt() ?? 0;
         friendCode = (m['friend'] as String?) ?? '';
-        invited = (m['inv'] as num?)?.toInt() ?? 0;
-        restored = m['rest'] == true;
-        savedCoins = (m['sv'] as num?)?.toInt() ?? 0;
-        final c = (m['code'] as String?) ?? '';
-        if (codeRe.hasMatch(c)) code = c;
       }
     } catch (_) {}
     loaded = true;
     notifyListeners();
-    syncServer();
+    unawaited(refreshCode());
   }
 
-  /// کد معرف فقط برای حسابی ساخته می‌شود که با جی‌میل یا شماره‌ی همراه ثبت‌نام (تأیید) شده باشد.
-  /// اپ کد پیشنهادی می‌فرستد، سرور یکتا بودنش را تضمین می‌کند؛ سکه‌ی معرفی‌ها هم از سرور گرفته می‌شود.
-  Future<void> syncServer() async {
-    try {
-      final uid = await BadgeService.userUid();
-      final acc = await AccountService.me();
-      final verified = acc != null && (acc.phoneVerified || acc.emailVerified);
-      if (acc != null) needAccount = !verified;
-      final create = verified || code.isNotEmpty;
-      if (!create) {
-        notifyListeners();
-        return;
-      }
-      final j = await BadgeService.call('POST', '/api/referral/me', body: <String, dynamic>{'user_uid': uid, 'create': true, 'candidate': candidate(uid)});
-      if (j == null || j['success'] != true) return;
-      final c = '${j['code'] ?? ''}';
-      if (codeRe.hasMatch(c)) code = c;
-      invited = (j['invited'] as num?)?.toInt() ?? invited;
-      final sv = (j['saved_coins'] as num?)?.toInt() ?? 0;
-      if (sv > 0) savedCoins = sv;
-      if (!restored) {
-        restored = true;
-        await WheelStore.instance.load();
-        final net = WheelStore.instance.net;
-        if (sv > net) await WheelStore.instance.addCoins(sv - net);
-      }
-      final pending = (j['pending'] as num?)?.toInt() ?? 0;
-      if (pending > 0) {
-        final r = await BadgeService.call('POST', '/api/referral/claim', body: <String, dynamic>{'user_uid': uid});
-        final coins = (r != null && r['success'] == true) ? ((r['coins'] as num?)?.toInt() ?? 0) : 0;
-        if (coins > 0) {
-          earned += coins;
-          await WheelStore.instance.load();
-          await WheelStore.instance.addCoins(coins);
-        }
-      }
-      await _save();
-    } catch (_) {}
-  }
-
-  /// ذخیره‌ی سکه‌ها روی حساب. فقط اگر شناسه‌ی کاربری ساخته شده باشد.
-  /// نتیجه: '' = موفق | need_username | username_taken | net
-  Future<String> saveCoins() async {
-    try {
-      final p = await UserProfileService.load();
-      if (p.username.trim().isEmpty) return 'need_username';
-      final r = await BadgeService.registerUser();
-      if (!r.ok) return r.isUsernameError ? 'username_taken' : 'net';
-      final uid = await BadgeService.userUid();
-      await WheelStore.instance.load();
-      final n = WheelStore.instance.net < 0 ? 0 : WheelStore.instance.net;
-      final j = await BadgeService.call('POST', '/api/referral/savecoins', body: <String, dynamic>{'user_uid': uid, 'coins': n});
-      if (j == null || j['success'] != true) return 'net';
-      savedCoins = n;
-      await _save();
-      return '';
-    } catch (_) {
-      return 'net';
+  /// کد و آمار را از ورکر می‌گیرد (اگر کد نبود همان‌جا ساخته می‌شود).
+  Future<bool> refreshCode() async {
+    final ok = await ReferralService.instance.refresh();
+    if (ok) {
+      code = ReferralService.instance.code;
+      friendCode = ReferralService.instance.appliedCode.isNotEmpty ? ReferralService.instance.appliedCode : friendCode;
+      notifyListeners();
     }
+    return ok;
   }
 
   Future<void> _save() async {
     notifyListeners();
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setString(_k, jsonEncode(<String, dynamic>{'shares': shares, 'day': rewardDay, 'cnt': todayCount, 'earned': earned, 'friend': friendCode, 'inv': invited, 'code': code, 'rest': restored, 'sv': savedCoins}));
+      await p.setString(_k, jsonEncode(<String, dynamic>{'shares': shares, 'day': rewardDay, 'cnt': todayCount, 'earned': earned, 'friend': friendCode}));
     } catch (_) {}
   }
 
@@ -178,25 +106,9 @@ class InviteStore extends ChangeNotifier {
     return gift;
   }
 
-  /// ثبت کد معرف دوست روی سرور. نتیجه: '' = موفق، وگرنه کد خطا
-  /// (invalid_code | own_code | already_redeemed | net)
-  Future<String> redeemFriend(String c) async {
-    final v = c.trim().toUpperCase();
-    if (!codeRe.hasMatch(v)) return 'invalid_code';
-    if (v == code) return 'own_code';
-    try {
-      final uid = await BadgeService.userUid();
-      final j = await BadgeService.call('POST', '/api/referral/redeem', body: <String, dynamic>{'user_uid': uid, 'code': v});
-      if (j == null) return 'net';
-      if (j['success'] == true) {
-        friendCode = v;
-        await _save();
-        return '';
-      }
-      return '${j['error'] ?? 'net'}';
-    } catch (_) {
-      return 'net';
-    }
+  Future<void> setFriend(String c) async {
+    friendCode = c.trim();
+    await _save();
   }
 }
 
@@ -215,9 +127,11 @@ class _InvitePageState extends State<InvitePage> {
   void initState() {
     super.initState();
     st.addListener(_u);
+    ReferralService.instance.addListener(_u);
     st.load().then((_) {
+      st.refreshCode();
       if (mounted) {
-        _fc.text = st.friendCode;
+        _fc.text = ReferralService.instance.appliedCode.isNotEmpty ? ReferralService.instance.appliedCode : st.friendCode;
         setState(() {});
       }
     });
@@ -230,6 +144,7 @@ class _InvitePageState extends State<InvitePage> {
   @override
   void dispose() {
     st.removeListener(_u);
+    ReferralService.instance.removeListener(_u);
     _fc.dispose();
     super.dispose();
   }
@@ -237,23 +152,6 @@ class _InvitePageState extends State<InvitePage> {
   Future<void> _copy(String t, String what) async {
     await Clipboard.setData(ClipboardData(text: t));
     if (mounted) gToast(context, '$what کپی شد');
-  }
-
-  bool _saving = false;
-
-  Future<void> _saveCoins() async {
-    if (_saving) return;
-    setState(() => _saving = true);
-    final err = await st.saveCoins();
-    if (!mounted) return;
-    setState(() => _saving = false);
-    final fa = GameT.fa;
-    gToast(context, switch (err) {
-      '' => fa ? 'سکه‌ها ذخیره شد: ${wFa(st.savedCoins)}' : 'Coins saved: ${st.savedCoins}',
-      'need_username' => fa ? 'شناسه کاربری را پر کنید' : 'Please fill in your user ID first',
-      'username_taken' => fa ? 'این شناسه کاربری قبلاً گرفته شده؛ آن را عوض کنید' : 'This user ID is taken; please change it',
-      _ => fa ? 'اتصال به سرور برقرار نشد، دوباره تلاش کن' : 'No connection, try again',
-    });
   }
 
   Future<void> _share() async {
@@ -265,6 +163,30 @@ class _InvitePageState extends State<InvitePage> {
     final gift = await st.shared();
     if (!mounted) return;
     gToast(context, gift ? GameT.t('inv_gift', {'c': InviteStore.coinsText}) : GameT.t('inv_cap'));
+  }
+
+  bool _applying = false;
+
+  Future<void> _apply() async {
+    final v = _fc.text.trim();
+    if (v.isEmpty || _applying) return;
+    if (v.toLowerCase() == st.code.toLowerCase()) {
+      gToast(context, 'این کد خودت است');
+      return;
+    }
+    setState(() => _applying = true);
+    final r = await ReferralService.instance.apply(v);
+    if (!mounted) return;
+    setState(() => _applying = false);
+    if (r.$1.isNotEmpty) {
+      gToast(context, r.$1);
+      return;
+    }
+    await st.setFriend(ReferralService.instance.appliedCode);
+    _fc.text = st.friendCode;
+    if (!mounted) return;
+    await GiftCelebration.show(context, r.$2, title: '🎉 کد دوستت ثبت شد!', subtitle: 'هم تو، هم دوستت سکه گرفتید');
+    if (mounted) setState(() {});
   }
 
   void _qr() {
@@ -363,34 +285,26 @@ class _InvitePageState extends State<InvitePage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    _box('کد معرف تو', st.code.isEmpty ? (st.needAccount ? (GameT.fa ? 'با جی‌میل یا شماره همراه ثبت‌نام کن' : 'Sign up with Gmail or phone') : '…') : st.code, () {
+                    _box('کد معرف تو', st.code.isEmpty ? '… (اینترنت لازم است؛ برای تلاش دوباره بزن)' : st.code, () async {
                       if (st.code.isEmpty) {
-                        gToast(context, st.needAccount ? (GameT.fa ? 'کد معرف بعد از ثبت‌نام با جی‌میل یا شماره همراه ساخته می‌شود' : 'Your code is created after you sign up with Gmail or phone') : (GameT.fa ? 'در حال دریافت کد از سرور…' : 'Getting your code…'));
-                        st.syncServer();
+                        final ok = await st.refreshCode();
+                        if (!ok && mounted) gToast(context, 'اتصال برقرار نشد؛ اینترنت را بررسی کن');
                         return;
                       }
-                      _copy(st.code, 'کد معرف');
+                      await _copy(st.code, 'کد معرف');
                     }),
                     _box('لینک بازار', st.link, () => _copy(st.link, 'لینک'), ltr: true),
                     const SizedBox(height: 4),
                     FilledButton.icon(
                       style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg, padding: const EdgeInsets.symmetric(vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                      onPressed: st.loaded && st.code.isNotEmpty ? _share : null,
+                      onPressed: st.loaded ? _share : null,
                       icon: const Icon(Icons.share_rounded),
-                      label: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(GameT.fa ? '${InviteStore.coinsText}+${InviteStore.referralText} 👑' : '${InviteStore.rewardCoins}+${InviteStore.referralCoins} 👑', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
-                          const SizedBox(height: 2),
-                          Text(GameT.fa ? '${InviteStore.coinsText} ارسال' : '${InviteStore.rewardCoins} send', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                          Text(GameT.fa ? '${InviteStore.referralText} کد معرف دوستان' : '${InviteStore.referralCoins} friend referral code', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                        ],
-                      ),
+                      label: Text(st.rewardReady ? GameT.t('inv_btn_reward', {'c': InviteStore.coinsText}) : GameT.t('inv_btn'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(side: const BorderSide(color: gLine), padding: const EdgeInsets.symmetric(vertical: 13), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                      onPressed: st.loaded && st.code.isNotEmpty ? _qr : null,
+                      onPressed: st.loaded ? _qr : null,
                       icon: const Icon(Icons.qr_code_2_rounded, color: gGold),
                       label: const Text('نمایش QR برای اسکن', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                     ),
@@ -409,26 +323,22 @@ class _InvitePageState extends State<InvitePage> {
                     ),
                     const SizedBox(height: 10),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(color: gPanel, borderRadius: BorderRadius.circular(16), border: Border.all(color: gLine)),
                       child: Row(
                         children: [
                           const Icon(Icons.group_add_rounded, color: gGold),
                           const SizedBox(width: 10),
-                          Expanded(child: Text(GameT.fa ? 'دوستان دعوت‌شده با کد تو' : 'Friends invited with your code', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14))),
-                          Text(GameT.fa ? wFa(st.invited) : '${st.invited}', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 20)),
+                          const Expanded(child: Text('دوستان دعوت‌شده با کد تو', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+                          Text(wFa(ReferralService.instance.invited), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 18)),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(side: const BorderSide(color: gTeal), padding: const EdgeInsets.symmetric(vertical: 13), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                      onPressed: _saving ? null : _saveCoins,
-                      icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: gTeal)) : const Icon(Icons.savings_rounded, color: gTeal),
-                      label: Text(
-                        GameT.fa ? 'ذخیره سکه‌ها${st.savedCoins > 0 ? ' (ذخیره‌شده: ${wFa(st.savedCoins)})' : ''}' : 'Save coins${st.savedCoins > 0 ? ' (saved: ${st.savedCoins})' : ''}',
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
-                      ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'وقتی دوستت کد تو را ثبت کند، ${wFa(ReferralService.instance.rewardInviter)} سکه برای تو و ${wFa(ReferralService.instance.rewardInvitee)} سکه برای خودش.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: gMuted, fontSize: 12.5, height: 1.7),
                     ),
                     const SizedBox(height: 18),
                     const Text('کد معرف دوستت را داری؟', style: TextStyle(color: gGold, fontWeight: FontWeight.w900)),
@@ -438,13 +348,13 @@ class _InvitePageState extends State<InvitePage> {
                         Expanded(
                           child: TextField(
                             controller: _fc,
-                            textCapitalization: TextCapitalization.characters,
+                            enabled: ReferralService.instance.appliedCode.isEmpty,
+                            textDirection: TextDirection.ltr,
                             maxLength: 14,
-                            readOnly: st.friendCode.isNotEmpty,
                             style: const TextStyle(color: Colors.white, letterSpacing: 1.5),
                             decoration: InputDecoration(
                               counterText: '',
-                              hintText: 'مثلاً CYRUS123456',
+                              hintText: 'مثلاً Cyrus123456',
                               hintStyle: const TextStyle(color: gMuted),
                               filled: true,
                               fillColor: gPanel,
@@ -455,25 +365,10 @@ class _InvitePageState extends State<InvitePage> {
                         const SizedBox(width: 8),
                         FilledButton(
                           style: FilledButton.styleFrom(backgroundColor: gTeal, foregroundColor: gBg, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16)),
-                          onPressed: st.friendCode.isNotEmpty
-                              ? null
-                              : () async {
-                                  final err = await st.redeemFriend(_fc.text);
-                                  if (!mounted) return;
-                                  if (err.isEmpty) {
-                                    _fc.text = st.friendCode;
-                                    gToast(context, GameT.fa ? 'کد معرف ثبت شد' : 'Referral code saved');
-                                  } else {
-                                    final fa = GameT.fa;
-                                    gToast(context, switch (err) {
-                                      'invalid_code' => fa ? 'کد معرف درست نیست یا وجود ندارد' : 'Invalid referral code',
-                                      'own_code' => fa ? 'این کد خودت است' : 'This is your own code',
-                                      'already_redeemed' => fa ? 'قبلاً یک کد معرف ثبت کرده‌ای' : 'You already used a referral code',
-                                      _ => fa ? 'اتصال به سرور برقرار نشد، دوباره تلاش کن' : 'No connection, try again',
-                                    });
-                                  }
-                                },
-                          child: const Text('ثبت', style: TextStyle(fontWeight: FontWeight.w900)),
+                          onPressed: ReferralService.instance.appliedCode.isNotEmpty ? null : _apply,
+                          child: _applying
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4, color: gBg))
+                              : const Text('ثبت', style: TextStyle(fontWeight: FontWeight.w900)),
                         ),
                       ],
                     ),
