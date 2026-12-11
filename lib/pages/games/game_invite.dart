@@ -26,6 +26,7 @@ class InviteStore extends ChangeNotifier {
   String rewardDay = '';
   int todayCount = 0; // اشتراک‌گذاری‌های پاداش‌گرفته‌ی امروز
   int earned = 0; // مجموع سکه‌ی گرفته‌شده از معرفی
+  int pendingShares = 0; // اشتراک‌گذاری‌هایی که هنوز در حساب ذخیره نشده‌اند (اینترنت نبود)
 
   /// پاداش هر بار ارسال لینک و سقف روزانه (برای جلوگیری از سوءاستفاده)
   static const int rewardCoins = 100;
@@ -59,6 +60,7 @@ class InviteStore extends ChangeNotifier {
         rewardDay = (m['day'] as String?) ?? '';
         todayCount = (m['cnt'] as num?)?.toInt() ?? 0;
         earned = (m['earned'] as num?)?.toInt() ?? 0;
+        pendingShares = (m['pend'] as num?)?.toInt() ?? 0;
         friendCode = (m['friend'] as String?) ?? '';
       }
     } catch (_) {}
@@ -82,7 +84,7 @@ class InviteStore extends ChangeNotifier {
     notifyListeners();
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setString(_k, jsonEncode(<String, dynamic>{'shares': shares, 'day': rewardDay, 'cnt': todayCount, 'earned': earned, 'friend': friendCode}));
+      await p.setString(_k, jsonEncode(<String, dynamic>{'shares': shares, 'day': rewardDay, 'cnt': todayCount, 'earned': earned, 'pend': pendingShares, 'friend': friendCode}));
     } catch (_) {}
   }
 
@@ -97,13 +99,31 @@ class InviteStore extends ChangeNotifier {
     var gift = false;
     if (todayCount < dailyCap) {
       todayCount++;
-      earned += rewardCoins;
-      await WheelStore.instance.load();
-      await WheelStore.instance.addCoins(rewardCoins);
+      // سکه مستقیم در حساب کاربر (کیف سرور) ذخیره می‌شود؛ اگر اینترنت نبود، در صف می‌ماند
+      final got = await ReferralService.instance.saveShares(1);
+      if (got >= 0) {
+        earned += got;
+      } else {
+        pendingShares++;
+      }
       gift = true;
     }
     await _save();
     return gift;
+  }
+
+  /// سکه‌های ذخیره‌نشده را در حساب کاربر ثبت می‌کند. خروجی: سکهٔ واریزشده یا -1 (بدون اینترنت).
+  Future<int> savePending() async {
+    var total = 0;
+    if (pendingShares > 0) {
+      final got = await ReferralService.instance.saveShares(pendingShares);
+      if (got < 0) return -1;
+      total += got;
+      earned += got;
+      pendingShares = 0;
+      await _save();
+    }
+    return total;
   }
 
   Future<void> setFriend(String c) async {
@@ -187,6 +207,38 @@ class _InvitePageState extends State<InvitePage> {
     if (!mounted) return;
     await GiftCelebration.show(context, r.$2, title: '🎉 کد دوستت ثبت شد!', subtitle: 'هم تو، هم دوستت سکه گرفتید');
     if (mounted) setState(() {});
+  }
+
+  bool _saving = false;
+
+  /// دکمهٔ «ذخیرهٔ سکه‌ها»: سکه‌های در صف + هدیه‌های منتظر را به حساب کاربر می‌برد.
+  Future<void> _saveCoins() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    var total = 0;
+    var ok = true;
+    final p = await st.savePending();
+    if (p < 0) {
+      ok = false;
+    } else {
+      total += p;
+    }
+    final c = await ReferralService.instance.claim();
+    if (c == null) {
+      ok = false;
+    } else {
+      total += c.coins;
+    }
+    await st.refreshCode();
+    if (!mounted) return;
+    setState(() => _saving = false);
+    if (!ok) {
+      gToast(context, 'اتصال برقرار نشد؛ اینترنت را بررسی کن');
+    } else if (total > 0) {
+      await GiftCelebration.show(context, total, title: '🎉 سکه‌ها در حسابت ذخیره شد', subtitle: 'به کیف سکهٔ حساب کاربری‌ات اضافه شد');
+    } else {
+      gToast(context, 'همهٔ سکه‌هایت قبلاً در حساب ذخیره شده');
+    }
   }
 
   void _qr() {
@@ -339,6 +391,13 @@ class _InvitePageState extends State<InvitePage> {
                       'وقتی دوستت کد تو را ثبت کند، ${wFa(ReferralService.instance.rewardInviter)} سکه برای تو و ${wFa(ReferralService.instance.rewardInvitee)} سکه برای خودش.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: gMuted, fontSize: 12.5, height: 1.7),
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(side: const BorderSide(color: gTeal, width: 1.6), padding: const EdgeInsets.symmetric(vertical: 13), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                      onPressed: _saving ? null : _saveCoins,
+                      icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: gTeal)) : const Icon(Icons.savings_rounded, color: gTeal),
+                      label: Text(st.pendingShares > 0 ? 'ذخیره سکه‌ها (${wFa(st.pendingShares)} در انتظار)' : 'ذخیره سکه‌ها', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                     ),
                     const SizedBox(height: 18),
                     const Text('کد معرف دوستت را داری؟', style: TextStyle(color: gGold, fontWeight: FontWeight.w900)),
