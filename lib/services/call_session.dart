@@ -409,6 +409,7 @@ class CallSession extends ChangeNotifier {
       switch (s) {
         case RTCPeerConnectionState.RTCPeerConnectionStateConnected:
           _disconnectTimer?.cancel();
+          _stopRenego();
           _connectTimeout?.cancel();
           if (phase != CallPhase.connected) {
             _connectedAt = DateTime.now();
@@ -447,13 +448,27 @@ class CallSession extends ChangeNotifier {
             statusText = 'اتصال ضعیف است…';
             notifyListeners();
             _disconnectTimer?.cancel();
-            _disconnectTimer = Timer(const Duration(seconds: 12), () {
+            // شبکه ممکن است عوض شده باشد (وای‌فای ↔ داده‌ی موبایل): تا ۳۵ ثانیه تلاش برای اتصال دوباره
+            _disconnectTimer = Timer(const Duration(seconds: 35), () {
               _finish('اتصال قطع شد.', notifyServer: true);
             });
+            _startRenego();
           }
           break;
         case RTCPeerConnectionState.RTCPeerConnectionStateFailed:
-          _finish('اتصال برقرار نشد. ممکن است شبکه اجازهٔ ارتباط مستقیم ندهد.', notifyServer: true);
+          if (_everConnected && phase == CallPhase.connected) {
+            statusText = 'اتصال ضعیف است…';
+            notifyListeners();
+            final dt = _disconnectTimer;
+            if (dt == null || !dt.isActive) {
+              _disconnectTimer = Timer(const Duration(seconds: 35), () {
+                _finish('اتصال قطع شد.', notifyServer: true);
+              });
+            }
+            _startRenego();
+          } else {
+            _finish('اتصال برقرار نشد. ممکن است شبکه اجازهٔ ارتباط مستقیم ندهد.', notifyServer: true);
+          }
           break;
         default:
           break;
@@ -778,6 +793,120 @@ class CallSession extends ChangeNotifier {
     }
   }
 
+  // ------------------------------------------------------------------
+  // اتصال دوباره بعد از عوض شدن شبکه (ICE restart)
+  // فقط وقتی اتصال قطع شود فعال می‌شود: تماس‌گیرنده offer جدید می‌فرستد و گیرنده answer می‌دهد
+  // (از مسیر /api/call/renego). در تماس عادی هیچ درخواستی به ورکر نمی‌رود.
+  // ------------------------------------------------------------------
+  Timer? _renegTimer;
+  int _renegSeq = 0; // آخرین شماره‌ای که خودم فرستادم
+  int _renegSeen = 0; // آخرین شماره‌ای که از طرف مقابل گرفتم
+  bool _renegBusy = false;
+  DateTime? _renegSince;
+  DateTime? _renegOfferAt;
+
+  void _startRenego() {
+    if (_closed || callId == null || _renegTimer != null) return;
+    _renegSince = DateTime.now();
+    _renegOfferAt = null;
+    _mark('connection lost, ice restart');
+    _renegTimer = Timer.periodic(const Duration(seconds: 2), (_) => unawaited(_renegTick()));
+    unawaited(_renegTick());
+  }
+
+  void _stopRenego() {
+    _renegTimer?.cancel();
+    _renegTimer = null;
+    _renegSince = null;
+    _renegOfferAt = null;
+  }
+
+  Future<void> _renegTick() async {
+    if (_closed || _renegBusy) return;
+    final since = _renegSince;
+    if (since == null || DateTime.now().difference(since) > const Duration(seconds: 40)) {
+      _stopRenego();
+      return;
+    }
+    final pc = _pc;
+    final id = callId;
+    if (pc == null || id == null) return;
+    _renegBusy = true;
+    try {
+      final uid = await BadgeService.userUid();
+      // تماس‌گیرنده: offer جدید بفرست (اگر تا ۱۲ ثانیه جواب نیامد، دوباره)
+      if (isCaller) {
+        final at = _renegOfferAt;
+        if (at == null || DateTime.now().difference(at) > const Duration(seconds: 12)) {
+          await _sendRenegOffer(uid, pc, id);
+        }
+      }
+      final j = await BadgeService.call('GET', '/api/call/renego',
+          query: {'user_uid': uid, 'call_id': id, 'after': '$_renegSeen'}, timeout: const Duration(seconds: 5));
+      if (_closed || j == null || j['success'] != true || j['none'] == true) return;
+      final seq = (j['seq'] as num?)?.toInt() ?? 0;
+      final kind = '${j['kind']}';
+      final sdp = '${j['sdp'] ?? ''}';
+      if (seq <= _renegSeen || sdp.isEmpty) return;
+      if (kind == 'offer' && !isCaller) {
+        _renegSeen = seq;
+        await _answerRenego(uid, pc, id, seq, sdp);
+      } else if (kind == 'answer' && isCaller && seq == _renegSeq) {
+        _renegSeen = seq;
+        await pc.setRemoteDescription(RTCSessionDescription(sdp, 'answer'));
+        _mark('ice restart answer applied');
+      }
+    } catch (e) {
+      debugPrint('call renego failed: $e');
+    } finally {
+      _renegBusy = false;
+    }
+  }
+
+  Future<void> _sendRenegOffer(String uid, RTCPeerConnection pc, String id) async {
+    if (_renegSeq >= 30) return;
+    _renegOfferAt = DateTime.now();
+    try {
+      await pc.restartIce();
+    } catch (_) {}
+    final offer = await pc.createOffer({'iceRestart': true});
+    _gatherDone = Completer<void>();
+    _candidateReady = Completer<void>();
+    await pc.setLocalDescription(RTCSessionDescription(_capVideo(_capOpus(offer.sdp)), offer.type));
+    final sdp = await _localSdpAfterGathering();
+    if (sdp == null || _closed) return;
+    final seq = _renegSeq + 1;
+    final r = await BadgeService.call('POST', '/api/call/renego', body: {
+      'user_uid': uid,
+      'call_id': id,
+      'kind': 'offer',
+      'sdp': sdp,
+      'seq': seq,
+    });
+    if (r != null && r['success'] == true) {
+      _renegSeq = seq;
+      _mark('ice restart offer sent #$seq');
+    }
+  }
+
+  Future<void> _answerRenego(String uid, RTCPeerConnection pc, String id, int seq, String offerSdp) async {
+    await pc.setRemoteDescription(RTCSessionDescription(offerSdp, 'offer'));
+    final answer = await pc.createAnswer({'offerToReceiveAudio': 1, 'offerToReceiveVideo': isVideo ? 1 : 0});
+    _gatherDone = Completer<void>();
+    _candidateReady = Completer<void>();
+    await pc.setLocalDescription(RTCSessionDescription(_capVideo(_capOpus(answer.sdp)), answer.type));
+    final sdp = await _localSdpAfterGathering();
+    if (sdp == null || _closed) return;
+    final r = await BadgeService.call('POST', '/api/call/renego', body: {
+      'user_uid': uid,
+      'call_id': id,
+      'kind': 'answer',
+      'sdp': sdp,
+      'seq': seq,
+    });
+    if (r != null && r['success'] == true) _mark('ice restart answer sent #$seq');
+  }
+
   Future<String?> _localSdpAfterGathering() async {
     try {
       final done = _gatherDone?.future;
@@ -1086,6 +1215,7 @@ class CallSession extends ChangeNotifier {
     _clock?.cancel();
     _connectTimeout?.cancel();
     _disconnectTimer?.cancel();
+    _stopRenego();
 
     final id = callId;
     if (id != null && (notifyServer || action == 'decline')) {
