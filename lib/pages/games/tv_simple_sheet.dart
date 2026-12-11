@@ -1,9 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 
+import '../../services/lan_info.dart';
 import '../../services/screen_mirror_service.dart';
 import '../../services/tv_brand_profiles.dart';
 import '../../services/tv_connect_service.dart';
@@ -14,8 +15,8 @@ import 'game_texts.dart';
 /// «بازتاباندن» ساده، مثل میرکست گوشی‌های دیگر:
 /// لیست تلویزیون‌ها خودکار پیدا می‌شود ← روی یکی بزنید ← وصل می‌شود.
 ///
-/// مستقل از شبکهٔ مش بازی: فقط روی همان وای‌فای/هات‌اسپات (LAN) کار می‌کند و از Wi‑Fi Direct
-/// استفاده نمی‌کند، پس Nearby Connections (مش گوشی‌ها) را خراب نمی‌کند.
+/// جستجوی خودکار فقط روی وای‌فای/هات‌اسپات (LAN) است. نام‌های Miracast با دکمهٔ «جستجو» و یک
+/// جستجوی کوتاه Wi‑Fi Direct پیدا می‌شوند (وسط بازی گروهی توصیه نمی‌شود).
 class TvSimpleSheet extends StatefulWidget {
   const TvSimpleSheet({super.key});
 
@@ -23,13 +24,16 @@ class TvSimpleSheet extends StatefulWidget {
   State<TvSimpleSheet> createState() => _TvSimpleSheetState();
 }
 
-class _TvSimpleSheetState extends State<TvSimpleSheet> {
+class _TvSimpleSheetState extends State<TvSimpleSheet> with WidgetsBindingObserver {
   static const MethodChannel _sys = MethodChannel('cyrus/system');
 
   List<FoundTv> _tvs = const [];
   bool _searching = false;
   bool _connecting = false;
   bool _onWifi = true;
+  bool _vpn = false;
+  List<String> _mira = const [];
+  bool _scanningDirect = false;
   String _status = '';
   String _error = '';
   String? _connectedName;
@@ -42,14 +46,32 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
   @override
   void initState() {
     super.initState();
-    _init();
+    WidgetsBinding.instance.addObserver(this);
+    _search();
     _watch = Timer.periodic(const Duration(seconds: 2), (_) => _tick());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _watch?.cancel();
     super.dispose();
+  }
+
+  /// برگشت از تنظیمات وای‌فای/هات‌اسپات ← دوباره جستجو.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _tvs.isEmpty && _connectedName == null) {
+      Future<void>.delayed(const Duration(seconds: 2), () {
+        if (mounted) _search();
+      });
+    }
+  }
+
+  Future<void> _openNetwork(String what) async {
+    try {
+      await _sys.invokeMethod('openNetwork', {'what': what});
+    } catch (_) {}
   }
 
   Future<void> _tick() async {
@@ -65,27 +87,6 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
     }
   }
 
-  Future<void> _init() async {
-    var on = true;
-    try {
-      final r = await _sys.invokeMethod<Map<dynamic, dynamic>>('wifiInfo');
-      on = r?['connected'] == true;
-    } catch (_) {}
-    if (!on) {
-      // گوشی خودش هات‌اسپات است؟
-      try {
-        final ifs = await NetworkInterface.list(type: InternetAddressType.IPv4, includeLoopback: false);
-        for (final i in ifs) {
-          final n = i.name.toLowerCase();
-          if (n.startsWith('ap') || n.contains('swlan') || n.contains('softap') || n == 'wlan1') on = true;
-        }
-      } catch (_) {}
-    }
-    if (!mounted) return;
-    setState(() => _onWifi = on);
-    if (on) _search();
-  }
-
   Future<void> _search() async {
     if (_searching || _connecting) return;
     setState(() {
@@ -93,6 +94,18 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
       _error = '';
       _status = _fa ? 'در حال جستجوی تلویزیون‌ها…' : 'Searching for TVs…';
     });
+    final lan = await LanInfo.read();
+    if (!mounted) return;
+    setState(() {
+      _onWifi = lan.ips.isNotEmpty;
+      _vpn = lan.vpn;
+      if (!_onWifi) {
+        _tvs = const [];
+        _searching = false;
+        _status = '';
+      }
+    });
+    if (!_onWifi) return;
     final r = await TvConnectService.instance.search(
       miracast: false, // بدون Wi‑Fi Direct تا شبکهٔ مش بازی خراب نشود
       onFound: (l) {
@@ -123,6 +136,69 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
 
     out.sort((a, b) => rank(a).compareTo(rank(b)));
     return out;
+  }
+
+  /// نام تلویزیون‌هایی که Miracast / Screen Share روشن دارند. فقط با دکمهٔ «جستجو»، تا مش بازی بی‌دلیل درگیر نشود.
+  Future<void> _scanDirect() async {
+    if (_scanningDirect || _connecting) return;
+    setState(() => _scanningDirect = true);
+    var names = <String>[];
+    try {
+      await [Permission.locationWhenInUse, Permission.nearbyWifiDevices].request();
+      final r = await _sys.invokeMethod<List<dynamic>>('scanP2p', {'ms': 10000});
+      names = [for (final n in r ?? const []) '$n'];
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _mira = names;
+      _scanningDirect = false;
+    });
+  }
+
+  /// تلویزیون Miracast: آینه‌سازی را خود اندروید انجام می‌دهد؛ گوشی بدون Miracast از راه هات‌اسپات وصل می‌شود.
+  Future<void> _openMiracast(String name) async {
+    final fa = _fa;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: gPanel,
+        title: Text(name, style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
+        content: Text(
+          fa
+              ? 'گوشی Miracast دارد: «باز کردن Cast» را بزنید و همین نام را انتخاب کنید.\n\nگوشی Miracast ندارد: تلویزیون را از تنظیمات شبکه به هات‌اسپات گوشی وصل کنید، بعد دوباره «جستجوی تلویزیون» را بزنید.'
+              : 'Phone with Miracast: tap “Open Cast” and pick this name.\n\nPhone without Miracast: join the TV to the phone hotspot in its network settings, then search again.',
+          style: const TextStyle(color: Colors.white, height: 1.7, fontSize: 13),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(fa ? 'بستن' : 'Close')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: Colors.black),
+            child: Text(fa ? 'باز کردن Cast' : 'Open Cast'),
+          ),
+        ],
+      ),
+    );
+    if (go != true) return;
+    try {
+      await _sys.invokeMethod('openCastSettings');
+    } catch (_) {}
+  }
+
+  Widget _miraTile(String name) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: Colors.white.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(14),
+        child: ListTile(
+          leading: const Icon(Icons.cast_rounded, color: gGold),
+          title: Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+          subtitle: const Text('Miracast', style: TextStyle(color: gMuted, fontSize: 11.5)),
+          onTap: _connecting ? null : () => _openMiracast(name),
+        ),
+      ),
+    );
   }
 
   Future<String?> _askPin() async {
@@ -180,6 +256,8 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
         return;
       }
     }
+    s = s.forTv(await LanInfo.read(), tv.ip);
+    svc.session = s;
     if (mounted) setState(() => _status = _fa ? 'در حال اتصال به ${tv.name}…' : 'Connecting to ${tv.name}…');
     final res = await TvConnectService.instance.connect(tv, s.url, status: (t) {
       if (mounted) setState(() => _status = t);
@@ -230,14 +308,14 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
         title: Text(_fa ? 'راهنما' : 'Help', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
         content: Text(
           _fa
-              ? '۱) تلویزیون را روشن کنید و به همان وای‌فای گوشی وصل باشد.\n'
+              ? '۱) هات‌اسپات گوشی را روشن کنید و تلویزیون را از تنظیمات شبکه به آن وصل کنید (یا هر دو روی یک مودم). Miracast لازم نیست.\n'
                   '۲) روی نام تلویزیون بزنید و در پنجرهٔ اندروید «شروع» را تأیید کنید.\n'
                   '۳) اگر روی تلویزیون پیام «اجازه / بله» آمد، با کنترل تأیید کنید.\n\n'
-                  'این روش از وای‌فای خانه استفاده می‌کند و Wi‑Fi Direct را درگیر نمی‌کند، پس شبکهٔ مش بازی خراب نمی‌شود. برای کمترین تأخیر، گوشی و تلویزیون هر دو روی ۵ گیگاهرتز باشند.'
-              : '1) Turn the TV on and join the phone’s Wi‑Fi.\n'
+                  'برای دیدن نام Miracast، وای‌فای گوشی روشن باشد و «جستجوی تلویزیون» را بزنید. این جستجو از Wi‑Fi Direct استفاده می‌کند؛ وسط بازی گروهی آن را نزنید. برای کمترین تأخیر، گوشی و تلویزیون هر دو روی ۵ گیگاهرتز باشند.'
+              : '1) Turn on the phone hotspot and join the TV to it (or put both on one router). Miracast is not needed.\n'
                   '2) Tap the TV name and accept “Start now” on Android.\n'
                   '3) If the TV asks for permission, accept it with the remote.\n\n'
-                  'This uses your Wi‑Fi only and never touches Wi‑Fi Direct, so the game mesh network is not disturbed. For the lowest delay use 5 GHz on both.',
+                  'To see Miracast names keep Wi‑Fi on and tap “Search for TV”. That search uses Wi‑Fi Direct, so avoid it during a group game. For the lowest delay use 5 GHz on both.',
           style: const TextStyle(color: Colors.white, height: 1.7, fontSize: 13),
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_fa ? 'باشه' : 'OK'))],
@@ -264,7 +342,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      fa ? 'انتخاب دستگاه (${_tvs.length})' : 'Select device (${_tvs.length})',
+                      fa ? 'انتخاب دستگاه (${_tvs.length + _mira.length})' : 'Select device (${_tvs.length + _mira.length})',
                       style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 18),
                     ),
                   ),
@@ -280,22 +358,39 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(color: Colors.redAccent.withValues(alpha: .12), borderRadius: BorderRadius.circular(14), border: Border.all(color: Colors.redAccent)),
                   child: Text(
-                    fa ? 'گوشی به وای‌فای وصل نیست. گوشی و تلویزیون باید به یک مودم/هات‌اسپات وصل باشند.' : 'The phone is not on Wi‑Fi. Phone and TV must share the same router/hotspot.',
+                    fa ? 'شبکه‌ای پیدا نشد. هات‌اسپات گوشی را روشن کنید و تلویزیون را به آن وصل کنید، یا هر دو را به یک مودم وصل کنید.' : 'No local network. Turn on the phone hotspot and join the TV to it, or put both on one router.',
                     style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.6),
+                  ),
+                ),
+              if (!_onWifi)
+                Row(
+                  children: [
+                    Expanded(child: _netButton(Icons.wifi_tethering_rounded, fa ? 'هات‌اسپات' : 'Hotspot', 'hotspot')),
+                    const SizedBox(width: 10),
+                    Expanded(child: _netButton(Icons.wifi_rounded, fa ? 'وای‌فای' : 'Wi‑Fi', 'wifi')),
+                  ],
+                ),
+              if (_vpn && _connectedName == null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    fa ? 'VPN روشن است. اگر تلویزیون پیدا یا وصل نشد، آن را خاموش کنید.' : 'A VPN is on. If the TV is not found or will not connect, turn it off.',
+                    style: const TextStyle(color: Colors.orangeAccent, fontSize: 12.5, height: 1.6),
                   ),
                 ),
               if (_connectedName != null) _connectedCard(),
               const SizedBox(height: 4),
-              if (_tvs.isEmpty && !_searching && _onWifi && _connectedName == null)
+              if (_tvs.isEmpty && _mira.isEmpty && !_searching && !_scanningDirect && _onWifi && _connectedName == null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 18),
                   child: Text(
-                    fa ? 'تلویزیونی پیدا نشد. تلویزیون را روشن کنید و به همان وای‌فای وصل کنید، بعد دکمهٔ تازه‌سازی را بزنید.' : 'No TV found. Turn it on, join the same Wi‑Fi, then tap refresh.',
+                    fa ? 'تلویزیونی پیدا نشد. در تلویزیون: تنظیمات ← شبکه ← وای‌فای، و به هات‌اسپات گوشی (یا همان مودم) وصل شوید. صفحهٔ Screen Share لازم نیست. بعد «جستجوی تلویزیون» را بزنید.' : 'No TV found. On the TV open Settings → Network → Wi‑Fi and join the phone hotspot (or the same router). Screen Share is not needed. Then tap “Search for TV”.',
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: gMuted, height: 1.7),
                   ),
                 ),
               for (final t in _tvs) _tile(t),
+              for (final n in _mira) _miraTile(n),
               if (_status.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -308,6 +403,21 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
                 ),
               if (_showAddress) _addressBox(),
               const SizedBox(height: 14),
+              FilledButton.icon(
+                onPressed: (_searching || _scanningDirect || _connecting)
+                    ? null
+                    : () {
+                        _search();
+                        _scanDirect();
+                      },
+                icon: const Icon(Icons.search_rounded),
+                label: Text(
+                  (_searching || _scanningDirect) ? (fa ? 'در حال جستجو…' : 'Searching…') : (fa ? 'جستجوی تلویزیون' : 'Search for TV'),
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
+                style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 13)),
+              ),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
@@ -331,6 +441,15 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _netButton(IconData icon, String label, String what) {
+    return OutlinedButton.icon(
+      onPressed: () => _openNetwork(what),
+      icon: Icon(icon, size: 20),
+      label: Text(label, style: const TextStyle(fontWeight: FontWeight.w800)),
+      style: OutlinedButton.styleFrom(foregroundColor: gGold, side: const BorderSide(color: gGold), padding: const EdgeInsets.symmetric(vertical: 12)),
     );
   }
 
