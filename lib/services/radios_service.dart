@@ -11,6 +11,18 @@ class RadiosService {
   RadiosService._();
   static const MethodChannel _ch = MethodChannel('cyrus/radios');
 
+  // اگر کاربر پنجره را رد کرد، تا ۴۵ ثانیه دوباره مزاحمش نمی‌شویم (بازی‌ها ممکن است چند بار start بزنند)
+  static final Map<String, int> _asked = <String, int>{};
+  static const Duration _wait = Duration(seconds: 30);
+
+  static bool _canAsk(String k) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final t = _asked[k];
+    if (t != null && now - t < 45000) return false;
+    _asked[k] = now;
+    return true;
+  }
+
   /// {bt, hasBt, wifi}
   static Future<Map<String, bool>> state() async {
     try {
@@ -37,7 +49,7 @@ class RadiosService {
     try {
       final l = location.Location.instance;
       if (!await l.serviceEnabled()) {
-        await l.requestService();
+        if (_canAsk('gps')) await l.requestService().timeout(_wait, onTimeout: () => false);
         if (!await l.serviceEnabled()) off.add('gps');
       }
     } catch (e) {
@@ -49,7 +61,7 @@ class RadiosService {
     // بلوتوث
     if (s['hasBt'] == true && s['bt'] != true) {
       try {
-        await _ch.invokeMethod<Map<dynamic, dynamic>>('enableBt');
+        if (_canAsk('bt')) await _ch.invokeMethod<Map<dynamic, dynamic>>('enableBt').timeout(_wait);
       } catch (e) {
         debugPrint('RadiosService bt: $e');
       }
@@ -59,16 +71,20 @@ class RadiosService {
 
     // وای‌فای
     if (s['wifi'] != true) {
-      try {
-        await _ch.invokeMethod<Map<dynamic, dynamic>>('enableWifi');
-      } catch (e) {
-        debugPrint('RadiosService wifi: $e');
-      }
-      // بعد از بسته‌شدن پنل، وضعیت چند لحظه دیرتر به‌روز می‌شود
-      for (var i = 0; i < 6; i++) {
+      if (_canAsk('wifi')) {
+        try {
+          await _ch.invokeMethod<Map<dynamic, dynamic>>('enableWifi').timeout(_wait);
+        } catch (e) {
+          debugPrint('RadiosService wifi: $e');
+        }
+        // بعد از بسته‌شدن پنل، وضعیت چند لحظه دیرتر به‌روز می‌شود
+        for (var i = 0; i < 6; i++) {
+          s = await state();
+          if (s['wifi'] == true) break;
+          await Future<void>.delayed(const Duration(milliseconds: 400));
+        }
+      } else {
         s = await state();
-        if (s['wifi'] == true) break;
-        await Future<void>.delayed(const Duration(milliseconds: 400));
       }
       if (s['wifi'] != true) off.add('wifi');
     }
