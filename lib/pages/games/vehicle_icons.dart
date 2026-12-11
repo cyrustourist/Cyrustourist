@@ -1,10 +1,10 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-/// آیکون‌های کارت «ترافیک سایروس» (تصویر خودروی اسپرت در شهر شب، assets/images/games/)
-/// و «موتورسواری سایروس» (موتور اسپرت نقاشی‌شده با کد)؛ جایگزین ایموجی 🚗 و 🏍️.
+/// آیکون‌های کارت «ترافیک سایروس» (تصویر خودروی اسپرت آبی در شهر شب، assets/images/games/)
+/// و «موتورسواری سایروس» (موتور اسپرت نارنجی نقاشی‌شده با کد)؛ جایگزین ایموجی 🚗 و 🏍️.
 class TrafficCarIcon extends StatelessWidget {
-  const TrafficCarIcon({super.key, this.width = 124});
+  const TrafficCarIcon({super.key, this.width = 128});
   final double width;
 
   @override
@@ -18,14 +18,20 @@ class TrafficCarIcon extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: Image.asset('assets/images/games/traffic_car.jpg', fit: BoxFit.cover, cacheWidth: 480, filterQuality: FilterQuality.medium),
+        child: Image.asset(
+          'assets/images/games/traffic_car.jpg',
+          fit: BoxFit.cover,
+          cacheWidth: 480,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => const Center(child: Text('🚗', style: TextStyle(fontSize: 38))),
+        ),
       ),
     );
   }
 }
 
 class MotoBikeIcon extends StatelessWidget {
-  const MotoBikeIcon({super.key, this.width = 134});
+  const MotoBikeIcon({super.key, this.width = 150});
   final double width;
 
   @override
