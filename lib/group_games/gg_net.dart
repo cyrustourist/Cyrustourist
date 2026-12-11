@@ -54,7 +54,7 @@ class GgNet {
 
   String get myUid => _mesh.myUid;
   int _now() => DateTime.now().millisecondsSinceEpoch;
-  static String newCode() => '${1000 + Random().nextInt(9000)}';
+  static String newCode() => OfflineMeshService.instance.freshRoomCode();
 
   Map<String, String> get _me => <String, String>{'uid': myUid, 'name': GgPrefs.instance.name, 'col': '${GgPrefs.instance.hkMallet}'};
 
