@@ -152,7 +152,7 @@ class _MinesPageState extends State<MinesPage> {
         if (stage == 'join') {
           final c = '${m['code']}';
           setState(() {
-            rooms[c] = _MsRoom(c, from, fromName, (m['cnt'] as num?)?.toInt() ?? 1, (m['cap'] as num?)?.toInt() ?? 2, (m['sz'] as num?)?.toInt() ?? 1, (m['lv'] as num?)?.toInt() ?? 0, DateTime.now().millisecondsSinceEpoch);
+            rooms[from] = _MsRoom(c, from, fromName, (m['cnt'] as num?)?.toInt() ?? 1, (m['cap'] as num?)?.toInt() ?? 2, (m['sz'] as num?)?.toInt() ?? 1, (m['lv'] as num?)?.toInt() ?? 0, DateTime.now().millisecondsSinceEpoch);
           });
         }
         break;
@@ -182,7 +182,7 @@ class _MinesPageState extends State<MinesPage> {
         }
         break;
       case 'ms_ros':
-        if (stage == 'join' && '${m['code']}' == code) {
+        if (stage == 'join' && '${m['code']}' == code && from == hostUid) {
           final l = (m['ids'] as List<dynamic>).map((e) => '$e').toList();
           final n = (m['names'] as List<dynamic>).map((e) => '$e').toList();
           if (l.contains(_mesh.myUid)) {
@@ -223,7 +223,7 @@ class _MinesPageState extends State<MinesPage> {
 
   void _createGame() {
     if (!_mesh.running) return;
-    code = '${1000 + _rnd.nextInt(9000)}';
+    code = OfflineMeshService.instance.freshRoomCode();
     isHost = true;
     joined = true;
     hostUid = _mesh.myUid;
