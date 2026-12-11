@@ -1,6 +1,8 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/language/menu_translations.dart';
 import '../../services/file_transfer_service.dart';
@@ -127,6 +129,18 @@ class _FileTransferPageState extends State<FileTransferPage> {
     ));
   }
 
+  /// اسکن QR گوشی گیرنده و اتصال خودکار (مثل زاپیا)
+  Future<void> _scan() async {
+    if (_busy) return;
+    final code = await Navigator.of(context).push<String>(MaterialPageRoute<String>(builder: (_) => const _QrScanPage()));
+    if (code == null || !mounted) return;
+    setState(() => _busy = true);
+    final ok = await _svc.connectByQr(code);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (!ok) _snack(_svc.error.isEmpty ? _t('این QR مربوط به انتقال فایل سایروس نیست', 'This QR is not a Cyrus file-transfer code') : _errText());
+  }
+
   Future<void> _pick(FileType type) async {
     try {
       final r = await FilePicker.platform.pickFiles(type: type, allowMultiple: true, withData: false, withReadStream: false);
@@ -207,12 +221,7 @@ class _FileTransferPageState extends State<FileTransferPage> {
       case 'linked':
         return _linked();
       case 'wait':
-        return _center(
-          icon: Icons.visibility_rounded,
-          title: _t('گوشی شما دیده می‌شود', 'Your phone is visible'),
-          text: _t('در گوشی مقابل همین صفحه را باز کنید و «پیدا کردن گوشی (برای ارسال)» را بزنید.', 'On the other phone open this page and tap “Find a phone (to send)”.'),
-          action: _outlined(_t('لغو', 'Cancel'), _svc.reset),
-        );
+        return _waitQr();
       case 'search':
         return _search();
       case 'connecting':
@@ -272,6 +281,7 @@ class _FileTransferPageState extends State<FileTransferPage> {
             child: Text(err, textAlign: TextAlign.center, style: const TextStyle(color: Colors.orangeAccent, height: 1.7)),
           ),
         _big(Icons.visibility_rounded, _t('دیده شدن (برای دریافت)', 'Be visible (to receive)'), _busy ? null : () => _start(true)),
+        _big(Icons.qr_code_scanner_rounded, _t('اسکن QR گوشی گیرنده (ارسال)', 'Scan receiver’s QR (to send)'), _busy ? null : _scan),
         _big(Icons.search_rounded, _t('پیدا کردن گوشی (برای ارسال)', 'Find a phone (to send)'), _busy ? null : () => _start(false)),
         if (_busy) const Padding(padding: EdgeInsets.only(top: 8), child: Center(child: CircularProgressIndicator(color: _gold))),
         const SizedBox(height: 12),
@@ -383,6 +393,33 @@ class _FileTransferPageState extends State<FileTransferPage> {
     );
   }
 
+  Widget _waitQr() {
+    final data = _svc.qrData;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+      children: [
+        Text(_t('گوشی شما دیده می‌شود', 'Your phone is visible'), textAlign: TextAlign.center, style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 18)),
+        const SizedBox(height: 14),
+        if (data.isNotEmpty)
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+              child: QrImageView(data: data, size: 220, backgroundColor: Colors.white),
+            ),
+          ),
+        const SizedBox(height: 14),
+        Text(
+          _t('در گوشی فرستنده «اسکن QR گوشی گیرنده» را بزنید و دوربین را روی این کد بگیرید؛ بدون وارد کردن کد وصل می‌شود.\nیا در گوشی مقابل «پیدا کردن گوشی (برای ارسال)» را بزنید.', 'On the sender phone tap “Scan receiver’s QR” and point the camera at this code; it connects with no code entry.\nOr on the other phone tap “Find a phone (to send)”.'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white70, height: 1.8),
+        ),
+        const SizedBox(height: 16),
+        _outlined(_t('لغو', 'Cancel'), _svc.reset),
+      ],
+    );
+  }
+
   /// افزودن گوشی‌های بیشتر پیش از اولین ارسال (ارسال همزمان به چند گوشی)
   Widget _addMore() {
     final list = _svc.found.entries.toList();
@@ -393,7 +430,14 @@ class _FileTransferPageState extends State<FileTransferPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(_t('می‌خواهید به چند گوشی بفرستید؟ گوشی‌های دیگر هم «دیده شدن» را بزنند و اینجا اضافه شوند.', 'Send to several phones? Ask them to tap “Be visible”, then add them here.'), style: const TextStyle(color: Colors.white70, height: 1.7, fontSize: 12.5)),
+          Text(_t('می‌خواهید به چند گوشی بفرستید؟ گوشی‌های دیگر هم «دیده شدن» را بزنند و QR آن‌ها را اسکن کنید یا از فهرست اضافه‌شان کنید.', 'Send to several phones? Ask them to tap “Be visible”, then scan their QR or add them from the list.'), style: const TextStyle(color: Colors.white70, height: 1.7, fontSize: 12.5)),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(foregroundColor: _gold, side: BorderSide(color: _gold.withValues(alpha: 0.5))),
+            onPressed: _scan,
+            icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+            label: Text(_t('اسکن QR گوشی دیگر', 'Scan another phone’s QR'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
           for (final e in list)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -531,6 +575,76 @@ class _FileTransferPageState extends State<FileTransferPage> {
             if (action != null) Padding(padding: const EdgeInsets.only(top: 20), child: action),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+/// صفحهٔ اسکن QR: اولین QR انتقال فایل سایروس را می‌خواند و متن آن را برمی‌گرداند.
+class _QrScanPage extends StatefulWidget {
+  const _QrScanPage();
+
+  @override
+  State<_QrScanPage> createState() => _QrScanPageState();
+}
+
+class _QrScanPageState extends State<_QrScanPage> {
+  final MobileScannerController _ctl = MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates, formats: const <BarcodeFormat>[BarcodeFormat.qrCode]);
+  bool _done = false;
+
+  bool get _fa => MenuLanguage.current == 'fa';
+  String _t(String fa, String en) => _fa ? fa : en;
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  void _onDetect(BarcodeCapture cap) {
+    if (_done) return;
+    for (final b in cap.barcodes) {
+      final v = b.rawValue;
+      if (v != null && v.startsWith(FileTransferService.qrPrefix)) {
+        _done = true;
+        Navigator.of(context).pop(v);
+        return;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: _bg,
+        iconTheme: const IconThemeData(color: _gold),
+        title: Text(_t('اسکن QR گوشی گیرنده', 'Scan receiver’s QR'), style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 17)),
+      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          MobileScanner(controller: _ctl, onDetect: _onDetect),
+          Center(
+            child: Container(
+              width: 240,
+              height: 240,
+              decoration: BoxDecoration(border: Border.all(color: _gold, width: 3), borderRadius: BorderRadius.circular(20)),
+            ),
+          ),
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 36,
+            child: Text(
+              _t('در گوشی گیرنده «دیده شدن» را بزنید و دوربین را روی QR آن بگیرید.', 'On the receiver tap “Be visible” and point the camera at its QR.'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, height: 1.7, shadows: <Shadow>[Shadow(color: Colors.black, blurRadius: 6)]),
+            ),
+          ),
+        ],
       ),
     );
   }
