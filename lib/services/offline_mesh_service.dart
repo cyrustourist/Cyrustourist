@@ -11,10 +11,10 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:nearby_connections/nearby_connections.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:location/location.dart' as location;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/language/menu_translations.dart';
+import 'radios_service.dart';
 import 'user_profile_service.dart';
 
 /// پیام شبکه‌ی آفلاین
@@ -216,15 +216,12 @@ class OfflineMeshService extends ChangeNotifier {
         debugPrint('OfflineMeshService permissions: $e');
       }
 
-      // GPS: در اندروید ۱۱ و پایین‌تر برای پیدا کردن گوشی‌های نزدیک لازم است. اگر کاربر
-      // روشن نکرد، شروع شبکه تلاش می‌کند و در صورت خطا پیام درست نشان داده می‌شود.
+      // بلوتوث، وای‌فای و GPS: برای هر کدام که خاموش است پنجرهٔ سیستمی یک‌لمسی نشان داده می‌شود.
+      // اگر کاربر روشن نکرد، شروع شبکه تلاش می‌کند و در صورت خطا پیام درست نشان داده می‌شود.
       try {
-        final locationService = location.Location.instance;
-        if (!await locationService.serviceEnabled()) {
-          await locationService.requestService();
-        }
+        await RadiosService.ensureOn();
       } catch (e) {
-        debugPrint('OfflineMeshService gps: $e');
+        debugPrint('OfflineMeshService radios: $e');
       }
       return true;
     } catch (e) {
