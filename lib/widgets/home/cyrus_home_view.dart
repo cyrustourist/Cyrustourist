@@ -500,6 +500,8 @@ class _CyrusHomeViewState extends State<CyrusHomeView>
           child: Row(
             textDirection: TextDirection.ltr,
             children: [
+              const GamesKeyIcons(),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   label,
@@ -508,14 +510,12 @@ class _CyrusHomeViewState extends State<CyrusHomeView>
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: s.titleColor,
-                    fontSize: 12.5,
+                    fontSize: 16,
                     fontWeight: FontWeight.w800,
                     height: 1.25,
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              const GamesKeyIcons(),
             ],
           ),
         ),
