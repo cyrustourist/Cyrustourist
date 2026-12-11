@@ -82,10 +82,18 @@ class MirrorService : Service() {
     @Volatile private var seq = 0L
     @Volatile private var lastEnc = 0L
     @Volatile private var lastSnapReq = 0L
-    private var frameCount = 0
     private var curW = 0
     private var curH = 0
     private var curDpi = 0
+
+    /** با چرخیدن گوشی (عمودی/افقی) بلافاصله اندازهٔ تصویر عوض می‌شود. */
+    private val rotationListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) {}
+        override fun onDisplayRemoved(displayId: Int) {}
+        override fun onDisplayChanged(displayId: Int) {
+            if (displayId == Display.DEFAULT_DISPLAY && display != null) checkSize()
+        }
+    }
 
     private var record: AudioRecord? = null
     private val audioQueues = CopyOnWriteArrayList<LinkedBlockingQueue<ByteArray>>()
@@ -173,6 +181,7 @@ class MirrorService : Service() {
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, handler
         )
         r.setOnImageAvailableListener({ rd -> onFrame(rd) }, handler)
+        (getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).registerDisplayListener(rotationListener, handler)
     }
 
     /** اگر جهت صفحه عوض شد، اندازهٔ ضبط هم عوض می‌شود. */
@@ -200,8 +209,6 @@ class MirrorService : Service() {
             val want = clients > 0 || latest == null || now - lastSnapReq < 5000
             if (!want || now - lastEnc < 66) return
             lastEnc = now
-            if (++frameCount % 40 == 0) checkSize()
-
             val p = img.planes[0]
             val bw = p.rowStride / p.pixelStride
             val full = Bitmap.createBitmap(bw, img.height, Bitmap.Config.ARGB_8888)
@@ -454,6 +461,7 @@ start();
         clients = 0
         synchronized(lock) { lock.notifyAll() }
         try { server?.close() } catch (_: Throwable) {}
+        try { (getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(rotationListener) } catch (_: Throwable) {}
         try { record?.stop() } catch (_: Throwable) {}
         try { record?.release() } catch (_: Throwable) {}
         record = null
