@@ -44,7 +44,7 @@ class HokmNet {
   String get myUid => _mesh.myUid;
   int _now() => DateTime.now().millisecondsSinceEpoch;
 
-  static String newCode() => '${1000 + Random().nextInt(9000)}';
+  static String newCode() => OfflineMeshService.instance.freshRoomCode();
 
   void open() {
     NearbyGameLink.instance.attach();
