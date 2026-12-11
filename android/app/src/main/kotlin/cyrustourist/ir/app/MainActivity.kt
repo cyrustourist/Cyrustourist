@@ -706,7 +706,7 @@ class MainActivity : FlutterActivity() {
                                             finish(false, "select_failed"); return
                                         }
                                     }
-                                    val connected = r.isSelected && !r.isConnecting && r.presentationDisplay != null
+                                    val connected = (mr.getSelectedRoute(type) == r) && !r.isConnecting && r.presentationDisplay != null
                                     if (connected) { finish(true, ""); return }
                                     if (System.currentTimeMillis() - t0 > timeout) {
                                         finish(false, if (r.isConnecting) "timeout" else "not_connected")
