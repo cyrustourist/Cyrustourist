@@ -50,7 +50,8 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;pad
 #lines{position:absolute;inset:0;pointer-events:none;z-index:1}
 .lt{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;font-weight:900;color:#ffd23c;text-shadow:0 2px 0 #7a3d0a,0 0 4px #3d1a00,0 0 10px rgba(255,190,60,.55);transition:transform .15s,left .35s,top .35s;z-index:2}
 .lt.s{background:radial-gradient(circle,rgba(255,226,122,.9),rgba(255,157,31,.75));color:#fff;transform:scale(1.14);text-shadow:0 2px 0 #9b4d08,0 0 6px #5a2d00;box-shadow:0 0 14px rgba(255,200,60,.8)}
-#sh{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:19%;height:19%;border:0;border-radius:50%;font-size:22px;background:radial-gradient(circle at 35% 30%,#ffe6a8,#c98a3c);box-shadow:0 3px 0 #7a4a14,inset 0 2px 0 rgba(255,255,255,.5);color:#5a2d00;cursor:pointer;z-index:3}
+#sh{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:19%;height:19%;border:0;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 28%,#8ff3e4,#14a3a8 55%,#07606c);box-shadow:0 3px 0 #04404a,0 0 0 3px #ffd77a,0 0 14px rgba(255,215,122,.55),inset 0 2px 0 rgba(255,255,255,.5);cursor:pointer;z-index:3}
+#sh svg{width:58%;height:58%;fill:#fff;filter:drop-shadow(0 1px 0 #04404a)}
 #sh:active{transform:translate(-50%,-48%)}
 .sb{position:absolute;bottom:14px;width:60px;height:60px;border:0;border-radius:18px;background:linear-gradient(#ffc15e,#e87a14);box-shadow:0 3px 0 #9b4d08,inset 0 2px 0 rgba(255,255,255,.4);color:#fff;font:inherit;font-size:12px;font-weight:900;line-height:1.25;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
 .sb:active{transform:translateY(2px);box-shadow:0 1px 0 #9b4d08}
@@ -112,7 +113,7 @@ input[type=range]{width:130px;accent-color:#ffc928}
   <div id="gridWrap"><div id="grid"></div></div>
   <div id="prev"><span id="pv"></span></div>
   <div id="bot">
-    <div id="wheel"><div id="plate"></div><svg id="lines"></svg><button id="sh" title="جابجا">🔀</button></div>
+    <div id="wheel"><div id="plate"></div><svg id="lines"></svg><button id="sh" title="جابجا"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></button></div>
     <button class="sb" id="pot" title="کلمات اضافی"><svg viewBox="0 0 32 32"><path d="M9 14h14l-1 11a4 4 0 0 1-4 3h-4a4 4 0 0 1-4-3z" fill="#b8742c"/><path d="M7 13h18v3H7z" fill="#8a4f16"/><path d="M12 13c0-4 2-6 4-6s4 2 4 6" fill="#d9964a"/><circle cx="16" cy="6" r="2" fill="#8a4f16"/><path d="M7 16c-3 0-3 5 0 5M25 16c3 0 3 5 0 5" stroke="#8a4f16" stroke-width="2" fill="none"/></svg><span id="pn">۰</span></button>
     <button class="sb" id="hint"><svg viewBox="0 0 32 32"><path d="M16 4a8 8 0 0 0-4 15v3h8v-3a8 8 0 0 0-4-15z" fill="#fff3a6"/><rect x="12" y="24" width="8" height="3" rx="1.5" fill="#fff"/></svg>راهنما<span id="hc">۱۵</span></button>
     <button class="sb" id="skip"><svg viewBox="0 0 32 32"><path d="M6 7h20v4H6zM6 14h20v4H6zM6 21h20v4H6z" fill="#fff"/></svg>مرحله‌ها</button>
@@ -312,12 +313,38 @@ function revealCells(list, hinted) {
 // ------------------------------------------------------------------ چرخ حروف (سینی مسی)
 let WS = 260;
 function plateSVG() {
-  let s = '<svg viewBox="0 0 200 200"><defs><radialGradient id="cp" cx=".5" cy=".38" r=".75"><stop offset="0" stop-color="#e6a06a"/><stop offset=".55" stop-color="#b8683a"/><stop offset="1" stop-color="#6a3216"/></radialGradient><radialGradient id="ci" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#8a4a28"/><stop offset="1" stop-color="#4a2210"/></radialGradient></defs>';
-  for (let k = 0; k < 28; k++) { const a = k / 28 * Math.PI * 2; s += `<circle cx="${(100 + Math.cos(a) * 93).toFixed(1)}" cy="${(100 + Math.sin(a) * 93).toFixed(1)}" r="7.4" fill="#8c4a26" stroke="#f0b27a" stroke-opacity=".5" stroke-width=".8"/>`; }
-  s += '<circle cx="100" cy="100" r="91" fill="url(#cp)" stroke="#f4c48e" stroke-opacity=".6" stroke-width="1.4"/><circle cx="100" cy="100" r="82" fill="url(#ci)" stroke="#f4c48e" stroke-opacity=".45" stroke-width="1.2"/><circle cx="100" cy="100" r="76" fill="none" stroke="#f4c48e" stroke-opacity=".3" stroke-dasharray="2 4"/>';
-  let p = ''; for (let k = 0; k < 8; k++) p += `<path d="M100 40 q10 14 0 30 q-10 -16 0 -30z" transform="rotate(${k * 45} 100 100)"/>`;
-  let st = ''; for (let k = 0; k < 16; k++) { const R = k % 2 ? 40 : 58, a = k / 16 * Math.PI * 2; st += (k ? 'L' : 'M') + (100 + Math.cos(a) * R).toFixed(1) + ' ' + (100 + Math.sin(a) * R).toFixed(1); }
-  s += `<g fill="none" stroke="#f4c48e" stroke-opacity=".38" stroke-width="1.3">${p}<path d="${st}Z"/><circle cx="100" cy="100" r="30"/></g><circle cx="100" cy="100" r="26" fill="#3a1a0a" opacity=".55"/></svg>`;
+  const G = '#ffd77a';
+  let s = '<svg viewBox="0 0 200 200"><defs>'
+    + '<radialGradient id="tq" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#5eead4"/><stop offset=".5" stop-color="#14a3a8"/><stop offset="1" stop-color="#075a6a"/></radialGradient>'
+    + '<radialGradient id="dk" cx=".5" cy=".4" r=".72"><stop offset="0" stop-color="#23468f"/><stop offset=".6" stop-color="#122a66"/><stop offset="1" stop-color="#0a173f"/></radialGradient>'
+    + '<radialGradient id="gl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>'
+    + '</defs>';
+  // حلقه‌ی بیرونی: ۲۴ گلبرگ فیروزه‌ای
+  for (let k = 0; k < 24; k++) {
+    const a = k / 24 * Math.PI * 2;
+    s += `<circle cx="${(100 + Math.cos(a) * 93).toFixed(1)}" cy="${(100 + Math.sin(a) * 93).toFixed(1)}" r="8" fill="url(#tq)" stroke="${G}" stroke-opacity=".75" stroke-width=".9"/>`;
+  }
+  s += `<circle cx="100" cy="100" r="91" fill="url(#tq)" stroke="${G}" stroke-width="1.6"/>`;
+  // نقش کاشی روی حلقه: لوزی‌های طلایی
+  for (let k = 0; k < 24; k++) {
+    s += `<path d="M100 14 l3.6 4 l-3.6 4 l-3.6 -4z" fill="${G}" fill-opacity=".7" transform="rotate(${k * 15} 100 100)"/>`;
+  }
+  s += `<circle cx="100" cy="100" r="82" fill="url(#dk)" stroke="${G}" stroke-width="1.8"/><circle cx="100" cy="100" r="78" fill="none" stroke="${G}" stroke-opacity=".4" stroke-dasharray="1.5 3.5"/>`;
+  // ستاره‌ی ۱۲پر (تصویر میانی): دو مربع و دو مثلث روی هم
+  let star = '';
+  for (let k = 0; k < 12; k++) {
+    const R = k % 2 ? 31 : 46, a = k / 12 * Math.PI * 2 - Math.PI / 2;
+    star += (k ? 'L' : 'M') + (100 + Math.cos(a) * R).toFixed(1) + ' ' + (100 + Math.sin(a) * R).toFixed(1);
+  }
+  let pet = '';
+  for (let k = 0; k < 12; k++) pet += `<path d="M100 56 q6 8 0 17 q-6 -9 0 -17z" transform="rotate(${k * 30} 100 100)"/>`;
+  s += `<circle cx="100" cy="100" r="50" fill="url(#gl)"/>`
+    + `<g fill="none" stroke="${G}" stroke-opacity=".55" stroke-width="1.2"><path d="${star}Z"/>${pet}<circle cx="100" cy="100" r="25"/></g>`;
+  // هلال و ستاره‌های کوچک بین حروف
+  for (let k = 0; k < 6; k++) {
+    s += `<g transform="rotate(${k * 60 + 30} 100 100)"><circle cx="100" cy="24" r="1.7" fill="${G}" fill-opacity=".8"/></g>`;
+  }
+  s += '<circle cx="100" cy="100" r="22" fill="#0a173f" opacity=".6"/></svg>';
   return s;
 }
 function shuffleOrder(first) {
