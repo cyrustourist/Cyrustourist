@@ -1019,9 +1019,35 @@ class OfflineMeshService extends ChangeNotifier {
     return null;
   }
 
+  /// کدهای اتاقی که اخیراً از گوشی‌های دیگر دیده شده: کد → آخرین زمان دیدن.
+  /// میزبان جدید کدی انتخاب می‌کند که در این فهرست نباشد، پس دو میزبان نزدیک هم کد یکسان نمی‌گیرند.
+  final Map<String, int> _roomSeen = <String, int>{};
+
+  void _noteRoomCode(Map<String, dynamic> m) {
+    final c = m['code'] ?? m['room'];
+    if (c == null) return;
+    final s = '$c';
+    if (!RegExp(r'^\d{4}$').hasMatch(s)) return;
+    _roomSeen[s] = DateTime.now().millisecondsSinceEpoch;
+    if (_roomSeen.length > 400) _roomSeen.remove(_roomSeen.keys.first);
+  }
+
+  /// کد چهار رقمی یکتا برای اتاق جدید (میزبان). کدی که در ۴۵ ثانیهٔ اخیر از گوشی دیگری دیده شده انتخاب نمی‌شود.
+  String freshRoomCode() {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _roomSeen.removeWhere((k, v) => now - v > 45000);
+    final r = Random.secure();
+    for (var i = 0; i < 200; i++) {
+      final c = '${1000 + r.nextInt(9000)}';
+      if (!_roomSeen.containsKey(c)) return c;
+    }
+    return '${1000 + r.nextInt(9000)}';
+  }
+
   void _onGamePayload(String from, Map<String, dynamic> m) {
     final gid = m['gid'];
     if (gid != null && !_markGameSeen('$gid')) return; // تکراری (از مسیر دیگر رسیده)
+    _noteRoomCode(m);
     final to = m['to'];
     // مثل قبل، هر پیام بازی به صفحه‌ی بازی داده می‌شود و خود بازی با فیلد 'to' فیلتر می‌کند
     // (اسم‌وفامیل پیام همگانی را با to='*' می‌فرستد؛ فیلتر کردن اینجا آن را از بین می‌برد).
