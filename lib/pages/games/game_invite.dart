@@ -28,6 +28,9 @@ class InviteStore extends ChangeNotifier {
   /// پاداش هر بار ارسال لینک و سقف روزانه (برای جلوگیری از سوءاستفاده)
   static const int rewardCoins = 100;
   static const int dailyCap = 5;
+  /// پاداش معرفی موفق دوست (فقط برای نمایش روی دکمه؛ پرداخت واقعی توسط سرور انجام می‌شود)
+  static const int referralCoins = 500;
+  static String get referralText => GameT.fa ? wFa(referralCoins) : '$referralCoins';
   static String get coinsText => GameT.fa ? wFa(rewardCoins) : '$rewardCoins';
   String friendCode = '';
 
@@ -250,7 +253,15 @@ class _InvitePageState extends State<InvitePage> {
                       style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg, padding: const EdgeInsets.symmetric(vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                       onPressed: st.loaded ? _share : null,
                       icon: const Icon(Icons.share_rounded),
-                      label: Text(st.rewardReady ? GameT.t('inv_btn_reward', {'c': InviteStore.coinsText}) : GameT.t('inv_btn'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                      label: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(GameT.fa ? '${InviteStore.coinsText}+${InviteStore.referralText} 👑' : '${InviteStore.rewardCoins}+${InviteStore.referralCoins} 👑', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18)),
+                          const SizedBox(height: 2),
+                          Text(GameT.fa ? '${InviteStore.coinsText} ارسال' : '${InviteStore.rewardCoins} send', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                          Text(GameT.fa ? '${InviteStore.referralText} کد معرف دوستان' : '${InviteStore.referralCoins} friend referral code', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
