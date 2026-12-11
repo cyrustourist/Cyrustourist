@@ -1,0 +1,103 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../pages/games/game_api.dart';
+
+/// نتیجهٔ دریافت هدیه‌ها: جمع سکه و فهرست هدیه‌ها.
+class GiftClaim {
+  const GiftClaim(this.coins, this.titles);
+  final int coins;
+  final List<String> titles;
+}
+
+/// کد معرف یکتا (Cyrus + عدد) و هدیه‌ها؛ همهٔ منطق و سکه‌ها سمت ورکر است.
+/// کد برای هر نصب خودکار ساخته می‌شود (حتی اگر کاربر شناسه، جیمیل یا شماره ثبت نکرده باشد)،
+/// چون به شناسهٔ تصادفی نصب (user_uid) و توکن دستگاه وصل است.
+class ReferralService extends ChangeNotifier {
+  ReferralService._();
+  static final ReferralService instance = ReferralService._();
+
+  static const String _k = 'cyrus_ref_v2';
+
+  String code = '';
+  String appliedCode = '';
+  int invited = 0;
+  int earned = 0;
+  int pending = 0;
+  int rewardInvitee = 500;
+  int rewardInviter = 500;
+  bool enabled = true;
+  bool loaded = false;
+
+  Future<void> _loadCache() async {
+    if (loaded) return;
+    try {
+      final p = await SharedPreferences.getInstance();
+      final raw = p.getString(_k);
+      if (raw != null) {
+        final m = jsonDecode(raw) as Map<String, dynamic>;
+        code = (m['code'] as String?) ?? '';
+        appliedCode = (m['applied'] as String?) ?? '';
+        invited = (m['invited'] as num?)?.toInt() ?? 0;
+        earned = (m['earned'] as num?)?.toInt() ?? 0;
+      }
+    } catch (_) {}
+    loaded = true;
+  }
+
+  Future<void> _save() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_k, jsonEncode(<String, dynamic>{'code': code, 'applied': appliedCode, 'invited': invited, 'earned': earned}));
+    } catch (_) {}
+  }
+
+  /// کش محلی را می‌خواند (برای نمایش فوری).
+  Future<void> init() => _loadCache();
+
+  /// کد و آمار را از ورکر می‌گیرد (اگر کد نبود می‌سازد). true = موفق.
+  Future<bool> refresh() async {
+    await _loadCache();
+    final j = await GameApi.get('/api/ref/me');
+    if (j == null || j['success'] != true) return false;
+    code = (j['code'] as String?) ?? code;
+    appliedCode = (j['applied_code'] as String?) ?? '';
+    invited = (j['invited'] as num?)?.toInt() ?? 0;
+    earned = (j['earned'] as num?)?.toInt() ?? 0;
+    pending = (j['pending'] as num?)?.toInt() ?? 0;
+    rewardInvitee = (j['reward_invitee'] as num?)?.toInt() ?? rewardInvitee;
+    rewardInviter = (j['reward_inviter'] as num?)?.toInt() ?? rewardInviter;
+    enabled = j['enabled'] != false;
+    await _save();
+    notifyListeners();
+    return true;
+  }
+
+  /// ثبت کد دوست. خروجی: ('', coins) موفق، وگرنه (پیام خطا، 0).
+  Future<(String, int)> apply(String input) async {
+    final j = await GameApi.post('/api/ref/apply', <String, dynamic>{'code': input.trim()});
+    if (j == null) return ('اتصال اینترنت لازم است؛ دوباره تلاش کن.', 0);
+    if (j['success'] != true) return ('${j['message'] ?? 'کد ثبت نشد.'}', 0);
+    GameWallet.instance.applyWallet(j['wallet']);
+    appliedCode = (j['applied_code'] as String?) ?? input.trim();
+    await _save();
+    notifyListeners();
+    return ('', (j['coins'] as num?)?.toInt() ?? 0);
+  }
+
+  /// همهٔ هدیه‌های منتظر (پاداش معرف + هدیهٔ مدیر) را دریافت می‌کند.
+  Future<GiftClaim?> claim() async {
+    final j = await GameApi.post('/api/ref/claim');
+    if (j == null || j['success'] != true) return null;
+    GameWallet.instance.applyWallet(j['wallet']);
+    final titles = <String>[];
+    for (final e in (j['claimed'] as List? ?? const <dynamic>[])) {
+      if (e is Map && '${e['title'] ?? ''}'.isNotEmpty) titles.add('${e['title']}');
+    }
+    pending = 0;
+    notifyListeners();
+    return GiftClaim((j['coins'] as num?)?.toInt() ?? 0, titles);
+  }
+}
