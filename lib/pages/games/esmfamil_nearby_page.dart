@@ -139,7 +139,7 @@ class _EsmFamilNearbyPageState extends State<EsmFamilNearbyPage> {
         if (stage == 'join') {
           final c = '${m['code']}';
           setState(() {
-            rooms[c] = _EfRoom(c, from, fromName, (m['cnt'] as num?)?.toInt() ?? 1, (m['cap'] as num?)?.toInt() ?? 4, DateTime.now().millisecondsSinceEpoch);
+            rooms[from] = _EfRoom(c, from, fromName, (m['cnt'] as num?)?.toInt() ?? 1, (m['cap'] as num?)?.toInt() ?? 4, DateTime.now().millisecondsSinceEpoch);
           });
         }
         break;
@@ -169,7 +169,7 @@ class _EsmFamilNearbyPageState extends State<EsmFamilNearbyPage> {
         }
         break;
       case 'ef_ros':
-        if (stage == 'join' && '${m['code']}' == code) {
+        if (stage == 'join' && '${m['code']}' == code && from == hostUid) {
           final l = (m['ids'] as List<dynamic>).map((e) => '$e').toList();
           final n = (m['names'] as List<dynamic>).map((e) => '$e').toList();
           if (l.contains(_mesh.myUid)) {
@@ -210,7 +210,7 @@ class _EsmFamilNearbyPageState extends State<EsmFamilNearbyPage> {
 
   void _createGame() {
     if (!_mesh.running) return;
-    code = '${1000 + _rnd.nextInt(9000)}';
+    code = OfflineMeshService.instance.freshRoomCode();
     isHost = true;
     joined = true;
     hostUid = _mesh.myUid;
