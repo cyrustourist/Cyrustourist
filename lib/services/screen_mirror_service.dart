@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import 'hotspot_service.dart';
+import 'lan_info.dart';
 
 /// یک نشست بازتاب فعال: آدرسی که مرورگر تلویزیون باید باز کند.
 class MirrorSession {
@@ -17,6 +17,14 @@ class MirrorSession {
 
   /// true یعنی صدای گوشی هم پخش می‌شود (اندروید ۱۰ به بالا + اجازهٔ میکروفون).
   final bool audio;
+
+  /// همین نشست با آدرسی از گوشی که تلویزیون [tvIp] به آن دسترسی دارد.
+  MirrorSession forTv(LanInfo lan, String? tvIp) {
+    final ip = lan.ipFor(tvIp);
+    final old = Uri.parse(url);
+    if (ip == null || ip == old.host) return this;
+    return MirrorSession(old.replace(host: ip).toString(), audio, address: 'http://$ip:${old.port}', code: code);
+  }
 }
 
 /// بازتاب واقعی صفحهٔ گوشی: MediaProjection ← سرور MJPEG داخل برنامه ← مرورگر تلویزیون.
@@ -53,7 +61,7 @@ class ScreenMirrorService {
       } catch (_) {}
     }
     if (st?['running'] != true) return (session: null, error: 'not_running');
-    final ip = await HotspotService.localIp();
+    final ip = (await LanInfo.read()).ipFor(null);
     if (ip == null) return (session: null, error: 'no_network');
     final addr = 'http://$ip:${st?['port']}';
     final s = MirrorSession('$addr/mirror?k=${st?['token']}', st?['audio'] == true, address: addr, code: '${st?['token']}');
