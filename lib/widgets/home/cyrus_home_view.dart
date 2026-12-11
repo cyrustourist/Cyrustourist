@@ -10,6 +10,7 @@ import '../../pages/groups/groups_hub_page.dart';
 import '../cyrus_ad_banner.dart';
 import '../stories/stories_bar.dart';
 import 'cyrus_home_style.dart';
+import 'games_key_icons.dart';
 
 /// ==========================================================
 /// Cyrus Tourist — نمای جدید صفحه اصلی (طرح HTML نسخه v7)
@@ -407,9 +408,8 @@ class _CyrusHomeViewState extends State<CyrusHomeView>
           ),
           const SizedBox(height: 12),
           // کلید «بازی و سرگرمی» (آفلاین و آنلاین)
-          _shortcutButton(
+          _gamesButton(
             s,
-            icon: Icons.sports_esports_rounded,
             label: HomeTexts.get(lang, 'shortcutGames'),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const GamesHubPage()),
@@ -467,6 +467,55 @@ class _CyrusHomeViewState extends State<CyrusHomeView>
                   ),
                 ),
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// کلید «بازی و سرگرمی»: متن وسط، و سمت راست آیکون‌های رنگی (دسته‌ی بازی، رادیو، تلویزیون).
+  Widget _gamesButton(
+    CyrusHomeStyle s, {
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          s.playTap();
+          onTap();
+        },
+        child: Container(
+          height: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(color: s.accent, width: 2),
+            gradient: LinearGradient(colors: s.cardGradient),
+          ),
+          child: Row(
+            textDirection: TextDirection.ltr,
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: s.titleColor,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    height: 1.25,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const GamesKeyIcons(),
             ],
           ),
         ),
