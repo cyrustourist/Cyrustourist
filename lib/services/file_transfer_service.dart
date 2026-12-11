@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:nearby_connections/nearby_connections.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'map_place_favorites_service.dart';
 import 'offline_mesh_service.dart';
 import 'user_profile_service.dart';
 
@@ -21,6 +22,13 @@ class TransferItem {
   String name = '';
   int size = 0;
   int done = 0;
+
+  /// گوشی مقصد/مبدأ این ردیف (برای ارسال به چند گوشی)
+  String peer = '';
+  String peerName = '';
+
+  /// تعداد مکان افزوده‌شده (برای فایل علاقه‌مندی‌ها)
+  int imported = 0;
 
   /// run | saving | done | failed
   String state = 'run';
@@ -85,6 +93,12 @@ class FileTransferService extends ChangeNotifier {
 
   static const String _serviceId = 'ir.cyrustourist.files';
 
+  /// تعداد گوشی‌های وصل‌شده
+  int get peerCount => _peers.length;
+
+  /// فرستنده تا قبل از اولین ارسال می‌تواند گوشی‌های دیگری هم اضافه کند
+  bool get canAddMore => stage == 'linked' && _mode == 'search' && !_sentOnce;
+
   /// idle | wait (دیده می‌شوم) | search (جستجو) | connecting | linked | lost
   String stage = 'idle';
 
@@ -98,6 +112,10 @@ class FileTransferService extends ChangeNotifier {
 
   String _mode = '';
   String _peerId = '';
+
+  /// همهٔ گوشی‌های وصل‌شده (برای ارسال به چند گوشی همزمان)
+  final Map<String, String> _peers = <String, String>{};
+  bool _sentOnce = false;
   final Map<String, String> _names = <String, String>{};
   final Map<int, TransferItem> _byPid = <int, TransferItem>{};
   final Map<int, String> _uris = <int, String>{};
@@ -141,6 +159,8 @@ class FileTransferService extends ChangeNotifier {
       await n.stopAllEndpoints();
     } catch (_) {}
     _peerId = '';
+    _peers.clear();
+    _sentOnce = false;
     pending = null;
     found.clear();
     _names.clear();
@@ -153,7 +173,7 @@ class FileTransferService extends ChangeNotifier {
     try {
       final ok = await Nearby().startAdvertising(
         myName,
-        Strategy.P2P_POINT_TO_POINT,
+        Strategy.P2P_CLUSTER,
         onConnectionInitiated: _onInit,
         onConnectionResult: _onResult,
         onDisconnected: _onDisc,
@@ -176,7 +196,7 @@ class FileTransferService extends ChangeNotifier {
     try {
       final ok = await Nearby().startDiscovery(
         myName,
-        Strategy.P2P_POINT_TO_POINT,
+        Strategy.P2P_CLUSTER,
         onEndpointFound: (id, name, serviceId) {
           found[id] = name;
           notifyListeners();
@@ -198,8 +218,9 @@ class FileTransferService extends ChangeNotifier {
   }
 
   Future<void> connectTo(String id) async {
-    if (stage != 'search') return;
-    stage = 'connecting';
+    final adding = stage == 'linked' && canAddMore;
+    if (stage != 'search' && !adding) return;
+    if (!adding) stage = 'connecting';
     notifyListeners();
     try {
       await Nearby().requestConnection(
@@ -210,7 +231,7 @@ class FileTransferService extends ChangeNotifier {
         onDisconnected: _onDisc,
       );
     } catch (e) {
-      stage = 'search';
+      if (!adding) stage = 'search';
       error = 'failed';
       notifyListeners();
     }
@@ -260,36 +281,56 @@ class FileTransferService extends ChangeNotifier {
   void _onResult(String id, Status s) {
     if (s == Status.CONNECTED) {
       _peerId = id;
-      peerName = _names[id] ?? '';
+      _peers[id] = _names[id] ?? '';
+      found.remove(id);
+      peerName = _peers.values.where((n) => n.isNotEmpty).join('، ');
       stage = 'linked';
       error = '';
       notifyListeners();
       _afterLinked();
     } else {
       pending = null;
-      stage = _mode == 'search' ? 'search' : 'wait';
+      // اگر قبلاً گوشی دیگری وصل است، جلسه سر جایش می‌ماند
+      if (_peers.isEmpty) stage = _mode == 'search' ? 'search' : 'wait';
       error = 'rejected';
       notifyListeners();
     }
   }
 
   /// بعد از وصل شدن، تبلیغ و جستجو خاموش می‌شود تا پهنای باند برای انتقال آزاد بماند.
+  /// فرستنده تا اولین ارسال جستجو را باز نگه می‌دارد تا بتواند گوشی‌های بیشتری اضافه کند.
   Future<void> _afterLinked() async {
     try {
       await Nearby().stopAdvertising();
     } catch (_) {}
+    if (_mode == 'search') return;
+    try {
+      await Nearby().stopDiscovery();
+    } catch (_) {}
+  }
+
+  Future<void> _closeDiscovery() async {
+    if (_sentOnce) return;
+    _sentOnce = true;
+    found.clear();
     try {
       await Nearby().stopDiscovery();
     } catch (_) {}
   }
 
   void _onDisc(String id) {
-    if (id != _peerId) return;
-    _peerId = '';
+    if (!_peers.containsKey(id) && id != _peerId) return;
+    _peers.remove(id);
     for (final it in items) {
-      if (it.state == 'run') it.state = 'failed';
+      if (it.state == 'run' && (it.peer.isEmpty || it.peer == id)) it.state = 'failed';
     }
-    stage = 'lost';
+    if (_peers.isEmpty) {
+      _peerId = '';
+      stage = 'lost';
+    } else {
+      _peerId = _peers.keys.first;
+      peerName = _peers.values.where((n) => n.isNotEmpty).join('، ');
+    }
     notifyListeners();
   }
 
@@ -386,6 +427,18 @@ class FileTransferService extends ChangeNotifier {
       await (Nearby() as dynamic).copyFileAndDeleteOriginal(uri, tmpPath);
       if (!await File(tmpPath).exists()) throw StateError('copy failed');
       final name = it.name.isEmpty ? 'file_$pid' : it.name;
+      if (name.toLowerCase().endsWith('.cyrusplaces')) {
+        final n = await _importPlaces(tmpPath);
+        it.state = n >= 0 ? 'done' : 'failed';
+        it.saved = 'places';
+        it.imported = n < 0 ? 0 : n;
+        it.done = it.size;
+        try {
+          await File(tmpPath).delete();
+        } catch (_) {}
+        notifyListeners();
+        return;
+      }
       final kind = await _filesChannel.invokeMethod<String>('saveFile', <String, dynamic>{
         'path': tmpPath,
         'name': name,
@@ -412,26 +465,62 @@ class FileTransferService extends ChangeNotifier {
 
   /// ارسال یک فایل به گوشی مقابل (بدون فشرده‌سازی)
   Future<bool> sendFile(String path, String name, int size) async {
-    if (stage != 'linked' || _peerId.isEmpty) return false;
+    if (stage != 'linked' || _peers.isEmpty) return false;
+    await _closeDiscovery();
+    var any = false;
+    for (final e in _peers.entries.toList()) {
+      try {
+        final int pid = await Nearby().sendFilePayload(e.key, path) as int;
+        final it = _ensure(pid, true);
+        it.name = name;
+        it.size = size;
+        it.peer = e.key;
+        it.peerName = e.value;
+        final meta = jsonEncode(<String, dynamic>{'k': 'file', 'pid': pid, 'name': name, 'size': size});
+        await Nearby().sendBytesPayload(e.key, Uint8List.fromList(utf8.encode(meta)));
+        any = true;
+      } catch (err) {
+        debugPrint('FileTransfer send: ${err.runtimeType}');
+      }
+    }
+    notifyListeners();
+    return any;
+  }
+
+  /// خواندن فایل علاقه‌مندی‌های دریافتی و ادغام آن؛ -1 یعنی فایل خراب بود
+  Future<int> _importPlaces(String path) async {
     try {
-      final int pid = await Nearby().sendFilePayload(_peerId, path) as int;
-      final it = _ensure(pid, true);
-      it.name = name;
-      it.size = size;
-      final meta = jsonEncode(<String, dynamic>{'k': 'file', 'pid': pid, 'name': name, 'size': size});
-      await Nearby().sendBytesPayload(_peerId, Uint8List.fromList(utf8.encode(meta)));
-      notifyListeners();
-      return true;
+      final j = jsonDecode(await File(path).readAsString());
+      if (j is Map && j['places'] is List) {
+        return await MapPlaceFavoritesService().mergeFromJson(j['places'] as List<dynamic>);
+      }
     } catch (e) {
-      debugPrint('FileTransfer send: ${e.runtimeType}');
-      return false;
+      debugPrint('FileTransfer places: ${e.runtimeType}');
+    }
+    return -1;
+  }
+
+  /// ارسال علاقه‌مندی‌های نقشه به گوشی(های) مقابل. خروجی: null = موفق، یا link | empty | fail
+  Future<String?> sendFavorites() async {
+    if (stage != 'linked' || _peers.isEmpty) return 'link';
+    try {
+      final favs = await MapPlaceFavoritesService().loadFavorites();
+      if (favs.isEmpty) return 'empty';
+      final tmp = await getTemporaryDirectory();
+      final f = File('${tmp.path}/cyrus-places.cyrusplaces');
+      await f.writeAsString(jsonEncode(<String, dynamic>{'v': 1, 'places': favs.map((p) => p.toJson()).toList()}));
+      final ok = await sendFile(f.path, 'cyrus-places.cyrusplaces', await f.length());
+      return ok ? null : 'fail';
+    } catch (e) {
+      debugPrint('FileTransfer favorites: ${e.runtimeType}');
+      return 'fail';
     }
   }
 
   /// ارسال خود برنامه (APK نسخهٔ نصب‌شدهٔ همین گوشی) به گوشی مقابل.
   /// خروجی: null = موفق، یا کد خطا: link | split | fail
   Future<String?> sendAppApk() async {
-    if (stage != 'linked' || _peerId.isEmpty) return 'link';
+    if (stage != 'linked' || _peers.isEmpty) return 'link';
     try {
       final r = await _filesChannel.invokeMethod<Map<dynamic, dynamic>>('appApk');
       if (r == null) return 'fail';
