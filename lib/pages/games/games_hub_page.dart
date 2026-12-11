@@ -21,6 +21,7 @@ import 'iran_quiz_page.dart';
 import 'word_trip_page.dart';
 import 'html_coin_game_page.dart';
 import 'pool_icon.dart';
+import 'word_wheel_icon.dart';
 import 'iran_puzzle_page.dart';
 import 'mines_page.dart';
 import 'mini_games_page.dart';
@@ -897,7 +898,7 @@ class _GamesHubPageState extends State<GamesHubPage> {
                     _gameCard('🟦', GameT.fa ? 'بلاک‌پازل' : 'Block Puzzle', () => _push(const MiniGamesPage(initial: 1))),
                     _gameCard('🏒⛳', GameT.fa ? 'مسابقات گروهی آفلاین' : 'Offline Group Matches', () => _push(const GgHubPage())),
                     _gameCard('🗺️', GameT.fa ? 'ایران‌شناسی' : 'Know Iran', () => _push(const IranQuizPage())),
-                    _gameCard('🔤', GameT.fa ? 'کلمه‌گردی' : 'Word Trip', () => _push(const WordTripPage())),
+                    _gameCard('🔤', GameT.fa ? 'کلمه‌گردی' : 'Word Trip', () => _push(const WordTripPage()), icon: const WordWheelIcon()),
                     _gameCard('🧩', GameT.fa ? 'پازل ایران‌گردی' : 'Iran Jigsaw', () => _push(const IranPuzzlePage())),
                     _gameCard('🔢', GameT.fa ? 'سودوکو' : 'Sudoku', () => _push(const HtmlCoinGamePage(asset: 'assets/games/sudoku.html', titleFa: 'سودوکو', titleEn: 'Sudoku', prefKey: 'sd', bg: Color(0xFF1B2A4A), barColor: Color(0xFF26396B)))),
                     _gameCard('💎', GameT.fa ? 'گنج معبد' : 'Temple Gems', () => _push(const HtmlCoinGamePage(asset: 'assets/games/jewels.html', titleFa: 'گنج معبد', titleEn: 'Temple Gems', prefKey: 'jw', bg: Color(0xFF1D1209), barColor: Color(0xFF3A2512)))),
