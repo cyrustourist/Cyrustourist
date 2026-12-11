@@ -4141,7 +4141,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
           // اتاقِ در حال بازی فقط به اعضای خودش نشان داده می‌شود
           if (back && !((m['ids'] is List) && (m['ids'] as List<dynamic>).any((e) => '$e' == _mesh.myUid))) break;
           setState(() {
-            rooms[c] = _OpenRoom(c, from, fromName, (m['cnt'] as num?)?.toInt() ?? 1, DateTime.now().millisecondsSinceEpoch, back: back);
+            rooms[from] = _OpenRoom(c, from, fromName, (m['cnt'] as num?)?.toInt() ?? 1, DateTime.now().millisecondsSinceEpoch, back: back);
           });
         }
         break;
@@ -4184,7 +4184,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         }
         break;
       case 'lu_ros':
-        if (stage == 'join' && '${m['code']}' == code) {
+        if (stage == 'join' && '${m['code']}' == code && from == hostUid) {
           final l = (m['ids'] as List<dynamic>).map((e) => '$e').toList();
           final n = (m['names'] as List<dynamic>).map((e) => '$e').toList();
           if (l.contains(_mesh.myUid)) {
@@ -4202,7 +4202,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         }
         break;
       case 'lu_s':
-        if (!isHost && '${m['code']}' == code && (stage == 'join' || stage == 'play')) _applySnap(m);
+        if (!isHost && from == hostUid && '${m['code']}' == code && (stage == 'join' || stage == 'play')) _applySnap(m);
         break;
       case 'lu_rm':
         if (isHost && stage == 'play' && toMe && '${m['code']}' == code && ids.contains(from) && winner >= 0) {
@@ -4354,7 +4354,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
 
   void _createGame() {
     if (!_mesh.running) return;
-    code = '${1000 + _rnd.nextInt(9000)}';
+    code = OfflineMeshService.instance.freshRoomCode();
     isHost = true;
     joined = true;
     ids
@@ -5078,7 +5078,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
           // اتاقِ در حال بازی فقط به اعضای خودش نشان داده می‌شود
           if (back && !((m['ids'] is List) && (m['ids'] as List<dynamic>).any((e) => '$e' == _mesh.myUid))) break;
           setState(() {
-            rooms[c] = _OpenRoom(c, from, fromName, (m['cnt'] as num?)?.toInt() ?? 1, DateTime.now().millisecondsSinceEpoch, back: back);
+            rooms[from] = _OpenRoom(c, from, fromName, (m['cnt'] as num?)?.toInt() ?? 1, DateTime.now().millisecondsSinceEpoch, back: back);
           });
         }
         break;
@@ -5121,7 +5121,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
         }
         break;
       case 'sl_ros':
-        if (stage == 'join' && '${m['code']}' == code) {
+        if (stage == 'join' && '${m['code']}' == code && from == hostUid) {
           final l = (m['ids'] as List<dynamic>).map((e) => '$e').toList();
           final n = (m['names'] as List<dynamic>).map((e) => '$e').toList();
           if (l.contains(_mesh.myUid)) {
@@ -5139,7 +5139,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
         }
         break;
       case 'sl_s':
-        if (!isHost && '${m['code']}' == code && (stage == 'join' || stage == 'play')) _applySnap(m);
+        if (!isHost && from == hostUid && '${m['code']}' == code && (stage == 'join' || stage == 'play')) _applySnap(m);
         break;
       case 'sl_rm':
         if (isHost && stage == 'play' && toMe && '${m['code']}' == code && ids.contains(from) && winner >= 0) {
@@ -5287,7 +5287,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
 
   void _createGame() {
     if (!_mesh.running) return;
-    code = '${1000 + _rnd.nextInt(9000)}';
+    code = OfflineMeshService.instance.freshRoomCode();
     isHost = true;
     joined = true;
     ids
@@ -6025,7 +6025,7 @@ class _SnakesNearbyPageState extends State<SnakesNearbyPage> {
       case 'sn_open':
         if (stage == 'join') {
           final c = '${m['code']}';
-          setState(() => rooms[c] = _SnRoom(c, from, '${m['n']}', DateTime.now().millisecondsSinceEpoch));
+          setState(() => rooms[from] = _SnRoom(c, from, '${m['n']}', DateTime.now().millisecondsSinceEpoch));
         }
         break;
       case 'sn_join':
@@ -6115,7 +6115,7 @@ class _SnakesNearbyPageState extends State<SnakesNearbyPage> {
 
   void _createRoom() {
     if (!_mesh.running) return;
-    code = '${1000 + _rnd.nextInt(9000)}';
+    code = OfflineMeshService.instance.freshRoomCode();
     isHost = true;
     started = false;
     setState(() => stage = 'host');
