@@ -42,136 +42,6 @@ import java.io.ByteArrayOutputStream
  *  - cyrus/image   : فشرده‌ساز عکس استوری (JPEG، کاهش اندازه و کیفیت تا رسیدن به حجم هدف)
  */
 class MainActivity : FlutterActivity() {
-    /** جستجوی کوتاه Wi‑Fi Direct؛ فقط دستگاه‌های نمایشگر برمی‌گردند و جستجو در پایان متوقف می‌شود. */
-    @android.annotation.SuppressLint("MissingPermission")
-    private fun scanP2pTvs(ms: Long, result: MethodChannel.Result) {
-        val found = LinkedHashSet<String>()
-        try {
-            val mgr = applicationContext.getSystemService(Context.WIFI_P2P_SERVICE) as? android.net.wifi.p2p.WifiP2pManager
-            val ch = mgr?.initialize(this, mainLooper, null)
-            if (mgr == null || ch == null) {
-                result.success(ArrayList<String>())
-                return
-            }
-            val h = android.os.Handler(android.os.Looper.getMainLooper())
-            val peers = android.net.wifi.p2p.WifiP2pManager.PeerListListener { list ->
-                for (d in list.deviceList) {
-                    var tv = d.primaryDeviceType?.startsWith("7-") == true
-                    if (Build.VERSION.SDK_INT >= 30) {
-                        val w = d.wfdInfo
-                        if (w != null && w.isEnabled && w.deviceType != android.net.wifi.p2p.WifiP2pWfdInfo.DEVICE_TYPE_WFD_SOURCE) tv = true
-                    }
-                    if (tv && d.deviceName.isNotBlank()) found.add(d.deviceName)
-                }
-            }
-            val poll = object : Runnable {
-                override fun run() {
-                    try { mgr.requestPeers(ch, peers) } catch (_: Throwable) {}
-                    h.postDelayed(this, 1500)
-                }
-            }
-            mgr.discoverPeers(ch, object : android.net.wifi.p2p.WifiP2pManager.ActionListener {
-                override fun onSuccess() {}
-                override fun onFailure(reason: Int) {}
-            })
-            h.postDelayed(poll, 1500)
-            h.postDelayed({
-                h.removeCallbacks(poll)
-                try { mgr.stopPeerDiscovery(ch, null) } catch (_: Throwable) {}
-                if (Build.VERSION.SDK_INT >= 27) try { ch.close() } catch (_: Throwable) {}
-                result.success(ArrayList(found))
-            }, ms)
-        } catch (_: Throwable) {
-            result.success(ArrayList(found))
-        }
-    }
-
-
-
-    // ------------------------------------------------------------------ اتصال Miracast با یک کلیک
-    // اندروید به برنامه‌های عادی اجازهٔ شروع مستقیم Wi‑Fi Display را نمی‌دهد (مجوز سیستمی لازم است)،
-    // پس اول از راه MediaRouter تلاش می‌کنیم؛ اگر سیستم نپذیرفت، "denied" برمی‌گردد و برنامه
-    // مستقیم صفحهٔ Cast را باز می‌کند.
-
-    private fun miracastRouteByName(mr: android.media.MediaRouter, name: String): android.media.MediaRouter.RouteInfo? {
-        val type = android.media.MediaRouter.ROUTE_TYPE_LIVE_VIDEO
-        val def = mr.defaultRoute
-        for (n in 0 until mr.routeCount) {
-            val r = mr.getRouteAt(n)
-            if (r == def || (r.supportedTypes and type) == 0) continue
-            val nm = try { r.getName(this)?.toString() } catch (_: Throwable) { null } ?: continue
-            if (nm.trim().equals(name.trim(), ignoreCase = true)) return r
-        }
-        return null
-    }
-
-    /** نام نمایشگر بی‌سیمی که همین الان وصل است؛ خالی یعنی وصل نیست. */
-    private fun miracastConnectedName(): String {
-        return try {
-            val mr = getSystemService(Context.MEDIA_ROUTER_SERVICE) as android.media.MediaRouter
-            val type = android.media.MediaRouter.ROUTE_TYPE_LIVE_VIDEO
-            val sel = mr.getSelectedRoute(type)
-            if (sel == null || sel == mr.defaultRoute || (sel.supportedTypes and type) == 0) ""
-            else if (sel.isConnecting) ""
-            else sel.getName(this)?.toString() ?: ""
-        } catch (_: Throwable) { "" }
-    }
-
-    /** نتیجه: connected | denied | notfound | failed */
-    private fun connectMiracast(name: String, result: MethodChannel.Result) {
-        val h = android.os.Handler(android.os.Looper.getMainLooper())
-        var replied = false
-        val mr = try { getSystemService(Context.MEDIA_ROUTER_SERVICE) as android.media.MediaRouter } catch (_: Throwable) { null }
-        if (mr == null) { result.success("failed"); return }
-        val type = android.media.MediaRouter.ROUTE_TYPE_LIVE_VIDEO
-        val cb = object : android.media.MediaRouter.SimpleCallback() {}
-        try {
-            mr.addCallback(type, cb, android.media.MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN)
-        } catch (_: Throwable) { result.success("failed"); return }
-        fun finish(r: String) {
-            if (replied) return
-            replied = true
-            try { mr.removeCallback(cb) } catch (_: Throwable) {}
-            result.success(r)
-        }
-        var tries = 0
-        var selected: android.media.MediaRouter.RouteInfo? = null
-        val poll = object : Runnable {
-            override fun run() {
-                if (replied) return
-                tries++
-                try {
-                    if (selected == null) {
-                        val t = miracastRouteByName(mr, name)
-                        if (t == null) {
-                            if (tries < 8) h.postDelayed(this, 1000) else finish("notfound")
-                            return
-                        }
-                        try { mr.selectRoute(type, t) } catch (_: Throwable) { finish("denied"); return }
-                        selected = t
-                        tries = 0
-                        h.postDelayed(this, 1000)
-                        return
-                    }
-                    val sel = mr.getSelectedRoute(type)
-                    if (sel !== selected) { finish("denied"); return }
-                    if (!sel.isConnecting && miracastConnectedName().isNotEmpty()) { finish("connected"); return }
-                    if (tries < 15) h.postDelayed(this, 1000) else finish("failed")
-                } catch (_: Throwable) {
-                    finish("failed")
-                }
-            }
-        }
-        h.post(poll)
-    }
-
-    private fun disconnectMiracast(): Boolean {
-        return try {
-            val mr = getSystemService(Context.MEDIA_ROUTER_SERVICE) as android.media.MediaRouter
-            mr.selectRoute(android.media.MediaRouter.ROUTE_TYPE_LIVE_VIDEO, mr.defaultRoute)
-            miracastConnectedName().isEmpty()
-        } catch (_: Throwable) { false }
-    }
 
     private var sensorListener: SensorEventListener? = null
     private var callAudio: CallAudio? = null
@@ -781,40 +651,90 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                // اتصال مستقیم به تلویزیون Miracast از طرف خود برنامه (MediaRouter سیستم).
+                // بعضی گوشی‌ها اجازه نمی‌دهند (SecurityException)؛ آن‌وقت ok=false برمی‌گردد
+                // و برنامه خودکار به بازتاب نرم‌افزاری (وای‌فای/هات‌اسپات) می‌رود.
+                "connectMiracast" -> {
+                    val want = (call.argument<String>("name") ?: "").trim()
+                    val timeout = (call.argument<Int>("ms") ?: 20000).toLong()
+                    val out = HashMap<String, Any>()
+                    var replied = false
+                    fun reply(ok: Boolean, err: String) {
+                        if (replied) return
+                        replied = true
+                        out["ok"] = ok
+                        out["error"] = err
+                        result.success(out)
+                    }
+                    try {
+                        val mr = getSystemService(Context.MEDIA_ROUTER_SERVICE) as android.media.MediaRouter
+                        val type = android.media.MediaRouter.ROUTE_TYPE_LIVE_VIDEO
+                        val cb = object : android.media.MediaRouter.SimpleCallback() {}
+                        mr.addCallback(type, cb, android.media.MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN)
+                        val h = android.os.Handler(mainLooper)
+                        val t0 = System.currentTimeMillis()
+                        var selected = false
+                        fun findRoute(): android.media.MediaRouter.RouteInfo? {
+                            val def = mr.getDefaultRoute()
+                            for (n in 0 until mr.routeCount) {
+                                val r = mr.getRouteAt(n)
+                                if (r == def || (r.supportedTypes and type) == 0) continue
+                                val nm = r.getName(this@MainActivity)?.toString() ?: continue
+                                if (nm == want) return r
+                            }
+                            return null
+                        }
+                        fun finish(ok: Boolean, err: String) {
+                            try { mr.removeCallback(cb) } catch (e: Throwable) {}
+                            reply(ok, err)
+                        }
+                        val tick = object : Runnable {
+                            override fun run() {
+                                try {
+                                    val r = findRoute()
+                                    if (r == null) {
+                                        if (System.currentTimeMillis() - t0 > timeout) finish(false, "not_found") else h.postDelayed(this, 700)
+                                        return
+                                    }
+                                    if (!selected) {
+                                        selected = true
+                                        try {
+                                            mr.selectRoute(type, r)
+                                        } catch (e: SecurityException) {
+                                            finish(false, "permission"); return
+                                        } catch (e: Throwable) {
+                                            finish(false, "select_failed"); return
+                                        }
+                                    }
+                                    val connected = r.isSelected && !r.isConnecting && r.presentationDisplay != null
+                                    if (connected) { finish(true, ""); return }
+                                    if (System.currentTimeMillis() - t0 > timeout) {
+                                        finish(false, if (r.isConnecting) "timeout" else "not_connected")
+                                    } else h.postDelayed(this, 700)
+                                } catch (e: Throwable) {
+                                    finish(false, "error")
+                                }
+                            }
+                        }
+                        h.post(tick)
+                    } catch (e: Throwable) {
+                        reply(false, "unsupported")
+                    }
+                }
+
+                "disconnectMiracast" -> {
+                    try {
+                        val mr = getSystemService(Context.MEDIA_ROUTER_SERVICE) as android.media.MediaRouter
+                        mr.selectRoute(android.media.MediaRouter.ROUTE_TYPE_LIVE_VIDEO, mr.getDefaultRoute())
+                    } catch (e: Throwable) {}
+                    result.success(true)
+                }
+
                 // وضعیت وای‌فای گوشی: وصل‌بودن و باند (۲٫۴ یا ۵ گیگاهرتز)
                 // Miracast به Wi‑Fi Direct نیاز دارد؛ اگر گوشی آن را ندارد، میرکست ندارد.
                 "wifiDirect" -> {
                     result.success(packageManager.hasSystemFeature("android.hardware.wifi.direct"))
                 }
-
-                // باز کردن تنظیمات وای‌فای یا هات‌اسپات (کاربر خودش روشن می‌کند و برمی‌گردد)
-                "openNetwork" -> {
-                    val list = ArrayList<Intent>()
-                    if (call.argument<String>("what") == "hotspot") {
-                        list.add(Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings"))
-                        list.add(Intent(Settings.ACTION_WIRELESS_SETTINGS))
-                    } else {
-                        if (Build.VERSION.SDK_INT >= 29) list.add(Intent(Settings.Panel.ACTION_WIFI))
-                        list.add(Intent(Settings.ACTION_WIFI_SETTINGS))
-                    }
-                    var opened = false
-                    for (i in list) {
-                        try {
-                            startActivity(i)
-                            opened = true
-                            break
-                        } catch (_: Throwable) {}
-                    }
-                    result.success(opened)
-                }
-
-                // نام تلویزیون‌هایی که Screen Share / Miracast آن‌ها روشن است (فقط وقتی کاربر «جستجو» را بزند)
-                "scanP2p" -> scanP2pTvs((call.argument<Int>("ms") ?: 10000).toLong(), result)
-
-                // اتصال Miracast با یک کلیک روی نام تلویزیون
-                "connectMiracast" -> connectMiracast(call.argument<String>("name") ?: "", result)
-                "miracastState" -> result.success(miracastConnectedName())
-                "disconnectMiracast" -> result.success(disconnectMiracast())
 
                 "wifiInfo" -> {
                     val m = HashMap<String, Any>()
