@@ -211,6 +211,8 @@ class CallSession extends ChangeNotifier {
 
   // پاسخ /api/call/config (ICE + کلیدهای پنل) با کش ۶۰ ثانیه‌ای: «بررسی کلید» و «گرفتن ICE» یک درخواست مشترک دارند.
   static Map<String, dynamic>? _cfg;
+  /// بیشترین زمان انتظار برای برقراری اتصال بعد از جواب (ثانیه)؛ از پنل ادمین می‌آید
+  static int _connectSeconds = 90;
   static DateTime? _cfgAt;
   static Future<Map<String, dynamic>?>? _cfgInflight;
 
@@ -227,6 +229,11 @@ class CallSession extends ChangeNotifier {
         if (j != null) {
           _cfg = j;
           _cfgAt = DateTime.now();
+          final feat = j['features'];
+          if (feat is Map) {
+            final cs = int.tryParse('${feat['connect_seconds']}');
+            if (cs != null) _connectSeconds = cs.clamp(30, 160).toInt();
+          }
           final list = j['ice_servers'];
           if (list is List && list.isNotEmpty) {
             _iceCache = list.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
@@ -280,7 +287,7 @@ class CallSession extends ChangeNotifier {
       return await nav.getUserMedia({
         'audio': true,
         'video': {
-          'mandatory': {'minWidth': '960', 'minHeight': '540', 'minFrameRate': '24'},
+          'mandatory': {'minWidth': '640', 'minHeight': '480', 'minFrameRate': '15'},
           'facingMode': 'user',
           'optional': [],
         },
@@ -432,6 +439,7 @@ class CallSession extends ChangeNotifier {
             });
             if (isVideo) {
               unawaited(_tuneVideoSender());
+              _autoTimer ??= Timer.periodic(const Duration(seconds: 5), (_) => unawaited(_autoProbe()));
               // مسیر انتخاب‌شده ممکن است چند ثانیه بعد از رله به مستقیم عوض شود
               Future<void>.delayed(const Duration(seconds: 8), () {
                 if (!_closed) unawaited(_tuneVideoSender());
@@ -466,8 +474,13 @@ class CallSession extends ChangeNotifier {
               });
             }
             _startRenego();
+          } else if (!_everConnected && (_connectTimeout?.isActive ?? false) && callId != null) {
+            // تا تمام نشدن زمان انتظار، با ICE restart دوباره تلاش می‌کنیم
+            statusText = 'در حال تلاش دوباره برای اتصال…';
+            notifyListeners();
+            _startRenego();
           } else {
-            _finish('اتصال برقرار نشد. ممکن است شبکه اجازهٔ ارتباط مستقیم ندهد.', notifyServer: true);
+            _finish(_connectFailText(), notifyServer: true);
           }
           break;
         default:
@@ -532,7 +545,13 @@ class CallSession extends ChangeNotifier {
           unawaited(_tuneVideoSender());
         }
       } else if (t.startsWith('q:')) {
-        _peerQuality = t.substring(2);
+        final nq = t.substring(2);
+        if (nq == 'auto' && _peerQuality != 'auto') {
+          _autoIdx = 2; // خودکار همیشه از ۴۸۰ شروع می‌کند
+          _autoGood = 0;
+          _autoNeed = 2;
+        }
+        _peerQuality = nq;
         unawaited(_tuneVideoSender());
       } else if (t.startsWith('weak:')) {
         _peerWeak = t.endsWith('1');
@@ -590,10 +609,11 @@ class CallSession extends ChangeNotifier {
   // ------------------------------------------------------------------
   static const List<int> _tierH = [240, 360, 480, 540, 720];
   static const List<int> _tierKbps = [150, 300, 450, 550, 900];
-  static const List<String> qualityModes = ['auto', '240', '360', '480', '540', '720'];
+  // ۴۸۰ پیش‌فرض است؛ «auto» همان «خودکار هوشمند» (از ۴۸۰ شروع می‌کند و با آمار شبکه بالا/پایین می‌رود)
+  static const List<String> qualityModes = ['480', 'auto', '240', '360', '540', '720'];
 
   /// کیفیتی که من می‌خواهم دریافت کنم: 'auto' یا یکی از ارتفاع‌های بالا (برای طرف مقابل ارسال می‌شود)
-  String qualityMode = 'auto';
+  String qualityMode = '480';
 
   /// گوشی ضعیف: سقف ۵۴۰p و فریم کمتر (برای طرف مقابل هم ارسال می‌شود)
   bool weakDevice = false;
@@ -603,10 +623,21 @@ class CallSession extends ChangeNotifier {
 
   double _myViewArea = 1.0; // سهم قاب تصویر مقابل از صفحهٔ من
   double _peerViewArea = 1.0; // سهم قابی که طرف مقابل به تصویر من می‌دهد
-  String _peerQuality = 'auto';
+  String _peerQuality = '480';
   bool _peerWeak = false;
   bool _tuning = false;
   bool _tuneAgain = false;
+
+  // خودکار هوشمند: از پلهٔ ۴۸۰ شروع می‌شود؛ بعد چند نمونهٔ خوبِ پشت‌سرهم یک پله بالا، و افت کیفیت شبکه فوری یک پله پایین
+  int _autoIdx = 2;
+  int _effIdx = 2; // آخرین پله‌ای که واقعاً اعمال شد
+  int _autoGood = 0;
+  int _autoNeed = 2; // تعداد نمونهٔ خوب (هر ۵ ثانیه) برای رفتن به پلهٔ بالاتر
+  bool _probeBusy = false;
+  Timer? _autoTimer;
+
+  /// وقتی اتصال برقرار نشد و دلیلش شبکه بود، صفحه پیام را بیشتر نشان می‌دهد
+  bool connectFailed = false;
 
   /// صفحه سهم قاب تصویر مقابل را (۰ تا ۱) اعلام می‌کند؛ طرف مقابل رزولوشن ارسال را با آن تنظیم می‌کند.
   void setViewArea(double area) {
@@ -659,7 +690,8 @@ class CallSession extends ChangeNotifier {
       int idx;
       if (_peerQuality == 'auto') {
         final a = _peerViewArea;
-        idx = a <= 0.32 ? 0 : (a <= 0.55 ? 1 : (a <= 0.80 ? 3 : 4));
+        final areaCap = a <= 0.32 ? 0 : (a <= 0.55 ? 1 : (a <= 0.80 ? 3 : 4));
+        idx = math.min(_autoIdx, areaCap);
         if (anyWeak) idx -= 1;
       } else {
         idx = _tierH.indexOf(int.tryParse(_peerQuality) ?? 720);
@@ -669,6 +701,7 @@ class CallSession extends ChangeNotifier {
       if (kind == 'relay') idx = math.min(idx, 2); // مسیر رله: سهمیهٔ سرور نسوزد
       if (kind == 'unknown') idx = math.min(idx, 3);
       idx = math.max(idx, 0);
+      _effIdx = idx;
 
       final targetH = _tierH[idx];
       final kbps = _tierKbps[idx];
@@ -715,6 +748,61 @@ class CallSession extends ChangeNotifier {
         _tuneAgain = false;
         unawaited(_tuneVideoSender());
       }
+    }
+  }
+
+  /// خودکار هوشمند: هر ۵ ثانیه آمار ارسال تصویر را می‌خواند (افت بسته، تأخیر، محدودیت پهنای باند/پردازنده).
+  /// فقط وقتی طرف مقابل «خودکار» خواسته باشد کار می‌کند؛ بدون آمار هیچ تغییری نمی‌دهد.
+  Future<void> _autoProbe() async {
+    if (_closed || !isVideo || phase != CallPhase.connected || _peerQuality != 'auto' || _probeBusy) return;
+    _probeBusy = true;
+    try {
+      final pc = _pc;
+      if (pc == null) return;
+      final reports = await pc.getStats();
+      double? loss;
+      double? rtt;
+      var limit = 'none';
+      for (final r in reports) {
+        final kind = '${r.values['kind'] ?? r.values['mediaType'] ?? ''}';
+        if (kind != 'video') continue;
+        if (r.type == 'remote-inbound-rtp') {
+          loss = double.tryParse('${r.values['fractionLost']}');
+          rtt = double.tryParse('${r.values['roundTripTime']}');
+        } else if (r.type == 'outbound-rtp') {
+          limit = '${r.values['qualityLimitationReason'] ?? 'none'}';
+        }
+      }
+      if (loss == null && rtt == null) return;
+      var l = loss ?? 0.0;
+      var rt = rtt ?? 0.0;
+      if (l > 1) l = l / 256; // بعضی نسخه‌ها مقدار خام ۰ تا ۲۵۵ می‌دهند
+      if (rt > 20) rt = rt / 1000; // میلی‌ثانیه به ثانیه
+      final bad = l > 0.06 || rt > 0.5 || limit == 'bandwidth' || limit == 'cpu';
+      final good = l < 0.02 && rt < 0.3 && limit == 'none';
+      if (bad) {
+        _autoGood = 0;
+        final next = math.max(0, math.min(_autoIdx, _effIdx) - 1);
+        if (next != _autoIdx) {
+          _autoIdx = next;
+          _autoNeed = 4; // بعد از افت، ۲۰ ثانیه صبر قبل از بالا رفتن دوباره
+          unawaited(_tuneVideoSender());
+        }
+      } else if (good) {
+        _autoGood++;
+        if (_autoGood >= _autoNeed && _effIdx >= _autoIdx && _autoIdx < _tierH.length - 1) {
+          _autoGood = 0;
+          _autoIdx++;
+          _autoNeed = 2;
+          unawaited(_tuneVideoSender());
+        }
+      } else {
+        _autoGood = 0;
+      }
+    } catch (e) {
+      debugPrint('call auto probe failed: $e');
+    } finally {
+      _probeBusy = false;
     }
   }
 
@@ -1081,11 +1169,19 @@ class CallSession extends ChangeNotifier {
   // ------------------------------------------------------------------
   void _armConnectTimeout() {
     _connectTimeout?.cancel();
-    _connectTimeout = Timer(const Duration(seconds: 25), () {
+    _connectTimeout = Timer(Duration(seconds: _connectSeconds), () {
       if (phase != CallPhase.connected) {
-        _finish('اتصال برقرار نشد. ممکن است شبکه اجازهٔ ارتباط مستقیم ندهد.', notifyServer: true);
+        _finish(_connectFailText(), notifyServer: true);
       }
     });
+  }
+
+  /// پیام پایان زمان انتظار: اگر خود من به سرور نمی‌رسیدم، اینترنت من مشکل دارد؛ وگرنه اینترنت هر دو طرف را بررسی کنند.
+  String _connectFailText() {
+    connectFailed = true;
+    return _pollFails > 0
+        ? 'اینترنت شما ضعیف یا قطع است. اینترنت خود را بررسی کنید و دوباره تماس بگیرید.'
+        : 'اتصال برقرار نشد. اینترنت هر دو طرف را بررسی کنید؛ ممکن است شبکهٔ یکی از شما اجازهٔ ارتباط مستقیم ندهد.';
   }
 
   void _startPolling() {
@@ -1215,6 +1311,8 @@ class CallSession extends ChangeNotifier {
     _clock?.cancel();
     _connectTimeout?.cancel();
     _disconnectTimer?.cancel();
+    _autoTimer?.cancel();
+    _autoTimer = null;
     _stopRenego();
 
     final id = callId;
