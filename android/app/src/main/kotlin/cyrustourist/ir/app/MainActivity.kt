@@ -42,6 +42,50 @@ import java.io.ByteArrayOutputStream
  *  - cyrus/image   : فشرده‌ساز عکس استوری (JPEG، کاهش اندازه و کیفیت تا رسیدن به حجم هدف)
  */
 class MainActivity : FlutterActivity() {
+    /** جستجوی کوتاه Wi‑Fi Direct؛ فقط دستگاه‌های نمایشگر برمی‌گردند و جستجو در پایان متوقف می‌شود. */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun scanP2pTvs(ms: Long, result: MethodChannel.Result) {
+        val found = LinkedHashSet<String>()
+        try {
+            val mgr = applicationContext.getSystemService(Context.WIFI_P2P_SERVICE) as? android.net.wifi.p2p.WifiP2pManager
+            val ch = mgr?.initialize(this, mainLooper, null)
+            if (mgr == null || ch == null) {
+                result.success(ArrayList<String>())
+                return
+            }
+            val h = android.os.Handler(android.os.Looper.getMainLooper())
+            val peers = android.net.wifi.p2p.WifiP2pManager.PeerListListener { list ->
+                for (d in list.deviceList) {
+                    var tv = d.primaryDeviceType?.startsWith("7-") == true
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        val w = d.wfdInfo
+                        if (w != null && w.isEnabled && w.deviceType != android.net.wifi.p2p.WifiP2pWfdInfo.DEVICE_TYPE_WFD_SOURCE) tv = true
+                    }
+                    if (tv && d.deviceName.isNotBlank()) found.add(d.deviceName)
+                }
+            }
+            val poll = object : Runnable {
+                override fun run() {
+                    try { mgr.requestPeers(ch, peers) } catch (_: Throwable) {}
+                    h.postDelayed(this, 1500)
+                }
+            }
+            mgr.discoverPeers(ch, object : android.net.wifi.p2p.WifiP2pManager.ActionListener {
+                override fun onSuccess() {}
+                override fun onFailure(reason: Int) {}
+            })
+            h.postDelayed(poll, 1500)
+            h.postDelayed({
+                h.removeCallbacks(poll)
+                try { mgr.stopPeerDiscovery(ch, null) } catch (_: Throwable) {}
+                if (Build.VERSION.SDK_INT >= 27) try { ch.close() } catch (_: Throwable) {}
+                result.success(ArrayList(found))
+            }, ms)
+        } catch (_: Throwable) {
+            result.success(ArrayList(found))
+        }
+    }
+
 
     private var sensorListener: SensorEventListener? = null
     private var callAudio: CallAudio? = null
@@ -656,6 +700,30 @@ class MainActivity : FlutterActivity() {
                 "wifiDirect" -> {
                     result.success(packageManager.hasSystemFeature("android.hardware.wifi.direct"))
                 }
+
+                // باز کردن تنظیمات وای‌فای یا هات‌اسپات (کاربر خودش روشن می‌کند و برمی‌گردد)
+                "openNetwork" -> {
+                    val list = ArrayList<Intent>()
+                    if (call.argument<String>("what") == "hotspot") {
+                        list.add(Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings"))
+                        list.add(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                    } else {
+                        if (Build.VERSION.SDK_INT >= 29) list.add(Intent(Settings.Panel.ACTION_WIFI))
+                        list.add(Intent(Settings.ACTION_WIFI_SETTINGS))
+                    }
+                    var opened = false
+                    for (i in list) {
+                        try {
+                            startActivity(i)
+                            opened = true
+                            break
+                        } catch (_: Throwable) {}
+                    }
+                    result.success(opened)
+                }
+
+                // نام تلویزیون‌هایی که Screen Share / Miracast آن‌ها روشن است (فقط وقتی کاربر «جستجو» را بزند)
+                "scanP2p" -> scanP2pTvs((call.argument<Int>("ms") ?: 10000).toLong(), result)
 
                 "wifiInfo" -> {
                     val m = HashMap<String, Any>()
