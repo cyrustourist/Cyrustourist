@@ -75,7 +75,7 @@ class _CallPageState extends State<CallPage> with SingleTickerProviderStateMixin
     if (!mounted) return;
     setState(() {});
     if (s.phase == CallPhase.ended && _closeTimer == null) {
-      final ms = s.peerMessageKey != null ? 2800 : 1700;
+      final ms = s.connectFailed ? 7000 : (s.peerMessageKey != null ? 2800 : 1700);
       _closeTimer = Timer(Duration(milliseconds: ms), () {
         if (mounted) Navigator.of(context).maybePop();
       });
@@ -520,9 +520,9 @@ class _CallPageState extends State<CallPage> with SingleTickerProviderStateMixin
                       style: const TextStyle(color: Color(0xffffe39a), fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 4),
                   Text(
-                    _l('«خودکار» رزولوشن را با اندازهٔ قاب کم و زیاد می‌کند؛ تصویر مستقیم بین دو گوشی می‌رود.',
-                        'Auto adapts resolution to the frame size; video goes directly between the phones.',
-                        'التلقائي يضبط الدقة حسب حجم الإطار.'),
+                    _l('پیش‌فرض ۴۸۰p است. «خودکار هوشمند» از ۴۸۰ شروع می‌کند و بر اساس کیفیت شبکه کیفیت را کم و زیاد می‌کند.',
+                        'Default is 480p. Smart auto starts at 480p and adjusts to your network quality.',
+                        'الافتراضي 480p. التلقائي الذكي يبدأ من 480p ويتكيف مع جودة الشبكة.'),
                     style: const TextStyle(color: Colors.white60, fontSize: 12),
                   ),
                   const SizedBox(height: 12),
@@ -532,7 +532,7 @@ class _CallPageState extends State<CallPage> with SingleTickerProviderStateMixin
                     children: [
                       for (final m in CallSession.qualityModes)
                         ChoiceChip(
-                          label: Text(m == 'auto' ? _l('خودکار', 'Auto', 'تلقائي') : '${m}p'),
+                          label: Text(m == 'auto' ? _l('خودکار هوشمند', 'Smart auto', 'تلقائي ذكي') : '${m}p'),
                           selected: s.qualityMode == m,
                           onSelected: (_) => s.setQualityMode(m),
                         ),
