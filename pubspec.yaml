@@ -2,7 +2,7 @@ name: cyrustourist_app3
 description: CyrusTourist base app - splash, home and tourist map.
 publish_to: "none"
 
-version: 7.3.608+7462
+version: 7.3.568+7422
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -39,6 +39,7 @@ dependencies:
   # اشتراک‌گذاری و QR (کلید ۶ و ۸)
   share_plus: ^10.1.4
   qr_flutter: ^4.1.0
+  mobile_scanner: ^5.2.3
 
   # باز شدن مستقیم لینک‌های عمومی داخل برنامه (Deep Link)
   app_links: ^6.3.3
@@ -82,6 +83,7 @@ flutter:
     - assets/images/splash.jpg
     - assets/images/logo-new.jpg
     - assets/images/showcase-hub.jpg
+    - assets/images/games/
     - assets/images/ads/slot1_default_1.jpg
     - assets/images/ads/slot1_default_2.jpg
     - assets/images/ads/slot2_default_1.jpg
