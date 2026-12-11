@@ -162,6 +162,21 @@ class _FileTransferPageState extends State<FileTransferPage> {
     }
   }
 
+  Future<void> _sendPlaces() async {
+    final e = await _svc.sendFavorites();
+    if (!mounted || e == null) return;
+    switch (e) {
+      case 'empty':
+        _snack(_t('هنوز مکانی در علاقه‌مندی‌های نقشه ندارید', 'You have no saved map places yet'));
+        break;
+      case 'link':
+        _snack(_t('اتصال برقرار نیست', 'Not connected'));
+        break;
+      default:
+        _snack(_t('ارسال انجام نشد', 'Could not send'));
+    }
+  }
+
   String _size(int b) {
     if (b <= 0) return '';
     if (b < 1024 * 1024) return '${(b / 1024).ceil()} KB';
@@ -327,7 +342,7 @@ class _FileTransferPageState extends State<FileTransferPage> {
             children: [
               const Icon(Icons.link_rounded, color: _teal, size: 26),
               const SizedBox(width: 10),
-              Expanded(child: Text(_t('متصل به ${_svc.peerName}', 'Connected to ${_svc.peerName}'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+              Expanded(child: Text(_svc.peerCount > 1 ? _t('متصل به ${_svc.peerCount} گوشی: ${_svc.peerName}', 'Connected to ${_svc.peerCount} phones: ${_svc.peerName}') : _t('متصل به ${_svc.peerName}', 'Connected to ${_svc.peerName}'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
               TextButton(
                 onPressed: _svc.reset,
                 child: Text(_t('قطع', 'Disconnect'), style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w900)),
@@ -335,6 +350,7 @@ class _FileTransferPageState extends State<FileTransferPage> {
             ],
           ),
         ),
+        if (_svc.canAddMore) _addMore(),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
@@ -348,6 +364,10 @@ class _FileTransferPageState extends State<FileTransferPage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
           child: _pickBtn(Icons.system_update_rounded, _t('ارسال نسخهٔ برنامه (APK)', 'Send this app (APK)'), _sendApp),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+          child: _pickBtn(Icons.favorite_rounded, _t('ارسال علاقه‌مندی‌های نقشه', 'Send my saved map places'), _sendPlaces),
         ),
         const SizedBox(height: 8),
         Expanded(
@@ -363,6 +383,38 @@ class _FileTransferPageState extends State<FileTransferPage> {
     );
   }
 
+  /// افزودن گوشی‌های بیشتر پیش از اولین ارسال (ارسال همزمان به چند گوشی)
+  Widget _addMore() {
+    final list = _svc.found.entries.toList();
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(14), border: Border.all(color: _gold.withValues(alpha: 0.3))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(_t('می‌خواهید به چند گوشی بفرستید؟ گوشی‌های دیگر هم «دیده شدن» را بزنند و اینجا اضافه شوند.', 'Send to several phones? Ask them to tap “Be visible”, then add them here.'), style: const TextStyle(color: Colors.white70, height: 1.7, fontSize: 12.5)),
+          for (final e in list)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.phone_android_rounded, color: _teal, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(e.value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _bg, visualDensity: VisualDensity.compact),
+                    onPressed: () => _svc.connectTo(e.key),
+                    child: Text(_t('افزودن', 'Add'), style: const TextStyle(fontWeight: FontWeight.w900)),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _row(TransferItem it) {
     String status;
     Color color = Colors.white60;
@@ -370,6 +422,8 @@ class _FileTransferPageState extends State<FileTransferPage> {
       case 'done':
         if (it.mine) {
           status = _t('ارسال شد', 'Sent');
+        } else if (it.saved == 'places') {
+          status = _t('${it.imported} مکان به علاقه‌مندی‌ها اضافه شد', '${it.imported} places added to favorites');
         } else {
           status = it.saved == 'gallery' ? _t('ذخیره شد در گالری (پوشهٔ Cyrustourist)', 'Saved to gallery (Cyrustourist)') : _t('ذخیره شد در Download/Cyrustourist', 'Saved to Download/Cyrustourist') + (it.isApk ? _t('\nبرای نصب، فایل را از مدیر فایل یا Download باز کنید.', '\nOpen the file from Downloads to install.') : '');
         }
@@ -386,6 +440,7 @@ class _FileTransferPageState extends State<FileTransferPage> {
         status = it.mine ? _t('در حال ارسال…', 'Sending…') : _t('در حال دریافت…', 'Receiving…');
     }
     final sz = _size(it.size);
+    if (it.mine && it.peerName.isNotEmpty && _svc.peerCount > 1) status = '$status → ${it.peerName}';
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
