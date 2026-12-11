@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'hotspot_service.dart';
+import 'lan_info.dart';
 import 'tv_brand_profiles.dart';
 import 'tv_discovery_service.dart';
 
@@ -40,17 +40,16 @@ class TvProbe {
 
   /// همهٔ آدرس‌های /24 شبکه‌ای که گوشی روی آن است را امتحان می‌کند.
   static Future<List<FoundTv>> sweep({List<int> ports = allPorts, void Function(List<FoundTv> found)? onFound}) async {
-    final me = await HotspotService.localIp();
-    if (me == null) return const [];
-    final parts = me.split('.');
-    if (parts.length != 4) return const [];
-    final base = '${parts[0]}.${parts[1]}.${parts[2]}';
+    // همهٔ شبکه‌های محلی گوشی (وای‌فای و هات‌اسپات هم‌زمان ممکن است روشن باشند)
+    final mine = (await LanInfo.read()).ips;
+    if (mine.isEmpty) return const [];
+    final bases = {for (final ip in mine) ip.substring(0, ip.lastIndexOf('.'))}.take(3);
     final found = <String, List<int>>{};
     final out = <FoundTv>[];
 
-    Future<void> one(int host) async {
+    Future<void> one(String base, int host) async {
       final ip = '$base.$host';
-      if (ip == me) return;
+      if (mine.contains(ip)) return;
       final open = <int>[];
       final rs = await Future.wait(ports.map((p) => _open(ip, p)));
       for (var i = 0; i < ports.length; i++) {
@@ -68,9 +67,11 @@ class TvProbe {
       onFound?.call(List<FoundTv>.from(out));
     }
 
-    for (var start = 1; start <= 254; start += 40) {
-      final end = (start + 40).clamp(1, 255);
-      await Future.wait([for (var h = start; h < end; h++) one(h)]);
+    for (final base in bases) {
+      for (var start = 1; start <= 254; start += 40) {
+        final end = (start + 40).clamp(1, 255);
+        await Future.wait([for (var h = start; h < end; h++) one(base, h)]);
+      }
     }
     return out;
   }
