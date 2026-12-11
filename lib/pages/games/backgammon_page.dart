@@ -1088,7 +1088,7 @@ class _BackgammonPageState extends State<BackgammonPage> {
       case 'bg_open':
         if (stage == 'join') {
           final c = '${m['code']}';
-          setState(() => rooms[c] = _BgRoom(c, from, '${m['n']}', DateTime.now().millisecondsSinceEpoch));
+          setState(() => rooms[from] = _BgRoom(c, from, '${m['n']}', DateTime.now().millisecondsSinceEpoch));
         }
         break;
       case 'bg_join':
@@ -1119,7 +1119,7 @@ class _BackgammonPageState extends State<BackgammonPage> {
 
   void _createNearby() {
     if (!_mesh.running) return;
-    code = '${1000 + _rnd.nextInt(9000)}';
+    code = OfflineMeshService.instance.freshRoomCode();
     isHost = true;
     myIdx = 0;
     started = false;
