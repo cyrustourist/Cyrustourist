@@ -45,6 +45,7 @@ class MainActivity : FlutterActivity() {
 
     private var sensorListener: SensorEventListener? = null
     private var callAudio: CallAudio? = null
+    private var radios: RadiosBridge? = null
 
     // قفل وای‌فای (کم‌تأخیر) و CPU برای شبکه‌ی آفلاین: بدون آن، با خاموش‌شدن صفحه وای‌فای به حالت
     // صرفه‌جویی می‌رود و اتصال/سرعت Nearby افت می‌کند.
@@ -118,6 +119,7 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (radios?.handleResult(requestCode) == true) return
         if (requestCode != mirrorRequestCode) return
         val r = mirrorResult ?: return
         mirrorResult = null
@@ -289,6 +291,9 @@ class MainActivity : FlutterActivity() {
 
         // وای‌فای محلی بازی (QR برای آیفون)
         HotspotBridge(applicationContext).register(messenger)
+
+        // روشن‌کردن بلوتوث و وای‌فای برای شبکهٔ آفلاین (پنجرهٔ سیستمی)
+        radios = RadiosBridge(this).also { it.register(messenger) }
 
         // بازتاب واقعی صفحه (MediaProjection + سرور MJPEG داخلی)
         MethodChannel(messenger, "cyrus/mirror").setMethodCallHandler { call, result ->
