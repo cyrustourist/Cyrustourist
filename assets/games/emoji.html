@@ -16,6 +16,7 @@ body{background:repeating-linear-gradient(90deg,var(--b1) 0 7px,var(--b2) 7px 10
 #gs span{background:#0007;border-radius:12px;padding:3px 10px}#gs span.on{background:#ffd23f;color:#2a1a00;font-weight:bold}
 #card{position:relative;width:min(92vw,520px);flex:1;max-height:36vh;min-height:130px;margin-top:10px;background:linear-gradient(180deg,var(--cd),var(--cd2));border-radius:24px;border:5px solid #f7d79a;box-shadow:0 6px 14px #0007,inset 0 0 18px #fff6;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#5a3414}
 #em{font-size:clamp(46px,13vh,92px);line-height:1.15;text-align:center;letter-spacing:6px;word-break:keep-all}
+#em{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.12em .2em;direction:ltr}.et{display:inline-block}.lt{display:inline-flex;align-items:center;justify-content:center;min-width:1.05em;height:1.05em;padding:0 .12em;border-radius:.22em;background:linear-gradient(180deg,#7d5cff,#4b2fc9);color:#fff;font:900 .8em Tahoma;box-shadow:0 .05em 0 #2a1a80;direction:rtl}
 #ct{font-size:12px;opacity:.65;margin-top:4px}
 #tm{position:absolute;bottom:8px;left:16px;right:16px;height:9px;border-radius:5px;background:#0003;overflow:hidden;display:none}
 #tm i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#2ecc4a,#9bff6b);transition:background .3s}
@@ -63,12 +64,12 @@ small.n{display:block;opacity:.75;font-size:12px;line-height:1.8}
 <script>
 const $=i=>document.getElementById(i),fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
 const ld=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')}catch(e){return{}}};
-let S=Object.assign({theme:'wood',sfx:.8,mus:0,vib:1,tl:0},ld('emS')),PR=Object.assign({lvl:0,coins:100},ld('emP'));
+let S=Object.assign({theme:'wood',sfx:.8,mus:0,vib:1,tl:0,df:0},ld('emS')),PR=Object.assign({lvl:0,l1:0,l2:0,l3:0,coins:100},ld('emP'));
 const sv=()=>{try{localStorage.setItem('emS',JSON.stringify(S));localStorage.setItem('emP',JSON.stringify(PR))}catch(e){}};
 const rn=(a,b)=>a+Math.random()*(b-a);
 function mb(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 /* ---------- معماها: ایموجی|پاسخ(/پاسخ دیگر)|دسته ---------- */
-const CAT={غ:'خوراکی',ح:'حیوان',ط:'اشیا و طبیعت',ک:'کلمه',ا:'ایران',م:'مَثل و عبارت',ف:'فیلم'};
+const CAT={غ:'خوراکی',ح:'حیوان',ط:'اشیا و طبیعت',ک:'کلمه',ا:'ایران',م:'مَثل و عبارت',ف:'فیلم',ب:'اصطلاح و ترکیب',ص:'صدایی (🍐 = به)'};
 const RAW=`🍎|سیب|غ
 🍌|موز|غ
 🍇|انگور|غ
@@ -235,9 +236,139 @@ const RAW=`🍎|سیب|غ
 🚢🧊|تایتانیک|ف
 🦖🌴|پارک ژوراسیک|ف
 🍎👸|سفید برفی|ف
-🐼🥋|پاندای کونگ فو کار|ف`;
+🐼🥋|پاندای کونگ فو کار|ف
+🧅|پیاز|غ|1
+🧄|سیر|غ|1
+🥭|انبه|غ|1
+🥦|کلم|غ|1
+🍗|مرغ|غ|1
+🥛|شیر|غ|1
+🦜|طوطی|ح|1
+🦢|قو|ح|1
+🐋|نهنگ|ح|1
+🐀|موش|ح|1
+🦌|گوزن|ح|1
+🦚|طاووس|ح|1
+🏔|کوه|ط|1
+🌊|دریا|ط|1
+🏜|بیابان|ط|1
+🌲|کاج|ط|1
+🚌|اتوبوس|ط|1
+🚑|آمبولانس|ط|1
+🚕|تاکسی|ط|1
+🚜|تراکتور|ط|1
+⛵|قایق|ط|1
+⛺|چادر|ط|1
+🧭|قطب نما|ط|1
+🗺|نقشه|ط|1
+🔦|چراغ قوه|ط|1
+🧳|چمدان|ط|1
+⚽|توپ|ط|1
+🎲|تاس|ط|1
+🧩|پازل|ط|1
+🎻|ویولن|ط|1
+🥁|طبل|ط|1
+🔨|چکش|ط|1
+🔧|آچار|ط|1
+✂️|قیچی|ط|1
+🧹|جارو|ط|1
+🔒|قفل|ط|1
+🛏|تخت|ط|1
+🚪|در|ط|1
+🪑|صندلی|ط|1
+🪞|آینه|ط|1
+📺|تلویزیون|ط|1
+🏹|تیر|ط|1
+🃏|جوکر|ف|1
+👄 😄|لبخند|ک|1
+1️⃣ 2️⃣ 3️⃣|یک دو سه|ک|1
+🌳 🌳 🌳|جنگل|ک|1
+🌙 [ی]|ماهی|ص|2
+⛰ [ی]|کوهی|ص|2
+🌊 [ی]|دریایی|ص|2
+🏙 [ی]|شهری|ص|2
+❄️ [ی]|برفی|ص|2
+🔥 [ی]|آتشی|ص|2
+🍇 [ی]|انگوری|ص|2
+🏖 🍐|شنبه|ص|2
+1️⃣ 🏖 🍐|یکشنبه|ص|3
+2️⃣ 🏖 🍐|دوشنبه|ص|3
+3️⃣ 🏖 🍐|سه شنبه|ص|3
+4️⃣ 🏖 🍐|چهار شنبه|ص|3
+5️⃣ 🏖 🍐|پنج شنبه|ص|3
+🍐 👤|بهمن|ص|3
+7️⃣ [س]|هفت سین|ص|3
+3️⃣ 🎻|سه تار|ک|2
+2️⃣ 🎻|دو تار|ک|3
+👁 🐄|چشم چرانی|ب|2
+👂 🔔|گوش به زنگ|ب|2
+👅 🔒|زبان بسته|ب|2
+✋ ✍️|دستخط|ب|2
+👁 🏞|چشم انداز|ب|2
+🦶 🔗|پابند|ب|2
+⛰ 🚶|کوه نورد|ب|2
+🌸 💰|گل فروش|ب|2
+🌊 ❤️|دریا دل|ب|2
+🦁 ❤️|شیر دل|ب|2
+🪨 ❤️|سنگ دل|ب|2
+🙇|سر به زیر|ب|2
+✋ 👏|دست زدن|ب|2
+✋ 🛠|دست به کار|ب|2
+🧠 🔊|سر و صدا|ب|2
+🌹 🐦|گل و بلبل|ب|2
+🔙 👂|پشت گوش|ب|2
+🔙 🧠|پشت سر|ب|2
+🔴 🚦|چراغ قرمز|ب|2
+🧿|چشم بد|ب|2
+🦶 ☁️|پا در هوا|ب|3
+❤️ 🌊 🏃|دل به دریا زدن|ب|3
+🦶 🏃 💨|پا به فرار|ب|3
+✋ 🦶 ↔️|دست از پا درازتر|ب|3
+👂 😈 🔇|گوش شیطان کر|ب|3
+🥣 🤍 🧽|ماست مالی|ب|3
+🍮 🍮|حلوا حلوا|ب|3
+🥛 🦁|شیر تو شیر|ب|3
+🥚 2️⃣ 🟡|تخم مرغ دو زرده|ب|3
+7️⃣ 📏|هفت خط|ب|3
+9️⃣ 👨|نه بابا|ب|3
+2️⃣ ✖️ 2️⃣ 🟰 4️⃣|دو دو تا چهار تا|ب|3
+🥣 🔽 🥣 🕵️|کاسه زیر نیم کاسه|م|3
+🐪 👀 🙈|شتر دیدی ندیدی|م|3
+🫘 🍲|نخود هر آش|م|3
+🪨 🐦 🆓|سنگ مفت گنجشک مفت|م|3
+🐦 ✋|گنجشک در دست|م|2
+🕳 ⛏|چاه کن|م|2
+💧 🔨 🥄|آب در هاون کوبیدن|م|3
+🦎 ☀️|آفتاب پرست|ح|2
+🐦 🪶|کلاغ پر|ح|2
+🍵 🏠|چایخانه|ک|2
+🚌 🛑|ایستگاه اتوبوس|ک|2
+🛒 🏬|فروشگاه|ک|2
+🧳 🌍|گردشگر|ک|2
+🌲 🚶|طبیعت گردی|ک|2
+🏨|هتل|ک|1
+👨‍👩‍👧‍👦|خانواده|ک|1
+🌹 🏞|گلستان|ا|2
+🏜 🐪|کویر|ا|2
+🌊 🌲|شمال|ا|2
+3️⃣ 3️⃣ 🌉|سی و سه پل|ا|3
+4️⃣ 0️⃣ 🏛|چهل ستون|ا|3
+🎨 🌍|نقش جهان|ا|3
+🚡 🏔|توچال|ا|3
+🦇 👨|بتمن|ف|2
+👹 🟢|شرک|ف|2
+🧊 ❄️ 👸|یخ زده|ف|2
+🏴‍☠️ 🌊|دزدان دریایی|ف|2
+🧞 🪔|چراغ جادو|ف|2
+👨 📢|پدر خوانده|ف|3
+⚔️ 🏛|گلادیاتور|ف|3
+🐻 🍯|وینی پو|ف|3`;
 const nm=s=>s.replace(/[\s\u200c\u200f\u064b-\u0652]/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[آأإ]/g,'ا').replace(/ة/g,'ه');
-const P=RAW.split('\n').map(l=>{const[e,a,c]=l.split('|'),al=a.split('/'),n=Array.from(e.replace(/\uFE0F/g,'')).length;return{e,d:al[0],ok:al.map(nm),c,g:(c=='م'||c=='ف')?3:(c=='ا'||c=='ک'||n>=2)?2:1}});
+const P=RAW.split('\n').map(l=>{const[e,a,c,gg]=l.split('|'),al=a.split('/'),n=Array.from(e.replace(/\uFE0F/g,'')).length;return{e,d:al[0],ok:al.map(nm),c,g:gg?+gg:(c=='م'||c=='ف')?3:(c=='ا'||c=='ک'||n>=2)?2:1}});
+const GN=['','ساده','میانه','سخت'];
+const plain=e=>e.replace(/[\[\]]/g,'');
+function ordFor(df){if(!df)return ORD;const r=mb(77+df),a=ORD.filter(i=>P[i].g==df);for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+function tokHTML(e){return e.split(' ').filter(Boolean).map(t=>t[0]=='['?`<span class="lt">${t.replace(/[\[\]]/g,'')}</span>`:`<span class="et">${t}</span>`).join('')}
 const ORD=(()=>{const gs=[[],[],[]];P.forEach((p,i)=>gs[p.g-1].push(i));const r=mb(11);gs.forEach(a=>{for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}});return gs.flat()})();
 /* ---------- پل سکه با اپ (Eco) ---------- */
 const IN_APP=!!(window.Eco&&window.Eco.postMessage),pend={};let uid=1;
@@ -257,10 +388,10 @@ const sfx={tap:i=>tone(480+(i||0)*35,.1,'triangle',.3),un:()=>tone(380,.08,'sine
 let X=null,mode='solo',GR=null,paused=true,last=0;
 const POOL='ابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهی';
 function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(e.t);e.t=setTimeout(()=>e.style.opacity=0,1700)}
-function start(p,tl,cb){const L=nm(p.d).split(''),words=p.d.split(' ').map(w=>nm(w).length),n=L.length,tot=Math.max(12,Math.min(18,n+4)),r=mb(p.d.length*131+n),t=L.map(ch=>({ch,used:0,slot:-1,hide:0}));
+function start(p,tl,cb){const L=nm(p.d).split(''),words=p.d.split(' ').map(w=>nm(w).length),n=L.length,tot=Math.max(12,Math.min(24,n+5)),r=mb(p.d.length*131+n),t=L.map(ch=>({ch,used:0,slot:-1,hide:0}));
  while(t.length<tot)t.push({ch:POOL[r()*POOL.length|0],used:0,slot:-1,hide:0});for(let i=t.length-1;i>0;i--){const j=r()*(i+1)|0;[t[i],t[j]]=[t[j],t[i]]}
  X={p,L,words,tiles:t,slots:L.map(()=>({ch:'',lock:0,st:'',ti:-1})),tl,left:tl,done:0,cb,wt:0};
- $('em').textContent=p.e;$('ct').textContent='دسته: '+CAT[p.c]+' · '+fa(n)+' حرف';$('tm').style.display=tl?'block':'none';$('tn').style.display=tl?'block':'none';
+ $('em').innerHTML=tokHTML(p.e);{const k=p.e.split(' ').filter(Boolean).length;$('em').style.fontSize=Math.max(30,Math.min(86,Math.floor(Math.min(innerWidth*.88/Math.max(k,2.4),innerHeight*.13))))+'px'}$('ct').textContent='دسته: '+CAT[p.c]+' · '+GN[p.g]+' · '+fa(n)+' حرف';$('tm').style.display=tl?'block':'none';$('tn').style.display=tl?'block':'none';
  const sw=Math.min(46,(innerWidth-24)/(n+words.length*.9));$('sl').style.setProperty('--sw',sw+'px');render();timerUI()}
 function render(){const x=X;let h='',k=0;x.words.forEach(w=>{h+='<span class=wd>';for(let i=0;i<w;i++,k++){const s=x.slots[k];h+=`<b class="sq ${s.ch?'f':''} ${s.lock?'l':''} ${s.st}" data-s=${k}>${s.ch}</b>`}h+='</span>'});$('sl').innerHTML=h;
  $('tl').innerHTML=x.tiles.map((t,i)=>`<button class="tk ${t.used||t.hide?'u':''}" data-t=${i}>${t.ch}</button>`).join('')}
@@ -273,13 +404,13 @@ function bad(){X.done=1;clearTimeout(X.wt);const L=X.L;X.slots.forEach((q,i)=>{q
 function timerUI(){if(!X)return;$('tn').textContent=fa(Math.ceil(X.left));const f=X.tl?Math.max(0,X.left/X.tl):1;const i=$('tm').firstChild;i.style.width=f*100+'%';i.style.background=f<.25?'linear-gradient(90deg,#ff4d4d,#ff9a4d)':'linear-gradient(90deg,#2ecc4a,#9bff6b)'}
 /* ---------- حالت تک‌نفره ---------- */
 function solo(){mode='solo';GR=null;$('gs').style.display='none';$('tools').style.display='flex';oc();next()}
-function next(){const i=PR.lvl%P.length;$('lv').textContent='مرحله '+fa(PR.lvl+1);cn();start(P[ORD[i]],S.tl,(ok,left,f)=>{if(ok){const g=4+Math.ceil(f*6)+P[ORD[i]].g*2;earn(g);toast('+'+fa(g)+' 🪙')}PR.lvl++;sv();setTimeout(()=>mode=='solo'&&next(),ok?1100:2200)});tb()}
+function next(){const O=ordFor(S.df),k=S.df?'l'+S.df:'lvl',i=PR[k]%O.length,q=P[O[i]];$('lv').textContent='مرحله '+fa(PR[k]+1)+(S.df?' · '+GN[S.df]:'');cn();start(q,S.tl,(ok,left,f)=>{if(ok){const g=4+Math.ceil(f*6)+q.g*2;earn(g);toast('+'+fa(g)+' 🪙')}PR[k]++;sv();setTimeout(()=>mode=='solo'&&next(),ok?1100:2200)});tb()}
 function tb(){const b=['t1','t2','t3'],c=[15,20,25];b.forEach((id,i)=>$(id).firstChild.nextSibling.textContent=fa(c[i]))}
 function hint(){if(!X||X.done||paused||mode!='solo')return;pay(15).then(ok=>{if(!ok)return toast('سکه کافی نیست');const x=X;let k=x.slots.findIndex(s=>!s.lock);if(k<0)return;const s=x.slots[k],tg=x.L[k];if(s.ch&&s.ch!=tg){x.tiles[s.ti].used=0;s.ch='';s.ti=-1}
  let ti=x.tiles.findIndex(t=>t.ch==tg&&!t.used);if(ti<0){ti=x.tiles.findIndex(t=>t.ch==tg&&!x.slots[t.slot].lock);const o=x.slots[x.tiles[ti].slot];o.ch='';o.ti=-1;x.tiles[ti].used=0}
  s.ch=tg;s.ti=ti;s.lock=1;x.tiles[ti].used=1;x.tiles[ti].slot=k;sfx.hint();render();if(x.slots.every(q=>q.ch))check()})}
 function cut(){if(!X||X.done||paused||mode!='solo')return;pay(20).then(ok=>{if(!ok)return toast('سکه کافی نیست');let n=0;X.tiles.forEach(t=>{if(!t.used&&!X.L.includes(t.ch)&&n<6){t.hide=1;n++}});sfx.hint();render();if(!n)toast('حرف اضافه‌ای نمانده')})}
-function skip(){if(!X||X.done||paused||mode!='solo')return;pay(25).then(ok=>{if(!ok)return toast('سکه کافی نیست');X.done=1;PR.lvl++;sv();next()})}
+function skip(){if(!X||X.done||paused||mode!='solo')return;pay(25).then(ok=>{if(!ok)return toast('سکه کافی نیست');X.done=1;PR[S.df?'l'+S.df:'lvl']++;sv();next()})}
 /* ---------- مسابقه‌ی گروهی ---------- */
 let GC={tc:2,rounds:3,tl:60,names:['تیم ۱','تیم ۲','تیم ۳','تیم ۴']};
 function gSetup(){const ch=(k,a)=>a.map(v=>`<button class="chip ${GC[k]==v?'on':''}" onclick="GC.${k}=${v};gSetup()">${k=='tl'?fa(v)+' ثانیه':fa(v)}</button>`).join('');
@@ -294,11 +425,11 @@ function gEnd(){const r=GR.names.map((n,i)=>[n,GR.sc[i]]).sort((a,b)=>b[1]-a[1])
 function ov(h){$('o').innerHTML='<div class=card>'+h+'</div>';$('o').className='on';paused=true}
 function oc(){$('o').className='';paused=false}
 function mainMenu(){mode='menu';X=null;$('gs').style.display='none';$('em').textContent='😎';$('ct').textContent='';$('sl').innerHTML='';$('tl').innerHTML='';$('tm').style.display='none';$('tn').style.display='none';$('lv').textContent='حدس ایموجی';cn();
- ov(`<h1>😎 حدس ایموجی</h1><small class=n>از روی ایموجی‌ها کلمه را پیدا کن!</small><button class="btn g" onclick="au();sfx.clk();solo()">▶ بازی (مرحله ${fa(PR.lvl+1)})</button><button class=btn onclick="au();sfx.clk();gSetup()">👥 مسابقه‌ی گروهی (تیمی)</button><button class=btn onclick="sfx.clk();two()">📱 مسابقه‌ی دو گوشی</button><button class=btn onclick="sfx.clk();help()">📖 راهنما</button><button class=btn onclick="sfx.clk();setMenu(0)">⚙ تنظیمات</button>`)}
+ ov(`<h1>😎 حدس ایموجی</h1><small class=n>تصویرها را ترکیب کن، کلمه یا ضرب‌المثل را پیدا کن!</small><button class="btn g" onclick="au();sfx.clk();solo()">▶ بازی (${S.df?GN[S.df]:'گام‌به‌گام'} · مرحله ${fa(PR[S.df?'l'+S.df:'lvl']+1)})</button><button class=btn onclick="au();sfx.clk();gSetup()">👥 مسابقه‌ی گروهی (تیمی)</button><button class=btn onclick="sfx.clk();two()">📱 مسابقه‌ی دو گوشی</button><button class=btn onclick="sfx.clk();help()">📖 راهنما</button><button class=btn onclick="sfx.clk();setMenu(0)">⚙ تنظیمات</button>`)}
 function two(){ov(`<h1>📱 دو گوشی</h1><small class=n style="font-size:14px">در نسخه‌ی اپ، دو گوشی با Nearby (بدون اینترنت) به هم وصل می‌شوند و معماهای یکسان می‌گیرند. هرکس زودتر جواب درست بدهد امتیاز می‌گیرد و پیشرفت حریف زنده دیده می‌شود.</small><button class=btn onclick="mainMenu()">بازگشت</button>`)}
-function help(){ov(`<h1>📖 راهنما</h1><div style="text-align:right;font-size:14.5px;line-height:2"><b>هدف:</b> ایموجی‌ها را بخوان و کلمه، نام یا عبارت پنهان را پیدا کن.<br><b>۱)</b> روی حرف‌های پایین بزن تا در خانه‌ها بنشینند.<br><b>۲)</b> برای برداشتن یک حرف، روی همان خانه بزن.<br><b>۳)</b> وقتی خانه‌ها پر شد جواب خودکار بررسی می‌شود.<br><b>ابزارها:</b> 💡 یک حرف را نشان می‌دهد · ✂ حرف‌های اضافه را حذف می‌کند · ⏭ معما را رد می‌کند (هرکدام سکه دارد).<br><b>زمان:</b> از تنظیمات ۳۰، ۶۰ یا ۹۰ ثانیه انتخاب کن؛ هرچه سریع‌تر، سکه‌ی بیشتر.<br><b>مسابقه‌ی گروهی:</b> چند تیم به‌نوبت معما می‌گیرند. در زمان مشخص جواب بدهید؛ هرچه زودتر، امتیاز بیشتر.</div><button class="btn g" onclick="mainMenu()">فهمیدم!</button>`)}
-function setMenu(back){const ch=(k,a)=>a.map(([v,n])=>`<button class="chip ${S[k]==v?'on':''}" onclick="S.${k}=${typeof v=='string'?`'${v}'`:v};sv();ap();vol();sfx.clk();setMenu(${back})">${n}</button>`).join('');const sw=(k,t)=>`<div class=row><span>${t}</span><button class="chip ${S[k]?'on':''}" onclick="S.${k}=${S[k]?0:1};sv();vol();sfx.clk();setMenu(${back})">${S[k]?'روشن':'خاموش'}</button></div>`;
- ov(`<h1>⚙ تنظیمات</h1><h2>ظاهر</h2><div class=chips>${ch('theme',[['wood','🪵 چوبی'],['night','🌙 شب'],['green','🌿 سبز']])}</div><h2>زمان در بازی تک‌نفره</h2><div class=chips>${ch('tl',[[0,'بدون'],[30,'۳۰ ثانیه'],[60,'۶۰ ثانیه'],[90,'۹۰ ثانیه']])}</div><div class=row><span>🔊 صدا</span><input type=range min=0 max=1 step=.05 value=${S.sfx} oninput="S.sfx=+this.value;sv();vol()" onchange="sfx.ok()"></div>${sw('mus','🎵 موسیقی')}${sw('vib','📳 لرزش')}<button class="btn g" onclick="${back?'oc()':'mainMenu()'}">${back?'ادامه':'بازگشت'}</button>`)}
+function help(){ov(`<h1>📖 راهنما</h1><div style="text-align:right;font-size:14.5px;line-height:2"><b>هدف:</b> تصویرها و حرف‌ها را کنار هم بخوان و کلمه، ضرب‌المثل یا عبارت پنهان را پیدا کن. گاهی باید «صدای» تصویرها را بشنوی (مثلاً 🏖 + 🍐 = شنبه؛ 🍐 یعنی «به»).<br><b>۱)</b> روی حرف‌های پایین بزن تا در خانه‌ها بنشینند.<br><b>۲)</b> برای برداشتن یک حرف، روی همان خانه بزن.<br><b>۳)</b> وقتی خانه‌ها پر شد جواب خودکار بررسی می‌شود.<br><b>ابزارها:</b> 💡 یک حرف را نشان می‌دهد · ✂ حرف‌های اضافه را حذف می‌کند · ⏭ معما را رد می‌کند (هرکدام سکه دارد).<br><b>زمان:</b> از تنظیمات ۳۰، ۶۰ یا ۹۰ ثانیه انتخاب کن؛ هرچه سریع‌تر، سکه‌ی بیشتر.<br><b>مسابقه‌ی گروهی:</b> چند تیم به‌نوبت معما می‌گیرند. در زمان مشخص جواب بدهید؛ هرچه زودتر، امتیاز بیشتر.</div><button class="btn g" onclick="mainMenu()">فهمیدم!</button>`)}
+function setMenu(back){const ch=(k,a)=>a.map(([v,n])=>`<button class="chip ${S[k]==v?'on':''}" onclick="S.${k}=${typeof v=='string'?`'${v}'`:v};sv();ap();vol();sfx.clk();${k=='df'&&back?'solo();':''}setMenu(${back})">${n}</button>`).join('');const sw=(k,t)=>`<div class=row><span>${t}</span><button class="chip ${S[k]?'on':''}" onclick="S.${k}=${S[k]?0:1};sv();vol();sfx.clk();setMenu(${back})">${S[k]?'روشن':'خاموش'}</button></div>`;
+ ov(`<h1>⚙ تنظیمات</h1><h2>سطح معما</h2><div class=chips>${ch('df',[[0,'گام‌به‌گام (ساده←سخت)'],[1,'ساده'],[2,'میانه'],[3,'سخت']])}</div><small class=n>گام‌به‌گام: از ساده شروع می‌شود و کم‌کم سخت‌تر می‌شود.</small><h2>ظاهر</h2><div class=chips>${ch('theme',[['wood','🪵 چوبی'],['night','🌙 شب'],['green','🌿 سبز']])}</div><h2>زمان در بازی تک‌نفره</h2><div class=chips>${ch('tl',[[0,'بدون'],[30,'۳۰ ثانیه'],[60,'۶۰ ثانیه'],[90,'۹۰ ثانیه']])}</div><div class=row><span>🔊 صدا</span><input type=range min=0 max=1 step=.05 value=${S.sfx} oninput="S.sfx=+this.value;sv();vol()" onchange="sfx.ok()"></div>${sw('mus','🎵 موسیقی')}${sw('vib','📳 لرزش')}<button class="btn g" onclick="${back?'oc()':'mainMenu()'}">${back?'ادامه':'بازگشت'}</button>`)}
 const ap=()=>document.body.className=S.theme;
 $('bk').onclick=()=>{au();sfx.clk();mainMenu()};$('t1').onclick=hint;$('t2').onclick=cut;$('t3').onclick=skip;$('t4').onclick=()=>{au();setMenu(1)};
 $('sl').onclick=e=>{const s=e.target.closest('[data-s]');s&&unplace(+s.dataset.s)};$('tl').onclick=e=>{const t=e.target.closest('[data-t]');t&&place(+t.dataset.t)};
