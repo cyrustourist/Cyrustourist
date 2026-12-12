@@ -1,8 +1,8 @@
+import 'dart:math';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/language/menu_translations.dart';
 import '../../services/file_transfer_service.dart';
@@ -11,9 +11,11 @@ const Color _bg = Color(0xff071722);
 const Color _card = Color(0xff0e2433);
 const Color _gold = Color(0xffffd36a);
 const Color _teal = Color(0xff29e0ad);
+const Color _sendBlue = Color(0xff4a5cff);
+const Color _recvBlue = Color(0xff18b4f8);
 
 /// جابه‌جایی عکس، فیلم و فایل بین دو گوشی بدون اینترنت (کیفیت اصلی، بدون فشرده‌سازی).
-/// یک گوشی «دیده می‌شود» و گوشی دیگر او را پیدا می‌کند؛ بعد از تأیید کد، هر دو می‌توانند بفرستند و بگیرند.
+/// مثل زاپیا: «ارسال» و «دریافت». فرستنده دیده می‌شود، گیرنده او را پیدا و وصل می‌شود؛ انتقال روی وای‌فای مستقیم.
 class FileTransferPage extends StatefulWidget {
   const FileTransferPage({super.key, this.target = ''});
 
@@ -24,8 +26,9 @@ class FileTransferPage extends StatefulWidget {
   State<FileTransferPage> createState() => _FileTransferPageState();
 }
 
-class _FileTransferPageState extends State<FileTransferPage> {
+class _FileTransferPageState extends State<FileTransferPage> with SingleTickerProviderStateMixin {
   final FileTransferService _svc = FileTransferService.instance;
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(seconds: 3))..repeat();
   bool _busy = false;
   bool _dlg = false;
 
@@ -42,6 +45,7 @@ class _FileTransferPageState extends State<FileTransferPage> {
   @override
   void dispose() {
     _svc.removeListener(_onChange);
+    _pulse.dispose();
     _svc.close();
     try {
       FilePicker.platform.clearTemporaryFiles();
@@ -65,7 +69,7 @@ class _FileTransferPageState extends State<FileTransferPage> {
         textDirection: MenuLanguage.isRtl ? TextDirection.rtl : TextDirection.ltr,
         child: AlertDialog(
           backgroundColor: _card,
-          title: Text(_t('اتصال به «${p.name}»؟', 'Connect to “${p.name}”?'), style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 16)),
+          title: Text(_t('«${p.name}» می‌خواهد وصل شود؟', '“${p.name}” wants to connect'), style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 16)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -96,10 +100,10 @@ class _FileTransferPageState extends State<FileTransferPage> {
     }
   }
 
-  Future<void> _start(bool wait) async {
+  Future<void> _start(bool send) async {
     if (_busy) return;
     setState(() => _busy = true);
-    final ok = wait ? await _svc.startWaiting() : await _svc.startSearch();
+    final ok = send ? await _svc.startSending() : await _svc.startReceiving();
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) _snack(_errText());
@@ -109,8 +113,10 @@ class _FileTransferPageState extends State<FileTransferPage> {
     switch (_svc.error) {
       case 'perm':
         return _t('مجوزهای «مکان» و «دستگاه‌های نزدیک» را بدهید و GPS را روشن کنید', 'Allow Location and Nearby devices permissions and turn on location');
+      case 'wifi':
+        return _t('وای‌فای را روشن کنید (لازم نیست به مودم یا اینترنت وصل باشد). انتقال فقط روی وای‌فای سریع است.', 'Turn Wi‑Fi on (no router or internet needed). Transfers run over fast Wi‑Fi.');
       case 'start':
-        return _t('شروع نشد. بلوتوث، وای‌فای و GPS را روشن کنید و دوباره تلاش کنید (اینترنت لازم نیست)', 'Could not start. Turn on Bluetooth, Wi‑Fi and location, then try again (no internet needed)');
+        return _t('شروع نشد. وای‌فای، بلوتوث و GPS را روشن کنید و دوباره تلاش کنید (اینترنت لازم نیست)', 'Could not start. Turn on Wi‑Fi, Bluetooth and location, then try again (no internet needed)');
       case 'rejected':
         return _t('اتصال انجام نشد (رد شد یا کدها یکی نبود)', 'Connection was declined');
       case 'failed':
@@ -127,18 +133,6 @@ class _FileTransferPageState extends State<FileTransferPage> {
       content: Text(msg),
       action: settings || _svc.error == 'perm' ? SnackBarAction(label: _t('تنظیمات', 'Settings'), onPressed: openAppSettings) : null,
     ));
-  }
-
-  /// اسکن QR گوشی گیرنده و اتصال خودکار (مثل زاپیا)
-  Future<void> _scan() async {
-    if (_busy) return;
-    final code = await Navigator.of(context).push<String>(MaterialPageRoute<String>(builder: (_) => const _QrScanPage()));
-    if (code == null || !mounted) return;
-    setState(() => _busy = true);
-    final ok = await _svc.connectByQr(code);
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (!ok) _snack(_svc.error.isEmpty ? _t('این QR مربوط به انتقال فایل سایروس نیست', 'This QR is not a Cyrus file-transfer code') : _errText());
   }
 
   Future<void> _pick(FileType type) async {
@@ -191,6 +185,12 @@ class _FileTransferPageState extends State<FileTransferPage> {
     }
   }
 
+  String _speed(double bps) {
+    if (bps <= 0) return '';
+    if (bps < 1024 * 1024) return '${(bps / 1024).round()} KB/s';
+    return '${(bps / (1024 * 1024)).toStringAsFixed(1)} MB/s';
+  }
+
   String _size(int b) {
     if (b <= 0) return '';
     if (b < 1024 * 1024) return '${(b / 1024).ceil()} KB';
@@ -221,14 +221,14 @@ class _FileTransferPageState extends State<FileTransferPage> {
       case 'linked':
         return _linked();
       case 'wait':
-        return _waitQr();
+        return _waitSend();
       case 'search':
         return _search();
       case 'connecting':
         return _center(
           icon: Icons.sync_rounded,
           title: _t('در حال اتصال…', 'Connecting…'),
-          text: _t('کد تأیید را در هر دو گوشی قبول کنید.', 'Accept the confirmation code on both phones.'),
+          text: _svc.linkCode.isEmpty ? _t('اتصال را در گوشی فرستنده قبول کنید.', 'Accept the connection on the sender phone.') : _t('اتصال را در گوشی فرستنده قبول کنید.\nکد باید یکی باشد: ${_svc.linkCode}', 'Accept the connection on the sender phone.\nThe code must match: ${_svc.linkCode}'),
           spinner: true,
           action: _outlined(_t('لغو', 'Cancel'), _svc.reset),
         );
@@ -244,49 +244,90 @@ class _FileTransferPageState extends State<FileTransferPage> {
     }
   }
 
+  Widget _circleBtn({required Color color, required Widget icon, required String label, required VoidCallback? onTap}) {
+    return Expanded(
+      child: Opacity(
+        opacity: onTap == null ? 0.5 : 1,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 150,
+                height: 150,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CustomPaint(size: const Size(150, 150), painter: _DashedCirclePainter(color)),
+                    Container(width: 120, height: 120, decoration: BoxDecoration(color: color, shape: BoxShape.circle), child: Center(child: icon)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 21)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _home() {
     final err = _errText();
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(16), border: Border.all(color: _gold.withValues(alpha: 0.35))),
-          child: Text(
-            _t(
-              'عکس، فیلم و فایل را مستقیم از گوشی به گوشی بفرستید؛ بدون اینترنت، بدون فشرده‌سازی و با کیفیت اصلی. فایل دریافتی خودکار در گالری (عکس و فیلم) یا پوشهٔ Download ذخیره می‌شود.',
-              'Send photos, videos and files phone to phone: no internet, no compression, original quality. Received files are saved automatically to the gallery (photos & videos) or the Downloads folder.',
-            ),
-            style: const TextStyle(color: Colors.white70, height: 1.8),
-          ),
-        ),
-        const SizedBox(height: 18),
         if (widget.target.isNotEmpty)
           Container(
             margin: const EdgeInsets.only(bottom: 14),
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(14), border: Border.all(color: _teal.withValues(alpha: 0.6))),
             child: Text(
-              _t('ارسال برای «${widget.target}»: از او بخواهید «دیده شدن» را بزند و شما «پیدا کردن گوشی» را بزنید.', 'Sending to “${widget.target}”: ask them to tap “Be visible”, then tap “Find a phone”.'),
+              _t('ارسال برای «${widget.target}»: شما «ارسال» را بزنید و از او بخواهید «دریافت» را بزند.', 'Sending to “${widget.target}”: tap “Send” and ask them to tap “Receive”.'),
               style: const TextStyle(color: Colors.white, height: 1.8),
             ),
           ),
-        _step('۱', _t('در یک گوشی «دیده شدن» را بزنید.', 'On one phone tap “Be visible”.')),
-        _step('۲', _t('در گوشی دیگر «پیدا کردن گوشی» را بزنید و نام اولی را انتخاب کنید.', 'On the other tap “Find a phone” and pick the first one.')),
-        _step('۳', _t('کد را در هر دو گوشی قبول کنید و فایل‌ها را بفرستید.', 'Accept the code on both and send files.')),
-        const SizedBox(height: 18),
+        const SizedBox(height: 22),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _circleBtn(
+              color: _sendBlue,
+              icon: Transform.rotate(angle: -0.55, child: const Icon(Icons.send_rounded, color: Colors.white, size: 54)),
+              label: _t('ارسال', 'SEND'),
+              onTap: _busy ? null : () => _start(true),
+            ),
+            _circleBtn(
+              color: _recvBlue,
+              icon: const Icon(Icons.move_to_inbox_rounded, color: Colors.white, size: 60),
+              label: _t('دریافت', 'RECEIVE'),
+              onTap: _busy ? null : () => _start(false),
+            ),
+          ],
+        ),
+        const SizedBox(height: 26),
+        if (_busy) const Padding(padding: EdgeInsets.only(bottom: 12), child: Center(child: CircularProgressIndicator(color: _gold))),
         if (err.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(err, textAlign: TextAlign.center, style: const TextStyle(color: Colors.orangeAccent, height: 1.7)),
           ),
-        _big(Icons.visibility_rounded, _t('دیده شدن (برای دریافت)', 'Be visible (to receive)'), _busy ? null : () => _start(true)),
-        _big(Icons.qr_code_scanner_rounded, _t('اسکن QR گوشی گیرنده (ارسال)', 'Scan receiver’s QR (to send)'), _busy ? null : _scan),
-        _big(Icons.search_rounded, _t('پیدا کردن گوشی (برای ارسال)', 'Find a phone (to send)'), _busy ? null : () => _start(false)),
-        if (_busy) const Padding(padding: EdgeInsets.only(top: 8), child: Center(child: CircularProgressIndicator(color: _gold))),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(16), border: Border.all(color: _gold.withValues(alpha: 0.35))),
+          child: Text(
+            _t(
+              'یک گوشی «ارسال» را بزند و گوشی دیگر «دریافت» را؛ بعد نام فرستنده را انتخاب کند. وای‌فای هر دو گوشی روشن باشد (به مودم یا اینترنت نیازی نیست): انتقال روی وای‌فای مستقیم و با سرعت بالا انجام می‌شود و بلوتوث فقط برای پیدا کردن گوشی است. فایل‌ها بدون فشرده‌سازی و با کیفیت اصلی می‌روند و فایل دریافتی خودکار در گالری یا پوشهٔ Download ذخیره می‌شود.',
+              'One phone taps “Send”, the other taps “Receive” and picks the sender. Keep Wi‑Fi on on both phones (no router or internet needed): files move over direct Wi‑Fi at high speed, Bluetooth is only used to find the phone. Files keep original quality and are saved automatically to the gallery or the Downloads folder.',
+            ),
+            style: const TextStyle(color: Colors.white70, height: 1.8),
+          ),
+        ),
         const SizedBox(height: 12),
         Text(
-          _t('با شروع این بخش، شبکهٔ چت آفلاین خاموش می‌شود. بلوتوث، وای‌فای و GPS باید روشن باشند.', 'Starting this turns the offline chat network off. Bluetooth, Wi‑Fi and location must be on.'),
+          _t('با شروع این بخش، شبکهٔ چت آفلاین خاموش می‌شود.', 'Starting this turns the offline chat network off.'),
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.white38, fontSize: 12, height: 1.7),
         ),
@@ -306,14 +347,14 @@ class _FileTransferPageState extends State<FileTransferPage> {
           children: [
             const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: _gold)),
             const SizedBox(width: 10),
-            Expanded(child: Text(_t('در جستجوی گوشی‌های دیده‌شونده…', 'Looking for visible phones…'), style: const TextStyle(color: _gold, fontWeight: FontWeight.w800))),
+            Expanded(child: Text(_t('در جستجوی گوشی‌های فرستنده…', 'Looking for sender phones…'), style: const TextStyle(color: _gold, fontWeight: FontWeight.w800))),
           ],
         ),
         const SizedBox(height: 14),
         if (list.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24),
-            child: Text(_t('هنوز گوشی‌ای پیدا نشد.\nدر گوشی مقابل «دیده شدن» را بزنید و نزدیک هم باشید.', 'No phone found yet.\nOn the other phone tap “Be visible” and stay close.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, height: 1.8)),
+            child: Text(_t('هنوز گوشی‌ای پیدا نشد.\nدر گوشی مقابل «ارسال» را بزنید و نزدیک هم باشید.', 'No phone found yet.\nOn the other phone tap “Send” and stay close.'), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white54, height: 1.8)),
           )
         else
           for (final e in list)
@@ -393,68 +434,62 @@ class _FileTransferPageState extends State<FileTransferPage> {
     );
   }
 
-  Widget _waitQr() {
-    final data = _svc.qrData;
+  Widget _waitSend() {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
-        Text(_t('گوشی شما دیده می‌شود', 'Your phone is visible'), textAlign: TextAlign.center, style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 18)),
-        const SizedBox(height: 14),
-        if (data.isNotEmpty)
-          Center(
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-              child: QrImageView(data: data, size: 220, backgroundColor: Colors.white),
-            ),
-          ),
-        const SizedBox(height: 14),
-        Text(
-          _t('در گوشی فرستنده «اسکن QR گوشی گیرنده» را بزنید و دوربین را روی این کد بگیرید؛ بدون وارد کردن کد وصل می‌شود.\nیا در گوشی مقابل «پیدا کردن گوشی (برای ارسال)» را بزنید.', 'On the sender phone tap “Scan receiver’s QR” and point the camera at this code; it connects with no code entry.\nOr on the other phone tap “Find a phone (to send)”.'),
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white70, height: 1.8),
-        ),
-        const SizedBox(height: 16),
-        _outlined(_t('لغو', 'Cancel'), _svc.reset),
-      ],
-    );
-  }
-
-  /// افزودن گوشی‌های بیشتر پیش از اولین ارسال (ارسال همزمان به چند گوشی)
-  Widget _addMore() {
-    final list = _svc.found.entries.toList();
-    return Container(
-      margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(14), border: Border.all(color: _gold.withValues(alpha: 0.3))),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(_t('می‌خواهید به چند گوشی بفرستید؟ گوشی‌های دیگر هم «دیده شدن» را بزنند و QR آن‌ها را اسکن کنید یا از فهرست اضافه‌شان کنید.', 'Send to several phones? Ask them to tap “Be visible”, then scan their QR or add them from the list.'), style: const TextStyle(color: Colors.white70, height: 1.7, fontSize: 12.5)),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: _gold, side: BorderSide(color: _gold.withValues(alpha: 0.5))),
-            onPressed: _scan,
-            icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
-            label: Text(_t('اسکن QR گوشی دیگر', 'Scan another phone’s QR'), style: const TextStyle(fontWeight: FontWeight.w800)),
-          ),
-          for (final e in list)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Row(
+        Text(_t('در انتظار گیرنده…', 'Waiting for a receiver…'), textAlign: TextAlign.center, style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 18)),
+        const SizedBox(height: 18),
+        Center(
+          child: SizedBox(
+            width: 220,
+            height: 220,
+            child: AnimatedBuilder(
+              animation: _pulse,
+              builder: (_, __) => Stack(
+                alignment: Alignment.center,
                 children: [
-                  const Icon(Icons.phone_android_rounded, color: _teal, size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(e.value, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
-                  FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _bg, visualDensity: VisualDensity.compact),
-                    onPressed: () => _svc.connectTo(e.key),
-                    child: Text(_t('افزودن', 'Add'), style: const TextStyle(fontWeight: FontWeight.w900)),
+                  for (var i = 0; i < 3; i++)
+                    Builder(builder: (_) {
+                      final v = (_pulse.value + i / 3) % 1.0;
+                      return Container(
+                        width: 70 + 150 * v,
+                        height: 70 + 150 * v,
+                        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _sendBlue.withValues(alpha: (1 - v) * 0.8), width: 3)),
+                      );
+                    }),
+                  Container(
+                    width: 84,
+                    height: 84,
+                    decoration: const BoxDecoration(color: _sendBlue, shape: BoxShape.circle),
+                    child: Center(child: Transform.rotate(angle: -0.55, child: const Icon(Icons.send_rounded, color: Colors.white, size: 40))),
                   ),
                 ],
               ),
             ),
-        ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text(
+          _t('در گوشی مقابل «دریافت» را بزنید و نام این گوشی (${_svc.myName}) را انتخاب کنید.', 'On the other phone tap “Receive” and pick this phone (${_svc.myName}).'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white70, height: 1.8),
+        ),
+        const SizedBox(height: 16),
+        Center(child: _outlined(_t('لغو', 'Cancel'), _svc.reset)),
+      ],
+    );
+  }
+
+  /// گیرنده‌های بیشتر پیش از اولین ارسال (ارسال همزمان به چند گوشی)
+  Widget _addMore() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: _card, borderRadius: BorderRadius.circular(14), border: Border.all(color: _gold.withValues(alpha: 0.3))),
+      child: Text(
+        _t('می‌خواهید به چند گوشی بفرستید؟ گوشی‌های دیگر هم «دریافت» را بزنند و نام شما را انتخاب کنند؛ بعد از اولین ارسال دیگر کسی اضافه نمی‌شود.', 'Send to several phones? Ask them to tap “Receive” and pick you. No one can join after the first send.'),
+        style: const TextStyle(color: Colors.white70, height: 1.7, fontSize: 12.5),
       ),
     );
   }
@@ -484,6 +519,7 @@ class _FileTransferPageState extends State<FileTransferPage> {
         status = it.mine ? _t('در حال ارسال…', 'Sending…') : _t('در حال دریافت…', 'Receiving…');
     }
     final sz = _size(it.size);
+    final spd = it.state == 'run' ? _speed(it.speed) : '';
     if (it.mine && it.peerName.isNotEmpty && _svc.peerCount > 1) status = '$status → ${it.peerName}';
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -499,7 +535,7 @@ class _FileTransferPageState extends State<FileTransferPage> {
               children: [
                 Text(it.name.isEmpty ? '…' : it.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 3),
-                Text(sz.isEmpty ? status : '$status · $sz', style: TextStyle(color: color, fontSize: 12)),
+                Text((sz.isEmpty ? status : '$status · $sz') + (spd.isEmpty ? '' : ' · $spd'), style: TextStyle(color: color, fontSize: 12)),
                 if (it.state == 'run' && it.size > 0)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
@@ -581,71 +617,27 @@ class _FileTransferPageState extends State<FileTransferPage> {
 }
 
 
-/// صفحهٔ اسکن QR: اولین QR انتقال فایل سایروس را می‌خواند و متن آن را برمی‌گرداند.
-class _QrScanPage extends StatefulWidget {
-  const _QrScanPage();
+/// حلقهٔ نقطه‌چین دور دکمه‌های «ارسال» و «دریافت» (مثل زاپیا)
+class _DashedCirclePainter extends CustomPainter {
+  _DashedCirclePainter(this.color);
+  final Color color;
 
   @override
-  State<_QrScanPage> createState() => _QrScanPageState();
-}
-
-class _QrScanPageState extends State<_QrScanPage> {
-  final MobileScannerController _ctl = MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates, formats: const <BarcodeFormat>[BarcodeFormat.qrCode]);
-  bool _done = false;
-
-  bool get _fa => MenuLanguage.current == 'fa';
-  String _t(String fa, String en) => _fa ? fa : en;
-
-  @override
-  void dispose() {
-    _ctl.dispose();
-    super.dispose();
-  }
-
-  void _onDetect(BarcodeCapture cap) {
-    if (_done) return;
-    for (final b in cap.barcodes) {
-      final v = b.rawValue;
-      if (v != null && v.startsWith(FileTransferService.qrPrefix)) {
-        _done = true;
-        Navigator.of(context).pop(v);
-        return;
-      }
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final r = size.width / 2 - 3;
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
+    const n = 48;
+    final step = 2 * pi / n;
+    for (var i = 0; i < n; i++) {
+      canvas.drawArc(Rect.fromCircle(center: c, radius: r), i * step, step * 0.45, false, paint);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: _bg,
-        iconTheme: const IconThemeData(color: _gold),
-        title: Text(_t('اسکن QR گوشی گیرنده', 'Scan receiver’s QR'), style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 17)),
-      ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          MobileScanner(controller: _ctl, onDetect: _onDetect),
-          Center(
-            child: Container(
-              width: 240,
-              height: 240,
-              decoration: BoxDecoration(border: Border.all(color: _gold, width: 3), borderRadius: BorderRadius.circular(20)),
-            ),
-          ),
-          Positioned(
-            left: 20,
-            right: 20,
-            bottom: 36,
-            child: Text(
-              _t('در گوشی گیرنده «دیده شدن» را بزنید و دوربین را روی QR آن بگیرید.', 'On the receiver tap “Be visible” and point the camera at its QR.'),
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, height: 1.7, shadows: <Shadow>[Shadow(color: Colors.black, blurRadius: 6)]),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  bool shouldRepaint(covariant _DashedCirclePainter old) => old.color != color;
 }
