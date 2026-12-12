@@ -20,13 +20,13 @@ class GameApi {
     );
   }
 
-  static Future<Map<String, dynamic>?> post(String path, [Map<String, dynamic>? b]) async {
+  static Future<Map<String, dynamic>?> post(String path, [Map<String, dynamic>? b, Duration timeout = const Duration(seconds: 8)]) async {
     final uid = await BadgeService.userUid();
     return BadgeService.call(
       'POST',
       path,
       body: <String, dynamic>{'user_uid': uid, ...?b},
-      timeout: const Duration(seconds: 8),
+      timeout: timeout,
     );
   }
 }
