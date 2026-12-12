@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../pages/games/game_api.dart';
+import 'badge_service.dart';
 
 /// نتیجهٔ دریافت هدیه‌ها: جمع سکه و فهرست هدیه‌ها.
 class GiftClaim {
@@ -30,6 +31,10 @@ class ReferralService extends ChangeNotifier {
   int rewardInviter = 500;
   bool enabled = true;
   bool loaded = false;
+
+  /// دلیل آخرین شکست claim/saveShares: 'net' (اینترنت/پاسخ نامعتبر) یا کد/پیام خطای سرور.
+  String lastError = '';
+  String lastErrorMessage = '';
 
   Future<void> _loadCache() async {
     if (loaded) return;
@@ -89,8 +94,26 @@ class ReferralService extends ChangeNotifier {
 
   /// همهٔ هدیه‌های منتظر (پاداش معرف + هدیهٔ مدیر) را دریافت می‌کند.
   Future<GiftClaim?> claim() async {
-    final j = await GameApi.post('/api/ref/claim');
-    if (j == null || j['success'] != true) return null;
+    var j = await GameApi.post('/api/ref/claim');
+    if (j != null && j['success'] != true && _needsRegister('${j['error'] ?? ''}')) {
+      // کاربر هنوز در سرور ثبت نشده؛ یک بار ثبت می‌کنیم و دوباره تلاش می‌کنیم
+      try {
+        await BadgeService.registerUser();
+      } catch (_) {}
+      j = await GameApi.post('/api/ref/claim');
+    }
+    if (j == null) {
+      lastError = 'net';
+      lastErrorMessage = BadgeService.lastError;
+      return null;
+    }
+    if (j['success'] != true) {
+      lastError = '${j['error'] ?? 'fail'}';
+      lastErrorMessage = '${j['message'] ?? ''}';
+      return null;
+    }
+    lastError = '';
+    lastErrorMessage = '';
     GameWallet.instance.applyWallet(j['wallet']);
     final titles = <String>[];
     for (final e in (j['claimed'] as List? ?? const <dynamic>[])) {
@@ -101,11 +124,28 @@ class ReferralService extends ChangeNotifier {
     return GiftClaim((j['coins'] as num?)?.toInt() ?? 0, titles);
   }
 
+  bool _needsRegister(String e) => e == 'not_registered' || e == 'no_name';
+
   /// پاداش اشتراک‌گذاری لینک را در حساب کاربر (کیف سکهٔ سرور) ذخیره می‌کند.
   /// خروجی: سکهٔ واریزشده، یا -1 اگر اتصال برقرار نشد.
   Future<int> saveShares(int n) async {
-    final j = await GameApi.post('/api/ref/share', <String, dynamic>{'n': n});
-    if (j == null || j['success'] != true) return -1;
+    var j = await GameApi.post('/api/ref/share', <String, dynamic>{'n': n});
+    if (j != null && j['success'] != true && _needsRegister('${j['error'] ?? ''}')) {
+      try {
+        await BadgeService.registerUser();
+      } catch (_) {}
+      j = await GameApi.post('/api/ref/share', <String, dynamic>{'n': n});
+    }
+    if (j == null) {
+      lastError = 'net';
+      lastErrorMessage = BadgeService.lastError;
+      return -1;
+    }
+    if (j['success'] != true) {
+      lastError = '${j['error'] ?? 'fail'}';
+      lastErrorMessage = '${j['message'] ?? ''}';
+      return -1;
+    }
     GameWallet.instance.applyWallet(j['wallet']);
     notifyListeners();
     return (j['credited'] as num?)?.toInt() ?? 0;
