@@ -94,13 +94,13 @@ class ReferralService extends ChangeNotifier {
 
   /// همهٔ هدیه‌های منتظر (پاداش معرف + هدیهٔ مدیر) را دریافت می‌کند.
   Future<GiftClaim?> claim() async {
-    var j = await GameApi.post('/api/ref/claim');
+    var j = await _postRetry('/api/ref/claim', null);
     if (j != null && j['success'] != true && _needsRegister('${j['error'] ?? ''}')) {
       // کاربر هنوز در سرور ثبت نشده؛ یک بار ثبت می‌کنیم و دوباره تلاش می‌کنیم
       try {
         await BadgeService.registerUser();
       } catch (_) {}
-      j = await GameApi.post('/api/ref/claim');
+      j = await _postRetry('/api/ref/claim', null);
     }
     if (j == null) {
       lastError = 'net';
@@ -124,17 +124,25 @@ class ReferralService extends ChangeNotifier {
     return GiftClaim((j['coins'] as num?)?.toInt() ?? 0, titles);
   }
 
+  /// ورکر روی اولین درخواست (شروع سرد) ممکن است دیرتر از ۸ ثانیه جواب بدهد؛
+  /// پس مهلت ۱۵ ثانیه و در صورت نرسیدن پاسخ، یک تلاش دوباره.
+  Future<Map<String, dynamic>?> _postRetry(String path, Map<String, dynamic>? b) async {
+    final r = await GameApi.post(path, b, const Duration(seconds: 15));
+    if (r != null) return r;
+    return GameApi.post(path, b, const Duration(seconds: 15));
+  }
+
   bool _needsRegister(String e) => e == 'not_registered' || e == 'no_name';
 
   /// پاداش اشتراک‌گذاری لینک را در حساب کاربر (کیف سکهٔ سرور) ذخیره می‌کند.
   /// خروجی: سکهٔ واریزشده، یا -1 اگر اتصال برقرار نشد.
   Future<int> saveShares(int n) async {
-    var j = await GameApi.post('/api/ref/share', <String, dynamic>{'n': n});
+    var j = await _postRetry('/api/ref/share', <String, dynamic>{'n': n});
     if (j != null && j['success'] != true && _needsRegister('${j['error'] ?? ''}')) {
       try {
         await BadgeService.registerUser();
       } catch (_) {}
-      j = await GameApi.post('/api/ref/share', <String, dynamic>{'n': n});
+      j = await _postRetry('/api/ref/share', <String, dynamic>{'n': n});
     }
     if (j == null) {
       lastError = 'net';
