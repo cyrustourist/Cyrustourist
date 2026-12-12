@@ -420,7 +420,7 @@ Future<void> showMapLayerSheet(BuildContext context) {
 }
 
 /// لایهٔ پایهٔ آفلاین: کاشی‌های کم‌زوم ایران که داخل خود اپ هستند
-/// (assets/tiles/{z}_{x}_{y}.png ، زوم ۰ تا ۷).
+/// (assets/tiles/{z}_{x}_{y}.webp ، زوم ۰ تا ۷؛ WebP با کیفیت ۷۵ تا ۸۰٪ کم‌حجم‌تر از PNG).
 /// فوری نمایش داده می‌شود تا صفحهٔ سفید/خاکستری دیده نشود؛ کاشی‌های آنلاین روی آن می‌نشینند.
 /// اگر فایل کاشی‌ای در assets نباشد، همان نقطه خالی می‌ماند و خطایی به کاربر نشان داده نمی‌شود.
 class OfflineBaseTileLayer extends StatelessWidget {
@@ -439,7 +439,7 @@ class OfflineBaseTileLayer extends StatelessWidget {
       children: [
         TileLayer(
           key: const ValueKey('tile-offline-base'),
-          urlTemplate: 'assets/tiles/{z}_{x}_{y}.png',
+          urlTemplate: 'assets/tiles/{z}_{x}_{y}.webp',
           tileProvider: AssetTileProvider(),
           maxNativeZoom: nativeMaxZoom,
           maxZoom: maxZoom,
