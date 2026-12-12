@@ -610,7 +610,7 @@ class OfflineMeshService extends ChangeNotifier {
     // و رادیو را از پیداکردن و وصل‌شدن به گوشی‌های واقعی باز می‌داشت.
     final base = n > 6 ? 30000 : min(6000, 800 * n);
     final other0 = (_names[id] ?? '').split('|').last;
-    final delay = Duration(milliseconds: myUid.compareTo(other0) < 0 ? base : base + 2500);
+    final delay = Duration(milliseconds: myUid.compareTo(other0) < 0 ? base : base + 700 + _rng.nextInt(500));
     Future<void>.delayed(delay, () {
       if (!running || peers.containsKey(id) || _pending.contains(id)) return;
       // وسط بازی، «گم‌شدن» لحظه‌ای گوشی از جستجو دلیل نمی‌شود تلاش دوباره را کنار بگذاریم
@@ -622,7 +622,8 @@ class OfflineMeshService extends ChangeNotifier {
   /// اگر گوشی مقابل (uid کوچک‌تر) ما را پیدا نکرد، خودمان بعد از چند ثانیه درخواست می‌دهیم.
   /// قبلاً فقط uid کوچک‌تر درخواست می‌داد و اگر او آگهی ما را نمی‌دید، اتصال هرگز برقرار نمی‌شد.
   void _fallbackRequest(String id) {
-    Future<void>.delayed(const Duration(milliseconds: 2500), () {
+    // کوتاه (۰٫۷ تا ۱٫۲ ثانیه): اگر طرف مقابل (uid کوچک‌تر) درخواست داد _pending پر می‌شود و ما درخواست نمی‌دهیم
+    Future<void>.delayed(Duration(milliseconds: 700 + _rng.nextInt(500)), () {
       if (!running || peers.containsKey(id) || _pending.contains(id)) return;
       if (_names[id] == null) return;
       _request(id);
@@ -678,7 +679,7 @@ class OfflineMeshService extends ChangeNotifier {
     });
   }
 
-  int _restartGap = 25000;
+  int _restartGap = 12000; // اولین راه‌اندازی دوبارهٔ رادیو زودتر؛ بعدی‌ها ۲۰ تا ۳۵ ثانیه
   bool _hadPeers = false;
   final Random _rng = Random();
 
