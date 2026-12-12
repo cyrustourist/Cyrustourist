@@ -24,6 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install Pillow (PNG to WebP)
+        run: pip install pillow
+
       - name: Download / refresh tiles
         id: dl
         env:
