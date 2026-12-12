@@ -111,6 +111,15 @@ class ReferralService extends ChangeNotifier {
     return ('', (j['coins'] as num?)?.toInt() ?? 0);
   }
 
+  /// تعداد هدیه‌های منتظر را سبک و بدون دریافت می‌پرسد (برای بررسی دوره‌ای). -1 = اتصال نشد.
+  Future<int> peekPending() async {
+    final j = await GameApi.get('/api/ref/gifts');
+    if (j == null || j['success'] != true) return -1;
+    final l = j['gifts'];
+    pending = l is List ? l.length : 0;
+    return pending;
+  }
+
   /// همهٔ هدیه‌های منتظر (پاداش معرف + هدیهٔ مدیر) را دریافت می‌کند.
   Future<GiftClaim?> claim() async {
     var j = await _postRetry('/api/ref/claim', null);
