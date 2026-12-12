@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -11,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'map_place_favorites_service.dart';
 import 'offline_mesh_service.dart';
+import 'radios_service.dart';
 import 'user_profile_service.dart';
 
 const MethodChannel _filesChannel = MethodChannel('cyrus/files');
@@ -30,6 +30,11 @@ class TransferItem {
 
   /// تعداد مکان افزوده‌شده (برای فایل علاقه‌مندی‌ها)
   int imported = 0;
+
+  /// سرعت لحظه‌ای انتقال (بایت بر ثانیه)
+  double speed = 0;
+  int _lastMs = 0;
+  int _lastBytes = 0;
 
   /// run | saving | done | failed
   String state = 'run';
@@ -84,7 +89,10 @@ String ftMime(String name) {
   return m[ext] ?? 'application/octet-stream';
 }
 
-/// جابه‌جایی عکس، فیلم و فایل بین دو گوشی بدون اینترنت (Nearby Connections، اتصال دو نفره).
+/// جابه‌جایی عکس، فیلم و فایل بین گوشی‌ها بدون اینترنت (Nearby Connections).
+/// «ارسال» = گوشی خودش را نشان می‌دهد (مرکز)، «دریافت» = گوشی‌های فرستنده را پیدا می‌کند.
+/// راهبرد P2P_STAR انتخاب شده تا Nearby بتواند اتصال را از بلوتوث به وای‌فای مستقیم (پرسرعت) ارتقا دهد؛
+/// راهبرد قبلی (P2P_CLUSTER) معمولاً روی بلوتوث می‌ماند و کند بود.
 /// فایل‌ها بدون فشرده‌سازی و با کیفیت اصلی منتقل می‌شوند و فایل دریافتی خودکار در گالری
 /// (عکس و ویدیو) یا پوشهٔ Download (بقیه) ذخیره می‌شود. این سرویس از شبکهٔ چت آفلاین جداست؛
 /// با شروع آن شبکهٔ چت خاموش می‌شود.
@@ -93,18 +101,22 @@ class FileTransferService extends ChangeNotifier {
   static final FileTransferService instance = FileTransferService._();
 
   static const String _serviceId = 'ir.cyrustourist.files';
+  static const Strategy _strategy = Strategy.P2P_STAR;
 
   /// تعداد گوشی‌های وصل‌شده
   int get peerCount => _peers.length;
 
   /// فرستنده تا قبل از اولین ارسال می‌تواند گوشی‌های دیگری هم اضافه کند
-  bool get canAddMore => stage == 'linked' && _mode == 'search' && !_sentOnce;
+  bool get canAddMore => stage == 'linked' && _mode == 'wait' && !_sentOnce;
 
-  /// idle | wait (دیده می‌شوم) | search (جستجو) | connecting | linked | lost
+  /// idle | wait (ارسال: منتظر گیرنده) | search (دریافت: جستجوی فرستنده) | connecting | linked | lost
   String stage = 'idle';
 
-  /// '' | perm | start | rejected | failed
+  /// '' | perm | wifi | start | rejected | failed
   String error = '';
+
+  /// کد تأیید اتصال (باید در دو گوشی یکی باشد)
+  String linkCode = '';
   String myName = '';
   String peerName = '';
   PendingConn? pending;
@@ -118,32 +130,8 @@ class FileTransferService extends ChangeNotifier {
   final Map<String, String> _peers = <String, String>{};
   bool _sentOnce = false;
 
-  /// کد یک‌بارمصرف QR: گوشی گیرنده کد خودش را در QR نشان می‌دهد؛ فرستنده با اسکن آن
-  /// بدون تأیید کد دستی وصل می‌شود. کدهای مجاز هر دو طرف اینجاست.
-  final Set<String> _okNonces = <String>{};
-  String _myNonce = '';
-  final Map<String, String> _raw = <String, String>{};
   final Set<String> _inflight = <String>{};
 
-  /// متن QR گوشی گیرنده (فقط در حالت «دیده شدن»)
-  String get qrData => _myNonce.isEmpty ? '' : '$qrPrefix$_myNonce';
-  static const String qrPrefix = 'cyrus-ft1|';
-
-  static String _clean(String n) {
-    final i = n.lastIndexOf('|');
-    return i > 0 ? n.substring(0, i) : n;
-  }
-
-  static String _nonceOf(String n) {
-    final i = n.lastIndexOf('|');
-    return i > 0 ? n.substring(i + 1) : '';
-  }
-
-  static String _newNonce() {
-    const chars = 'abcdefghijkmnpqrstuvwxyz23456789';
-    final r = Random.secure();
-    return List<String>.generate(8, (_) => chars[r.nextInt(chars.length)]).join();
-  }
   final Map<String, String> _names = <String, String>{};
   final Map<int, TransferItem> _byPid = <int, TransferItem>{};
   final Map<int, String> _uris = <int, String>{};
@@ -172,6 +160,13 @@ class FileTransferService extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+    // وای‌فای باید روشن باشد (لازم نیست به مودم وصل باشد) تا انتقال روی وای‌فای مستقیم انجام شود
+    final st = await RadiosService.state();
+    if (st['wifi'] != true) {
+      error = 'wifi';
+      notifyListeners();
+      return false;
+    }
     return true;
   }
 
@@ -189,25 +184,22 @@ class FileTransferService extends ChangeNotifier {
     _peerId = '';
     _peers.clear();
     _sentOnce = false;
-    _okNonces.clear();
-    _myNonce = '';
-    _raw.clear();
     _inflight.clear();
+    linkCode = '';
     pending = null;
     found.clear();
     _names.clear();
   }
 
-  /// «دیده شدن»: این گوشی برای گوشی مقابل قابل مشاهده می‌شود (برای دریافت).
-  Future<bool> startWaiting() async {
+  /// «ارسال»: این گوشی برای گوشی‌های گیرنده قابل مشاهده می‌شود (مرکز اتصال).
+  /// تا اولین ارسال، گوشی‌های بیشتری هم می‌توانند وصل شوند.
+  Future<bool> startSending() async {
     if (!await _prepare()) return false;
     _mode = 'wait';
-    _myNonce = _newNonce();
-    _okNonces.add(_myNonce);
     try {
       final ok = await Nearby().startAdvertising(
-        '$myName|$_myNonce',
-        Strategy.P2P_CLUSTER,
+        myName,
+        _strategy,
         onConnectionInitiated: _onInit,
         onConnectionResult: _onResult,
         onDisconnected: _onDisc,
@@ -223,52 +215,20 @@ class FileTransferService extends ChangeNotifier {
     }
   }
 
-  /// «اسکن QR»: فرستنده کد QR گوشی گیرنده را خوانده؛ جستجو شروع می‌شود و به‌محض دیدن همان گوشی وصل می‌شود.
-  /// اگر همین الان به گوشی دیگری وصل است و هنوز چیزی نفرستاده، گوشی تازه به فهرست اضافه می‌شود.
-  Future<bool> connectByQr(String data) async {
-    if (!data.startsWith(qrPrefix)) return false;
-    final nonce = data.substring(qrPrefix.length).trim();
-    if (nonce.isEmpty || nonce.length > 32) return false;
-    if (stage == 'linked' && canAddMore) {
-      _okNonces.add(nonce);
-      for (final e in _raw.entries.toList()) {
-        if (_nonceOf(e.value) == nonce) {
-          connectTo(e.key);
-          break;
-        }
-      }
-      return true;
-    }
-    final ok = await startSearch();
-    if (!ok) return false;
-    _okNonces.add(nonce);
-    for (final e in _raw.entries.toList()) {
-      if (_nonceOf(e.value) == nonce) {
-        connectTo(e.key);
-        break;
-      }
-    }
-    return true;
-  }
-
-  /// «پیدا کردن گوشی»: گوشی‌های در حال دیده‌شدن را فهرست می‌کند (برای ارسال).
-  Future<bool> startSearch() async {
+  /// «دریافت»: گوشی‌های فرستنده را پیدا و فهرست می‌کند.
+  Future<bool> startReceiving() async {
     if (!await _prepare()) return false;
     _mode = 'search';
     try {
       final ok = await Nearby().startDiscovery(
         myName,
-        Strategy.P2P_CLUSTER,
+        _strategy,
         onEndpointFound: (id, name, serviceId) {
-          _raw[id] = name;
-          found[id] = _clean(name);
+          found[id] = name;
           notifyListeners();
-          // گوشی‌ای که QR آن اسکن شده بود پیدا شد → خودکار وصل شو
-          if (_okNonces.contains(_nonceOf(name)) && (stage == 'search' || canAddMore)) connectTo(id);
         },
         onEndpointLost: (id) {
           found.remove(id);
-          _raw.remove(id);
           notifyListeners();
         },
         serviceId: _serviceId,
@@ -283,16 +243,15 @@ class FileTransferService extends ChangeNotifier {
     }
   }
 
+  /// گیرنده روی نام یک فرستنده می‌زند و درخواست اتصال می‌دهد.
   Future<void> connectTo(String id) async {
-    final adding = stage == 'linked' && canAddMore;
-    if (stage != 'search' && !adding) return;
+    if (stage != 'search') return;
     if (_peers.containsKey(id) || !_inflight.add(id)) return;
-    if (!adding) stage = 'connecting';
+    stage = 'connecting';
     notifyListeners();
     try {
-      final n = _nonceOf(_raw[id] ?? '');
       await Nearby().requestConnection(
-        _okNonces.contains(n) ? '$myName|$n' : myName,
+        myName,
         id,
         onConnectionInitiated: _onInit,
         onConnectionResult: _onResult,
@@ -300,7 +259,7 @@ class FileTransferService extends ChangeNotifier {
       );
     } catch (e) {
       _inflight.remove(id);
-      if (!adding) stage = 'search';
+      stage = 'search';
       error = 'failed';
       notifyListeners();
     }
@@ -315,10 +274,11 @@ class FileTransferService extends ChangeNotifier {
   }
 
   void _onInit(String id, ConnectionInfo info) {
-    _names[id] = _clean(info.endpointName);
-    pending = PendingConn(id, _names[id] ?? '', '${info.authenticationToken}');
-    // اتصال با QR: کد در QR مخفی بوده، پس نیازی به تأیید دستی نیست
-    if (_okNonces.contains(_nonceOf(info.endpointName))) {
+    _names[id] = info.endpointName;
+    linkCode = '${info.authenticationToken}';
+    pending = PendingConn(id, info.endpointName, linkCode);
+    // گیرنده خودش فرستنده را انتخاب کرده؛ تأیید فقط روی گوشی فرستنده لازم است
+    if (_inflight.contains(id)) {
       accept();
       return;
     }
@@ -372,22 +332,23 @@ class FileTransferService extends ChangeNotifier {
     }
   }
 
-  /// بعد از وصل شدن، تبلیغ و جستجو خاموش می‌شود تا پهنای باند برای انتقال آزاد بماند.
-  /// فرستنده تا اولین ارسال جستجو را باز نگه می‌دارد تا بتواند گوشی‌های بیشتری اضافه کند.
+  /// بعد از وصل شدن، جستجوی گیرنده خاموش می‌شود تا پهنای باند برای انتقال آزاد بماند.
+  /// فرستنده تا اولین ارسال «دیده‌شدن» را باز نگه می‌دارد تا گیرنده‌های بیشتری هم وصل شوند.
   Future<void> _afterLinked() async {
-    try {
-      await Nearby().stopAdvertising();
-    } catch (_) {}
-    if (_mode == 'search') return;
+    if (_mode == 'wait') return;
     try {
       await Nearby().stopDiscovery();
     } catch (_) {}
   }
 
+  /// با اولین ارسال، تبلیغ و جستجو بسته می‌شود (حداکثر سرعت برای انتقال).
   Future<void> _closeDiscovery() async {
     if (_sentOnce) return;
     _sentOnce = true;
     found.clear();
+    try {
+      await Nearby().stopAdvertising();
+    } catch (_) {}
     try {
       await Nearby().stopDiscovery();
     } catch (_) {}
@@ -458,13 +419,26 @@ class FileTransferService extends ChangeNotifier {
       if (it != null) {
         final int sent = (u.bytesTransferred as num).toInt();
         final int total = (u.totalBytes as num).toInt();
-        if (sent > it.done) it.done = sent;
+        if (sent > it.done) {
+          final now = DateTime.now().millisecondsSinceEpoch;
+          if (it._lastMs == 0) {
+            it._lastMs = now;
+            it._lastBytes = sent;
+          } else if (now - it._lastMs >= 700) {
+            final inst = (sent - it._lastBytes) * 1000 / (now - it._lastMs);
+            it.speed = it.speed <= 0 ? inst : (it.speed * 0.5 + inst * 0.5);
+            it._lastMs = now;
+            it._lastBytes = sent;
+          }
+          it.done = sent;
+        }
         if (total > it.size) it.size = total;
       }
       if (st.contains('SUCCESS')) {
         if (_done.length > 400) _done.clear();
         _done.add(pid);
         if (it != null) {
+          it.speed = 0;
           if (it.mine) {
             it.done = it.size;
             it.state = 'done';
