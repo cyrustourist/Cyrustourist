@@ -394,7 +394,7 @@ class _OfflineChatPageState extends State<OfflineChatPage> {
       return;
     }
     try {
-      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2560, maxHeight: 2560, imageQuality: 90);
+      final x = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
       if (x == null) return;
       final ok = await _svc.sendImage(x.path, room: widget.room);
       if (!mounted) return;
