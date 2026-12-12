@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'account_session.dart';
 import 'badge_service.dart';
 import 'user_profile_service.dart';
 
@@ -109,6 +112,7 @@ class AccountService {
       await BadgeService.setUserUid(canon);
       await pullProfile();
     }
+    unawaited(AccountSession.refreshAll()); // استوری، تیک، سکه و کد معرف بدون بستن اپ تازه می‌شوند
     final acc = j['account'];
     final badge = acc is Map ? '${acc['badge_type'] ?? 'none'}' : 'none';
     return AccountActionResult(ok: true, message: '${j['message'] ?? ''}', switched: switched, badge: badge);
