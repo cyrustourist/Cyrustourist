@@ -56,6 +56,13 @@ class MirrorService : Service() {
         @Volatile var clients = 0
         @Volatile var token = ""
 
+        /** true = تصویر از بازی می‌آید (pushFrame) و ضبط صفحه فریم نمی‌سازد */
+        @Volatile var external = false
+        @Volatile private var inst: MirrorService? = null
+
+        fun setExternal(on: Boolean) { external = on }
+        fun pushFrame(b: ByteArray) { if (external) inst?.setFrame(b) }
+
         fun start(ctx: Context, code: Int, data: Intent, audio: Boolean) {
             val i = Intent(ctx, MirrorService::class.java)
                 .putExtra("code", code)
@@ -105,6 +112,7 @@ class MirrorService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        inst = this
         if (running) return START_NOT_STICKY
         val code = intent.getIntExtra("code", 0)
         val data: Intent? = if (Build.VERSION.SDK_INT >= 33) {
@@ -202,9 +210,18 @@ class MirrorService : Service() {
         }
     }
 
+    private fun setFrame(b: ByteArray) {
+        synchronized(lock) {
+            latest = b
+            seq++
+            lock.notifyAll()
+        }
+    }
+
     private fun onFrame(rd: ImageReader) {
         val img = try { rd.acquireLatestImage() } catch (_: Throwable) { null } ?: return
         try {
+            if (external) return
             val now = SystemClock.uptimeMillis()
             val want = clients > 0 || latest == null || now - lastSnapReq < 5000
             if (!want || now - lastEnc < 66) return
@@ -456,6 +473,8 @@ start();
     }
 
     override fun onDestroy() {
+        external = false
+        inst = null
         running = false
         audioOn = false
         clients = 0
