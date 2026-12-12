@@ -15,6 +15,7 @@ import '../pages/announcements_page.dart';
 import 'cache_service.dart';
 import 'call_service.dart';
 import 'group_service.dart';
+import '../widgets/gift_celebration.dart';
 import '../pages/groups/group_invite.dart';
 
 /// سرویس مرکزی اعلان‌های سایروس توریست.
@@ -405,6 +406,12 @@ class NotificationService {
   }
 
   Future<void> _onForegroundMessage(RemoteMessage message) async {
+    // هدیهٔ لحظه‌ای (data-only): یک ثانیه بعد هدیه گرفته و جشن نشان داده می‌شود
+    if (message.data['type'] == 'gift') {
+      GiftCelebration.wake();
+      return;
+    }
+
     // تماس صوتی ورودی: مستقیم صفحهٔ تماس را باز کن (وابسته به تنظیم اعلان‌های عمومی نیست)
     if (message.data['type'] == 'call' || message.data['type'] == 'call_msg') {
       unawaited(CallService.handleForegroundData(Map<String, dynamic>.from(message.data)));
