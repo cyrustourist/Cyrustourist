@@ -14,6 +14,19 @@ import 'radios_service.dart';
 import 'user_profile_service.dart';
 
 const MethodChannel _filesChannel = MethodChannel('cyrus/files');
+const MethodChannel _lockChannel = MethodChannel('cyrus/net');
+const MethodChannel _screenChannel = MethodChannel('cyrus/livecall');
+
+/// در طول انتقال: قفل وای‌فای (بدون صرفه‌جویی انرژی) و روشن ماندن صفحه.
+/// بدون این، گوشی گیرنده وسط انتقال وای‌فای را کند می‌کند یا صفحه خاموش می‌شود و سرعت می‌افتد.
+Future<void> _holdTransfer(bool on) async {
+  try {
+    await _lockChannel.invokeMethod<bool>('lock', <String, dynamic>{'on': on});
+  } catch (_) {}
+  try {
+    await _screenChannel.invokeMethod<bool>('screen', <String, dynamic>{'on': on});
+  } catch (_) {}
+}
 
 /// یک ردیف در فهرست انتقال (ارسالی یا دریافتی)
 class TransferItem {
@@ -181,6 +194,7 @@ class FileTransferService extends ChangeNotifier {
     try {
       await n.stopAllEndpoints();
     } catch (_) {}
+    unawaited(_holdTransfer(false));
     _peerId = '';
     _peers.clear();
     _sentOnce = false;
@@ -315,6 +329,7 @@ class FileTransferService extends ChangeNotifier {
   void _onResult(String id, Status s) {
     _inflight.remove(id);
     if (s == Status.CONNECTED) {
+      unawaited(_holdTransfer(true));
       _peerId = id;
       _peers[id] = _names[id] ?? '';
       found.remove(id);
@@ -451,9 +466,17 @@ class FileTransferService extends ChangeNotifier {
         _uris.remove(pid);
         _meta.remove(pid);
       }
-      notifyListeners();
+      // به‌روزرسانی پیشرفت هر چند ده میلی‌ثانیه می‌رسد؛ ساختن دوبارهٔ صفحه با هر کدام گوشی ضعیف را کند می‌کرد
+      final fin = st.contains('SUCCESS') || st.contains('FAILURE') || st.contains('CANCELED');
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      if (fin || nowMs - _lastNotifyMs >= 250) {
+        _lastNotifyMs = nowMs;
+        notifyListeners();
+      }
     } catch (_) {}
   }
+
+  int _lastNotifyMs = 0;
 
   /// فایل دریافتی کامل شد و نام آن هم رسید → ذخیره در گالری یا Download
   void _tryFinish(int pid) {
