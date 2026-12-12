@@ -30,6 +30,7 @@ class LiveCam(private val ctx: Context) {
     @Volatile private var quality = 45
     @Volatile private var minGapMs = 100L
     @Volatile private var lastAt = 0L
+    @Volatile private var gen = 0
 
     private var thread: HandlerThread? = null
     private var handler: Handler? = null
@@ -95,9 +96,10 @@ class LiveCam(private val ctx: Context) {
             r.setOnImageAvailableListener({ rd -> onFrame(rd) }, hd)
 
             running = true
+            val myGen = ++gen // تغییر سریع کیفیت/دوربین: بازشدن دیررس دوربین قبلی نباید جای جدید را بگیرد
             mgr.openCamera(id, object : CameraDevice.StateCallback() {
                 override fun onOpened(cam: CameraDevice) {
-                    if (!running) {
+                    if (!running || myGen != gen) {
                         cam.close()
                         return
                     }
@@ -108,7 +110,7 @@ class LiveCam(private val ctx: Context) {
                         req.addTarget(surf)
                         cam.createCaptureSession(listOf(surf), object : CameraCaptureSession.StateCallback() {
                             override fun onConfigured(s: CameraCaptureSession) {
-                                if (!running) {
+                                if (!running || myGen != gen) {
                                     s.close()
                                     return
                                 }
