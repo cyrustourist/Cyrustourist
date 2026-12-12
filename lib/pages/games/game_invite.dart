@@ -73,6 +73,17 @@ class InviteStore extends ChangeNotifier {
   Future<bool> refreshCode() async {
     final ok = await ReferralService.instance.refresh();
     if (ok) {
+      final rs = ReferralService.instance;
+      // آمار از سرور (ثابت و بدون وابستگی به تأیید حساب)؛ مقدار محلی فقط وقتی بیشتر است که هنوز ذخیره نشده
+      if (rs.serverShares > shares) shares = rs.serverShares;
+      final today = WheelStore.dayKey(DateTime.now());
+      if (rewardDay != today) {
+        rewardDay = today;
+        todayCount = 0;
+      }
+      if (rs.serverSharesToday > todayCount) todayCount = rs.serverSharesToday;
+      earned = rs.coinsTotal;
+      await _save();
       code = ReferralService.instance.code;
       friendCode = ReferralService.instance.appliedCode.isNotEmpty ? ReferralService.instance.appliedCode : friendCode;
       notifyListeners();
@@ -359,7 +370,7 @@ class _InvitePageState extends State<InvitePage> {
                       style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg, padding: const EdgeInsets.symmetric(vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
                       onPressed: st.loaded ? _share : null,
                       icon: const Icon(Icons.share_rounded),
-                      label: Text(st.rewardReady ? GameT.t('inv_btn_reward', {'c': InviteStore.coinsText}) : GameT.t('inv_btn'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                      label: Text(st.rewardReady ? GameT.t('inv_btn_reward', {'c': InviteStore.coinsText, 'r': GameT.fa ? wFa(ReferralService.instance.rewardInviter) : '${ReferralService.instance.rewardInviter}'}) : GameT.t('inv_btn'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
