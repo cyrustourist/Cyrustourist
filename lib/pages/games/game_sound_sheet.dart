@@ -12,6 +12,7 @@ Future<void> showGameSoundSheet(BuildContext context, {VoidCallback? onChanged})
   var dice = GameFx.dice;
   var move = GameFx.moveSound;
   var win = GameFx.winSound;
+  var hit = GameFx.hitSound;
   var vol = GameFx.vol.toDouble();
 
   await showModalBottomSheet<void>(
@@ -93,6 +94,7 @@ Future<void> showGameSoundSheet(BuildContext context, {VoidCallback? onChanged})
                       ),
                       group('صدای تاس', 'dice', GameFx.diceOptions, dice, (c) => dice = c),
                       group('صدای حرکت مهره', 'move', GameFx.moveOptions, move, (c) => move = c),
+                      group('صدای زدن مهره', 'hit', GameFx.hitOptions, hit, (c) => hit = c),
                       group('صدای شادی برنده', 'win', GameFx.winOptions, win, (c) => win = c),
                       const SizedBox(height: 8),
                     ],
@@ -105,7 +107,7 @@ Future<void> showGameSoundSheet(BuildContext context, {VoidCallback? onChanged})
                     child: FilledButton(
                       style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                       onPressed: () async {
-                        await GameFx.saveSounds(enabled: enabled, diceCode: dice, moveCode: move, winCode: win, volume: vol.round());
+                        await GameFx.saveSounds(enabled: enabled, diceCode: dice, moveCode: move, winCode: win, volume: vol.round(), hitCode: hit);
                         onChanged?.call();
                         if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
                       },
