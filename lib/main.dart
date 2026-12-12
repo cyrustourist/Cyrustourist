@@ -354,8 +354,19 @@ AppLanguage _appLanguageFromCode(String code) {
   }
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   int _headerBadgeTick = 0;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // برگشت به برنامه: فوراً هدیه‌های تازه را بررسی کن؛ در پس‌زمینه بررسی دوره‌ای متوقف است
+    if (state == AppLifecycleState.resumed) {
+      GiftCelebration.checkNow(() => mounted ? context : null);
+      GiftCelebration.startWatching(() => mounted ? context : null);
+    } else if (state == AppLifecycleState.paused) {
+      GiftCelebration.stopWatching();
+    }
+  }
 
   @override
   void initState() {
@@ -363,6 +374,8 @@ class _HomePageState extends State<HomePage> {
     NotificationService.instance.maybePlayNewAnnouncementSound();
     // هدیه‌های منتظر (پاداش معرفی، هدیهٔ مدیر): آتش‌بازی + نمایش سکه + ادامه
     GiftCelebration.checkOnOpen(() => mounted ? context : null);
+    WidgetsBinding.instance.addObserver(this);
+    GiftCelebration.startWatching(() => mounted ? context : null);
     // بررسی سلامت سرور در پس‌زمینه (بدون قفل‌کردن UI) طبق دستور کار Android:
     // اگر API در دسترس نبود، بقیه‌ی سرویس‌ها (که خودشان API → Cache → محلی
     // را مدیریت می‌کنند) بدون تغییر رفتار عادی ادامه می‌دهند.
@@ -378,6 +391,8 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    GiftCelebration.stopWatching(dispose: true);
     ConnectionStatusService.stopWatching();
     super.dispose();
   }
