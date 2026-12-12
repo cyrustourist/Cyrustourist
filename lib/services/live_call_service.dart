@@ -61,6 +61,7 @@ class LiveCallService extends ChangeNotifier {
   int _wBytes = 0;
   double _jit = 0;
   DateTime? _lastRx;
+  DateTime? _lastAny; // آخرین بستهٔ دریافتی از هر نوع (صدا یا کنترل)
   int _tick = 0;
 
   Future<void> _ident() async {
@@ -266,6 +267,7 @@ class LiveCallService extends ChangeNotifier {
     _wBytes = 0;
     _jit = 0;
     _lastRx = null;
+    _lastAny = null;
     _tick = 0;
     _t0 = DateTime.now();
     notifyListeners();
@@ -275,6 +277,7 @@ class LiveCallService extends ChangeNotifier {
     try {
       await Nearby().stopDiscovery();
     } catch (_) {}
+    unawaited(OfflineMeshService.instance.startLiveForeground(peerName));
     _micSub?.cancel();
     _micSub = _micChannel.receiveBroadcastStream().listen(_onMic, onError: (_) {});
     var ok = false;
@@ -317,6 +320,7 @@ class LiveCallService extends ChangeNotifier {
     if (p.type != PayloadType.BYTES) return;
     final b = p.bytes;
     if (b == null || b.isEmpty) return;
+    _lastAny = DateTime.now();
     if (b[0] == 1) {
       if (stage != 'incall' || b.length < 4) return;
       final seq = (b[1] << 8) | b[2];
@@ -340,7 +344,7 @@ class LiveCallService extends ChangeNotifier {
       final last = _lastRx;
       if (last != null) {
         final dt = now.difference(last).inMilliseconds;
-        _jit += ((dt - 40).abs() - _jit) / 16;
+        if (dt < 1000) _jit += ((dt - 40).abs() - _jit) / 16; // بعد از بی‌صدا/وصل‌شدن دوبارهٔ میکروفن لرزش را خراب نکند
       }
       _lastRx = now;
       _callChannel.invokeMethod<bool>('play', <String, dynamic>{'bytes': Uint8List.sublistView(b, 3)}).catchError((_) => false);
@@ -384,7 +388,9 @@ class LiveCallService extends ChangeNotifier {
       _wLost = 0;
       _wBytes = 0;
     }
-    final last = _lastRx;
+    // وقتی طرف مقابل میکروفن را بسته، بستهٔ صدا نمی‌فرستد ولی پیام ping هر ۲ ثانیه می‌رسد؛
+    // پس زنده‌بودن اتصال با «هر بسته» سنجیده می‌شود، نه فقط صدا (قبلاً بعد از ۱۵ ثانیه بی‌صدایی تماس قطع می‌شد).
+    final last = _lastAny;
     final silent = last == null ? DateTime.now().difference(_t0 ?? DateTime.now()).inSeconds > 20 : DateTime.now().difference(last).inSeconds > 15;
     if (silent) {
       _end('lost', false);
@@ -430,6 +436,7 @@ class LiveCallService extends ChangeNotifier {
     } catch (_) {}
     if (notifyPeer) await Future<void>.delayed(const Duration(milliseconds: 300));
     await _stopNearby();
+    if (wasCall) await OfflineMeshService.instance.stopLiveForeground();
     if (wasCall || stage == 'incall') {
       stage = reason == 'lost' ? 'lost' : 'ended';
     } else {
