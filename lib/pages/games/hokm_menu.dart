@@ -137,13 +137,32 @@ class _HokmLobbyPageState extends State<HokmLobbyPage> {
   void initState() {
     super.initState();
     HokmPrefs.instance.load();
+    _mesh.addListener(_onMesh);
     LastRoom.get('hokm').then((c) {
       if (mounted && c != null) setState(() => _last = c);
     });
   }
 
+  void _onMesh() {
+    if (mounted) setState(() {});
+  }
+
+  /// وضعیت زندهٔ شبکهٔ نزدیک: کاربر ببیند گوشی دیگری وصل شده یا نه.
+  Widget _meshInfo() {
+    final n = _mesh.peers.length;
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Text(
+        !_mesh.running ? 'شبکهٔ نزدیک خاموش است' : (n == 0 ? 'هنوز گوشی دیگری وصل نشده؛ گوشی‌ها را کنار هم بگذارید (بلوتوث، مکان و وای‌فای روشن)…' : 'گوشی‌های وصل‌شده: $n'),
+        textAlign: TextAlign.center,
+        style: TextStyle(color: n == 0 ? const Color(0xffffb4a8) : const Color(0xff9fe3b6), fontSize: 12.5, height: 1.7),
+      ),
+    );
+  }
+
   @override
   void dispose() {
+    _mesh.removeListener(_onMesh);
     _joinTimeout?.cancel();
     _code.dispose();
     if (!_opened) _net?.close();
@@ -215,7 +234,7 @@ class _HokmLobbyPageState extends State<HokmLobbyPage> {
       _st = _LS.joining;
       _busy = false;
     });
-    _joinTimeout = Timer(const Duration(seconds: 30), () {
+    _joinTimeout = Timer(const Duration(seconds: 45), () {
       if (mounted && _st == _LS.joining) _fail('اتاقی با این کد پیدا نشد. کد را بررسی کنید و مطمئن شوید همه‌ی گوشی‌ها به شبکه‌ی نزدیک وصل هستند.');
     });
   }
@@ -334,7 +353,7 @@ class _HokmLobbyPageState extends State<HokmLobbyPage> {
           ],
         );
       case _LS.joining:
-        return const Column(mainAxisSize: MainAxisSize.min, children: [_Title('در حال اتصال…'), SizedBox(height: 18), CircularProgressIndicator(color: Color(0xffe8bb55))]);
+        return Column(mainAxisSize: MainAxisSize.min, children: [const _Title('در حال اتصال…'), const SizedBox(height: 18), const CircularProgressIndicator(color: Color(0xffe8bb55)), _meshInfo()]);
       case _LS.error:
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -363,6 +382,8 @@ class _HokmLobbyPageState extends State<HokmLobbyPage> {
             const SizedBox(height: 8),
             _seatMap(),
             const SizedBox(height: 10),
+            _meshInfo(),
+            const SizedBox(height: 6),
             if (_st == _LS.host) HokmButton(title: 'شروع بازی ($count نفر + ${4 - count} ربات)', icon: Icons.play_arrow_rounded, style: HokmBtnStyle.green, onTap: _start),
           ],
         );
