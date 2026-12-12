@@ -103,6 +103,7 @@ class MainActivity : FlutterActivity() {
     private val mirrorRequestCode = 4821
     private var mirrorResult: MethodChannel.Result? = null
     private var mirrorAudio = false
+    private var mirrorWfdAddr: String? = null
 
     private fun mirrorInfo(ok: Boolean, error: String): HashMap<String, Any> {
         val m = HashMap<String, Any>()
@@ -124,9 +125,13 @@ class MainActivity : FlutterActivity() {
         val r = mirrorResult ?: return
         mirrorResult = null
         if (resultCode == RESULT_OK && data != null) {
-            MirrorService.start(applicationContext, resultCode, data, mirrorAudio)
+            val wa = mirrorWfdAddr
+            mirrorWfdAddr = null
+            MirrorService.start(applicationContext, resultCode, data, mirrorAudio, wa)
             r.success(mirrorInfo(true, ""))
         } else {
+            mirrorWfdAddr = null
+            WfdState.set("failed", "denied")
             r.success(mirrorInfo(false, "denied"))
         }
     }
@@ -320,6 +325,49 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "status" -> result.success(mirrorInfo(MirrorService.running, ""))
+
+                // Miracast داخلی از راه Wi‑Fi Direct (بدون نیاز به مجوز سیستمی)
+                "wfdScan" -> {
+                    val ms = (call.argument<Int>("ms") ?: 7000).toLong()
+                    Thread {
+                        val list = try { WfdP2p.scan(applicationContext, ms) } catch (e: Throwable) { ArrayList<HashMap<String, String>>() }
+                        runOnUiThread { result.success(list) }
+                    }.start()
+                }
+                "wfdStart" -> {
+                    val addr = call.argument<String>("address") ?: ""
+                    if (addr.isEmpty()) {
+                        result.success(mirrorInfo(false, "no_address"))
+                    } else if (mirrorResult != null) {
+                        result.success(mirrorInfo(false, "busy"))
+                    } else {
+                        try {
+                            if (MirrorService.running) MirrorService.stop(applicationContext)
+                            mirrorAudio = false
+                            mirrorWfdAddr = addr
+                            WfdState.set("p2p", "")
+                            val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
+                            mirrorResult = result
+                            startActivityForResult(mpm.createScreenCaptureIntent(), mirrorRequestCode)
+                        } catch (e: Throwable) {
+                            mirrorResult = null
+                            mirrorWfdAddr = null
+                            result.success(mirrorInfo(false, "unsupported"))
+                        }
+                    }
+                }
+                "wfdStatus" -> {
+                    val m = HashMap<String, Any>()
+                    m["state"] = WfdState.state
+                    m["detail"] = WfdState.detail
+                    m["running"] = MirrorService.running
+                    result.success(m)
+                }
+                "wfdStop" -> {
+                    MirrorService.stop(applicationContext)
+                    WfdState.set("idle", "")
+                    result.success(true)
+                }
                 "external" -> {
                     MirrorService.setExternalMode(call.argument<Boolean>("on") ?: false)
                     result.success(true)
