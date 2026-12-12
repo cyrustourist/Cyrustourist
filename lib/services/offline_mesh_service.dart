@@ -124,6 +124,64 @@ class OfflineMeshService extends ChangeNotifier {
     await _startForeground();
   }
 
+  /// سرویس پیش‌زمینه‌ی «تماس زنده‌ی آفلاین» (میکروفن، دوربین، دستگاه متصل).
+  /// بدون آن اندروید با رفتن به پس‌زمینه یا خاموش‌شدن صفحه میکروفن را بی‌صدا و اتصال را قطع می‌کند.
+  Future<void> startLiveForeground(String peer, {bool video = false}) async {
+    callForegroundActive = true;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final android = FlutterLocalNotificationsPlugin()
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (android == null) return;
+      final fa = MenuLanguage.current == 'fa';
+      await android.createNotificationChannel(AndroidNotificationChannel(
+        _fgChannelId,
+        fa ? 'شبکه‌ی آفلاین' : 'Offline network',
+        description: fa ? 'فعال ماندن شبکه‌ی نزدیک در پس‌زمینه' : 'Keeps the nearby network alive in the background',
+        importance: Importance.low,
+        playSound: false,
+        enableVibration: false,
+      ));
+      await android.startForegroundService(
+        _fgNotifId,
+        fa ? 'تماس آفلاین در جریان است' : 'Offline call in progress',
+        peer,
+        notificationDetails: AndroidNotificationDetails(
+          _fgChannelId,
+          fa ? 'شبکه‌ی آفلاین' : 'Offline network',
+          importance: Importance.low,
+          priority: Priority.low,
+          ongoing: true,
+          playSound: false,
+          enableVibration: false,
+          icon: '@drawable/ic_stat_notify',
+          category: AndroidNotificationCategory.call,
+        ),
+        foregroundServiceTypes: {
+          AndroidServiceForegroundType.foregroundServiceTypeMicrophone,
+          AndroidServiceForegroundType.foregroundServiceTypeConnectedDevice,
+          if (video) AndroidServiceForegroundType.foregroundServiceTypeCamera,
+        },
+      );
+    } catch (e) {
+      debugPrint('OfflineMeshService live foreground start: $e');
+    }
+  }
+
+  Future<void> stopLiveForeground() async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        final android = FlutterLocalNotificationsPlugin()
+            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+        await android?.stopForegroundService();
+      } catch (e) {
+        debugPrint('OfflineMeshService live foreground stop: $e');
+      }
+    }
+    _fgOn = false;
+    callForegroundActive = false;
+  }
+
   bool running = false;
   String status = '';
   String myName = '';
