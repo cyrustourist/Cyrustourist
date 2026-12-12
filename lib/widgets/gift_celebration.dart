@@ -17,12 +17,59 @@ class GiftCelebration {
 
   /// از صفحهٔ اصلی صدا زده می‌شود؛ اگر هدیه‌ای نبود هیچ چیز نشان نمی‌دهد.
   static Future<void> checkOnOpen(BuildContext? Function() ctx) async {
-    if (_busy) return;
+    await Future<void>.delayed(const Duration(seconds: 3));
+    await checkNow(ctx, full: true);
+  }
+
+  static Timer? _poll;
+  static BuildContext? Function()? _ctx;
+  static bool _again = false;
+  static Timer? _wakeT;
+
+  /// پیام FCM «gift» رسید: یک ثانیه بعد هدیه‌ها را می‌گیرد (چند پیام پشت‌سرهم یکی می‌شود).
+  static void wake() {
+    final c = _ctx;
+    if (c == null) return;
+    _wakeT?.cancel();
+    _wakeT = Timer(const Duration(seconds: 1), () => checkNow(c));
+  }
+
+  /// بررسی دوره‌ای هدیه‌ها (هر ۱۵ ثانیه) تا واریز مدیر بدون بستن و بازکردن برنامه نمایش داده شود.
+  static void startWatching(BuildContext? Function() ctx) {
+    _ctx = ctx;
+    _poll?.cancel();
+    // با وجود پوش لحظه‌ای، هر ۶۰ ثانیه هم یک بار به‌عنوان پشتیبان بررسی می‌شود (اگر پوش نرسید)
+    _poll = Timer.periodic(const Duration(seconds: 60), (_) => checkNow(ctx));
+  }
+
+  static void stopWatching({bool dispose = false}) {
+    _poll?.cancel();
+    _poll = null;
+    if (dispose) {
+      _wakeT?.cancel();
+      _ctx = null;
+    }
+  }
+
+  /// یک بار هدیه‌های منتظر را می‌پرسد و در صورت وجود می‌گیرد و جشن می‌گیرد.
+  /// full=true یعنی با refresh کامل (هنگام باز شدن)؛ در حالت دوره‌ای فقط یک درخواست سبک زده می‌شود.
+  static Future<void> checkNow(BuildContext? Function() ctx, {bool full = false}) async {
+    if (_busy) {
+      _again = true; // وسط دریافت/نمایش هستیم؛ بعد از پایان دوباره بررسی می‌کنیم
+      return;
+    }
     _busy = true;
     try {
-      await Future<void>.delayed(const Duration(seconds: 3));
       final svc = ReferralService.instance;
-      if (!await svc.refresh() || svc.pending <= 0) return;
+      if (full) {
+        if (!await svc.refresh() || svc.pending <= 0) return;
+      } else {
+        final n = await svc.peekPending();
+        if (n <= 0) return;
+      }
+      // اگر صفحه‌ای برای نمایش جشن نیست، هدیه را نمی‌گیریم تا بعداً با جشن نمایش داده شود
+      final c0 = ctx();
+      if (c0 == null || !c0.mounted) return;
       final r = await svc.claim();
       if (r == null || r.coins <= 0) return;
       final c = ctx();
@@ -45,6 +92,11 @@ class GiftCelebration {
     } catch (_) {
     } finally {
       _busy = false;
+      if (_again) {
+        _again = false;
+        final c = _ctx;
+        if (c != null) Timer(const Duration(seconds: 1), () => checkNow(c));
+      }
     }
   }
 
