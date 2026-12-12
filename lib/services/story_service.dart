@@ -277,6 +277,9 @@ class StoryService {
 
   static bool _registered = false;
 
+  /// بعد از تأیید جی‌میل/شماره (شناسهٔ کاربر ممکن است عوض شود) ثبت دوباره انجام می‌شود.
+  static void resetSession() => _registered = false;
+
   /// سرور بازدید/لایک را فقط برای کاربرِ ثبت‌شده می‌پذیرد؛ بیننده‌ای که هیچ‌وقت
   /// استوری نگذاشته هنوز ثبت نشده بود و بازدید/لایکش بی‌صدا رد می‌شد.
   static Future<void> _ensureRegistered() async {
