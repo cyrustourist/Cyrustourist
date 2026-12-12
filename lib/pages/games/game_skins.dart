@@ -8,6 +8,7 @@ import '../groups/group_ui.dart';
 import 'game_economy.dart';
 import 'game_widgets.dart';
 import 'game_wheel.dart' show wFa;
+import 'ludo_extras.dart' show LudoTalk;
 
 /// طرح‌های صفحه‌ی بازی‌ها (مار و پله، منچ، میوه‌چین) با قفل سکه‌ای.
 /// انتخاب هر بازی روی گوشی ذخیره می‌شود و صفحه‌ی بازی خودش آن را می‌خواند.
@@ -336,9 +337,12 @@ Widget fruitPreview(int i) {
 // چت با ربات (برای بازی‌هایی که حریف ربات دارند)
 
 class BotChatBox extends StatefulWidget {
-  const BotChatBox({super.key, required this.botName, this.me = 'من'});
+  const BotChatBox({super.key, required this.botName, this.me = 'من', this.useLudoLog = false});
   final String botName;
   final String me;
+
+  /// منچ: پیام‌هایی که ربات‌ها حین بازی فرستاده‌اند هم در چت دیده شود
+  final bool useLudoLog;
 
   @override
   State<BotChatBox> createState() => _BotChatBoxState();
@@ -348,6 +352,16 @@ class _BotChatBoxState extends State<BotChatBox> {
   final List<ChatLine> lines = <ChatLine>[];
   final Random _rnd = Random();
   int _last = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.useLudoLog) {
+      for (final m in LudoTalk.log) {
+        lines.add(ChatLine(m.name, m.text, false));
+      }
+    }
+  }
 
   static const List<String> _phrases = <String>['👍 آفرین', '🎲 تاس خوبی آمد!', '😅 اوه نه!', '⏳ زود باش', '🔥 حالا نوبت منه', '🤝 بازی خوبی بود'];
   static const List<String> _replies = <String>['😄 دست خوبی بود', '🤔 بذار فکر کنم', '🔥 حالا نوبت منه', '😅 شانس آوردی', '👏 آفرین', '🎲 تاس‌ها با منه!'];
@@ -361,7 +375,7 @@ class _BotChatBoxState extends State<BotChatBox> {
     Future<void>.delayed(Duration(milliseconds: 800 + _rnd.nextInt(1200)), () {
       if (!mounted) return;
       setState(() {
-        lines.add(ChatLine(widget.botName, _replies[_rnd.nextInt(_replies.length)], false));
+        lines.add(ChatLine(widget.botName, (widget.useLudoLog ? LudoTalk.reply(t) : null) ?? _replies[_rnd.nextInt(_replies.length)], false));
         if (lines.length > 20) lines.removeAt(0);
       });
     });
