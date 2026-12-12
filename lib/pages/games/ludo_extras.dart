@@ -222,6 +222,9 @@ class LudoTalk {
   static Timer? _t;
   static int _last = 0;
 
+  /// منچ آنلاین: ربات‌ها با لحن آدم‌ها و بدون برچسب 🤖 حرف می‌زنند.
+  static bool human = false;
+
   static void reset() {
     log.clear();
     _t?.cancel();
@@ -256,6 +259,18 @@ class LudoTalk {
     'win': <String>['🏆 بردم! بازی خوبی بود', '🥇 این دست مال من بود', '😄 ممنون از بازی'],
     'lose': <String>['👏 آفرین، بردی', '🤝 بازی خوبی بود', '😅 دفعهٔ بعد جبران می‌کنم', '🙌 حرفه‌ای بودی'],
     'praise': <String>['👍 آفرین', '👏 خوب بازی کردی', '😮 حرکت قشنگی بود'],
+    'greet': <String>['سلام 👋', 'سلام بچه‌ها 😄', 'درود 🙌', 'hi 👋', 'سلام، شروع کنیم؟'],
+    'idle': <String>['بریم بریم ⚡', 'کی برنده می‌شه؟ 🤔', 'این تاس امروز باهام قهره 😒', 'بازی قشنگیه 😄', 'مراقب مهره‌هات باش 😏', 'یه شش بده خدا 🙏'],
+  };
+
+  /// جمله‌های اضافه برای حالت آنلاین (محاوره‌ای‌تر)
+  static const Map<String, List<String>> _faHuman = <String, List<String>>{
+    'capture': <String>['هاهاها زدمت 😂', 'sorry bro 😅', 'جاتو گرفتم 😜', 'یه تیکه کم شد 😎'],
+    'captured': <String>['ایششش 😩', 'اینم از شانس ما 🙄', 'نامردی کردی 😂', 'باشه باشه 😤'],
+    'six': <String>['شیششش 🔥', 'بالاخره شش اومد 😮‍💨', 'آخیش 😅'],
+    'home': <String>['یکی رفت تو خونه 🏡', 'یکی نجات پیدا کرد 🙌'],
+    'win': <String>['gg 🏆 ممنون', 'آخیش بردم 😄'],
+    'lose': <String>['gg آفرین 👏', 'تبریک 🎉', 'خوب بازی کردی 🤝'],
   };
 
   static const Map<String, List<String>> _en = <String, List<String>>{
@@ -267,6 +282,8 @@ class LudoTalk {
     'win': <String>['🏆 I won! Good game', '🥇 This round is mine', '😄 Thanks for playing'],
     'lose': <String>['👏 Well played, you won', '🤝 Good game', '😅 I will get you next time', '🙌 You were great'],
     'praise': <String>['👍 Nice', '👏 Well played', '😮 Lovely move'],
+    'greet': <String>['Hi 👋', 'Hello everyone 😄', 'hey 🙌'],
+    'idle': <String>['Let us go ⚡', 'Who will win? 🤔', 'Dice hate me today 😒', 'Nice game 😄'],
   };
 
   /// یک جملهٔ مناسب نتیجه؛ بسته به «پرحرفی» گاهی null (ساکت). بین دو پیام حداقل ۳ ثانیه فاصله است.
@@ -279,7 +296,8 @@ class LudoTalk {
     if (kind == 'win' || kind == 'lose' || kind == 'finish') p = min(1.0, p + 0.3);
     if (kind == 'six' || kind == 'praise') p *= 0.6;
     if (_r.nextDouble() > p) return null;
-    final l = (GameT.fa ? _fa : _en)[kind];
+    var l = (GameT.fa ? _fa : _en)[kind];
+    if (human && GameT.fa && _faHuman[kind] != null) l = <String>[...?l, ..._faHuman[kind]!];
     if (l == null || l.isEmpty) return null;
     _last = now;
     return _pick(l);
@@ -289,7 +307,7 @@ class LudoTalk {
   static void botSay(String name, String kind, {void Function(String name, String text)? onSay}) {
     final t = line(kind);
     if (t == null) return;
-    Future<void>.delayed(Duration(milliseconds: 450 + _r.nextInt(1100)), () {
+    Future<void>.delayed(Duration(milliseconds: human ? 900 + _r.nextInt(1700) : 450 + _r.nextInt(1100)), () {
       show(name, t);
       if (onSay != null) onSay(name, t);
     });
@@ -717,4 +735,38 @@ Future<void> showLudoAdvancedSheet(BuildContext context) async {
       },
     ),
   );
+}
+
+
+// ================================================================= بازیکن‌های همراه در منچ آنلاین
+
+class LudoBotPersona {
+  const LudoBotPersona(this.name, this.av);
+  final String name;
+
+  /// اندیس آواتار آماده (HokmPrefs.avatars) به‌صورت متن
+  final String av;
+}
+
+/// نام‌های ایرانی (فارسی، لاتین و ترکیبی)؛ حداکثر ۱۴ نویسه تا همه‌جا جا شود.
+class LudoOnlineBots {
+  LudoOnlineBots._();
+
+  static const List<String> names = <String>[
+    'سارا', 'علیرضا_۹۳', 'mahsa.n', 'Amir_gh', 'نگین 🌸', 'پوریا', 'Arash2000', 'ستاره', 'مهدی.ر', 'Parsa_k',
+    'نازنین', 'reza_t77', 'الناز', 'Kian', 'هانیه', 'saeed.m', 'مریم', 'Mina_88', 'بهنام', 'Ali_x',
+    'سپیده', 'Hamed', 'یاسمن', 'مهرداد', 'Nima.s', 'غزل', 'Shayan', 'نسترن', 'آرش', 'Setareh',
+    'فرزاد', 'Kasra', 'دنیا', 'Tina_r', 'بابک', 'ریحانه', 'Omid', 'ترانه', 'Sina_91', 'مهسا',
+    'Pegah', 'کامران', 'سحر', 'Danial', 'نیلوفر', 'Hossein_a', 'آیدا', 'Ramin', 'پریسا', 'Soroush',
+    'ساناز', 'امیرحسین', 'Zahra.t', 'مهیار', 'Elham', 'سروش', 'Niloo', 'آریا', 'Farnaz', 'Matin',
+    'بیتا', 'Mobin_7', 'رها', 'Taha.d', 'شیدا 💫', 'Erfan', 'آوا', 'Yashar', 'نرگس', 'dr_Navid',
+  ];
+
+  static LudoBotPersona pick(Random r, Set<String> used, int avatarCount) {
+    for (var i = 0; i < 40; i++) {
+      final n = names[r.nextInt(names.length)];
+      if (!used.contains(n)) return LudoBotPersona(n, '${r.nextInt(avatarCount < 1 ? 1 : avatarCount)}');
+    }
+    return LudoBotPersona(names[r.nextInt(names.length)], '${r.nextInt(avatarCount < 1 ? 1 : avatarCount)}');
+  }
 }
