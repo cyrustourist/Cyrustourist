@@ -27,7 +27,21 @@ class GiftCelebration {
       if (r == null || r.coins <= 0) return;
       final c = ctx();
       if (c == null || !c.mounted) return;
-      await show(c, r.coins, subtitle: r.titles.isEmpty ? '' : r.titles.take(2).join('\n'));
+      final welcome = r.kinds.contains('welcome');
+      final invited = r.kinds.contains('ref_inviter');
+      final only = r.kinds.toSet().length == 1;
+      if (welcome && only) {
+        await show(c, r.coins, title: '🎁 هدیهٔ خوش‌آمدگویی', subtitle: 'به سایروس توریست خوش آمدی!\nاین سکه‌ها هدیهٔ نصب برنامه است.');
+      } else if (invited && only) {
+        await show(c, r.coins, title: '🎉 شادباش! یک دوست را دعوت کردی', subtitle: 'دوستت با کد تو ثبت شد و سکهٔ معرفی به حسابت اضافه شد.');
+      } else {
+        final lines = <String>[
+          if (welcome) 'هدیهٔ خوش‌آمدگویی',
+          if (invited) 'یک دوست را دعوت کردی',
+          ...r.titles.where((t) => t != 'هدیهٔ خوش‌آمدگویی' && !t.contains('دوست را دعوت کردی')).take(2),
+        ];
+        await show(c, r.coins, subtitle: lines.take(3).join('\n'));
+      }
     } catch (_) {
     } finally {
       _busy = false;
