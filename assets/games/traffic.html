@@ -890,7 +890,7 @@ const inp={steer:0,gas:0,brk:0,nit:0,hb:0,horn:0,l:0,r:0,sv:0,wheelA:0,gasV:0,br
 const mkR=o=>Object.assign({x:0,y:0,z:0,yaw:0,pit:0,rol:0,vf:0,vl:0,w:0,str:0,spin:0,gear:1,rpm:.15,thr:0,brk:0,s:0,lap:-1,prog:0,hint:-1,d:0,fin:false,finT:0,dmg:0,inv:0,flipT:0,roll:0,nitro:1,off:false,tl:0,v:0,col:0,gm:'D'},o);
 const place=(r,s,d)=>{const T=G.T,p=T.at(s);r.x=p.x+p.lx*d;r.z=p.z+p.lz*d;r.y=p.y;r.yaw=p.psi;r.s=((s%T.L)+T.L)%T.L;r.d=d;r.hint=Math.floor(r.s/T.ds);r.prog=s;r.lap=s<0?-1:0;r.vf=r.vl=r.w=0};
 const slotS=(k,c)=>c.mode=='hwy'?-(6+(k>>1)*9):-(6+k*7.5),slotD=(k,c,T)=>c.mode=='hwy'?(c.md==1?[-2,-6,-2,-6]:[2,6,2,6])[k%4]:(k%2?1:-1)*T.W*.2;
-function launch(cfg){if(cfg&&cfg.mode=='hwy'&&!cfg.net&&!cfg.__d){cfg.__d=1;const l=document.getElementById('ldg');if(l)l.style.display='flex';setTimeout(()=>{try{launch0(cfg)}finally{if(l)l.style.display='none';delete cfg.__d}},40);return}launch0(cfg)}
+function launch(cfg){if(cfg&&!cfg.net&&!cfg.__d){cfg.__d=1;msg({id:0,a:'load',n:1,w:'race'});const l=document.getElementById('ldg');if(l)l.style.display='flex';setTimeout(()=>{try{launch0(cfg)}finally{if(l)l.style.display='none';delete cfg.__d;msg({id:0,a:'load',n:0})}},40);return}launch0(cfg)}
 function launch0(cfg){VILL=false;document.body.classList.remove('vil');au();setMusic('race');const T=buildTrack(cfg.tr,SV.gfx);const row=carById(SV.car),up=upOf(row[0]);
 G={cfg,T,rows:[],state:'grid',cd:4.2,t:0,clock:0,paused:false,lives:3,conts:0,msgs:[],shake:0,cam:{yaw:0,x:0,y:3,z:0,fov:62},rain:[],lapStart:0,rec:[],ghost:null,ghostBest:null,laps:cfg.laps,wet:T.env.wet>0,night:T.d[1]==2||T.d[2]==2||T.d[2]==1,done:false,pos:1,resTm:0,sk:[null,null],skN:0,net:cfg.net||null,lastCue:0,cpS:0};G.FD=cfg.mode=='hwy'?(cfg.dist||5000):cfg.laps*T.L;G.nm=0;G.cr=0;G.score=0;G.combo=0;G.lastNm=-9;G.far=[190,240,300][SV.gfx||0];if(cfg.mode=='hwy'){G.lives=5;G.traf=mkTraffic(cfg,T)}
 const pl=mkR({isP:1,gm:'D',stk:stkOf(row[0]),row,col:colOf(row[0]),st:stats(row,up),name:SV.nm||DRV[SV.drv][LANG=='fa'?1:0],nitro:1});G.pl=pl;G.racers=[pl];
@@ -1412,7 +1412,7 @@ brk:'<svg viewBox="0 0 24 24" style="width:40px;height:40px"><path d="M4 18 9 6h
 const GMS=['P','R','N','D','S','L'];
 function markGear(){const e=$('#gsel');if(!e)return;const g=G&&G.pl?G.pl.gm:'D';e.querySelectorAll('b').forEach(b=>b.classList.toggle('on',b.dataset.g==g))}
 function setGear(g){if(!G||!G.pl||G.paused)return;const p=G.pl;if((g=='P'||g=='R')&&Math.abs(p.vf)>3){toast(t('stopfirst'));SFX.err();return}if(p.gm!=g){p.gm=g;SFX.sh();vibr(1)}markGear()}
-const TVX={on:false,pad:false,busy:false,t:0,c:null,x:null};
+const TVX={on:false,pad:false,busy:false,t:0,c:null,x:null};let BOOTED=0;
 const CTLM=()=>TVX.pad&&SV.ctl!='tilt'?'wheel':SV.ctl=='arrows'||(SV.ctl=='wheel'&&((SV.wst|0)==6||(SV.wst|0)==7))?'arrows':SV.ctl;
 function applyUI(){document.body.classList.toggle('arrows',CTLM()=='arrows');document.body.classList.toggle('cres1',(SV.wst|0)==6&&SV.ctl=='wheel');document.body.classList.toggle('cres2',(SV.wst|0)==7&&SV.ctl=='wheel');document.documentElement.style.setProperty('--wf',SV.wsz||1);document.body.classList.remove('pst0','pst1','pst2');document.body.classList.add('pst'+(SV.pst||0))}
 function openQuick(){if(!G||(G.paused&&S.classList.contains('on')))return;G.paused=true;hornOff();if(AC){engSnd(E1,.1,0,4,0,0);engSnd(E2,.1,0,4,0,0);[SK,WN,RN,WH].forEach(n=>n.g.gain.value=0)}BACK=uiResume;uiQuick2()}
@@ -1697,7 +1697,7 @@ function tvOff(local){TVX.on=false;TVX.pad=false;document.body.classList.remove(
 window.__tvPad=on=>{if(on){TVX.on=true;TVX.pad=true;tvBuild();document.body.classList.add('tvpad');applyUI();toast(F2g('روی تصویر دسته لمس کنید','Touch the gamepad'))}else{tvOff(true);toast(F2g('تلویزیون وصل نشد','TV not connected'))}};
 bind('#bTv',()=>{if(!IN){toast('TV: app only');return}SFX.clk();uiPause();msg({id:0,a:'tvpad'})});
 let last=0,acc=0;
-function frame(ts){requestAnimationFrame(frame);const dt0=mn(.1,(ts-last)/1000||0);last=ts;simT+=dt0;if(RUMB&&(!G||G.paused||TVM))rumble(0);try{if(TVM)tvFrame(dt0);else if(G&&VILL)drawVillage(dt0);else if(G){if(!G.paused){acc+=dt0;let n=0;while(acc>=1/60&&n<4){updateRace(1/60);acc-=1/60;n++}if(n==4)acc=0}renderRace(G.paused,dt0)}else renderShow(dt0);if(TVX.on)tvCap(ts)}catch(e){console.error(e);showErr(e)}}
+function frame(ts){requestAnimationFrame(frame);const dt0=mn(.1,(ts-last)/1000||0);last=ts;simT+=dt0;if(RUMB&&(!G||G.paused||TVM))rumble(0);try{if(TVM)tvFrame(dt0);else if(G&&VILL)drawVillage(dt0);else if(G){if(!G.paused){acc+=dt0;let n=0;while(acc>=1/60&&n<4){updateRace(1/60);acc-=1/60;n++}if(n==4)acc=0}renderRace(G.paused,dt0)}else renderShow(dt0);if(TVX.on)tvCap(ts);if(!BOOTED){BOOTED=1;msg({id:0,a:'load',n:0})}}catch(e){console.error(e);showErr(e)}}
 let errShown=false;function showErr(e){if(errShown)return;errShown=true;toast('⚠ '+((e&&e.message)||e))}
 addEventListener('error',e=>showErr(e.error||e.message));
 addEventListener('pointerdown',()=>au(),{once:false});window.__bg=()=>{if(!TVM&&G&&!G.net&&!G.paused&&!G.done&&!VILL){__freeWheel();uiPause()}};
