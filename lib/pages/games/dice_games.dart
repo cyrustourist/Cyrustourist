@@ -24,6 +24,7 @@ import 'game_sound_sheet.dart';
 import 'hokm_prefs.dart' show HokmPrefs;
 import 'hokm_widgets.dart' show HokmAvatar;
 import 'ludo_prefs.dart';
+import 'ludo_extras.dart';
 
 /// بازی‌های تاسی: «مار و پله» و «منچ» (با ربات یا دو نفره روی یک گوشی).
 /// بدون اینترنت کار می‌کنند و نتیجه مثل بازی‌های آفلاین دیگر با [GameWallet.reportOffline] سکه می‌دهد.
@@ -869,10 +870,16 @@ Future<void> _showLudoSettings(BuildContext context, {VoidCallback? onBoard, Voi
                 title: GameT.fa ? 'پس‌زمینهٔ صفحه (چند مدل رنگی)' : 'Page background',
                 onTap: () => _showLudoBgPicker(sheetCtx),
               ),
+              const LudoSoundTypes(),
               _SheetAction(
                 icon: Icons.volume_up_rounded,
                 title: GameT.fa ? 'صدا و لرزش' : 'Sound & vibration',
                 onTap: () => showGameSoundSheet(sheetCtx),
+              ),
+              _SheetAction(
+                icon: Icons.tune_rounded,
+                title: GameT.fa ? 'گزینه‌های پیشرفته (تم رنگ، ستاره، ربات‌ها)' : 'Advanced (colour theme, star, robots)',
+                onTap: () => showLudoAdvancedSheet(sheetCtx),
               ),
               if (onChat != null)
                 _SheetAction(
@@ -2976,6 +2983,7 @@ Widget _ludoStage({
           ],
         ),
       ),
+      const Positioned(left: 14, right: 14, bottom: 22, child: IgnorePointer(child: LudoBubbleLine())),
       if (overlay != null) Positioned.fill(child: overlay),
     ],
   );
@@ -3268,7 +3276,7 @@ Widget _buildLudoBoard({
     }
   }
   final children = <Widget>[
-    Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _LudoPainter(activeSeat: seats[turn], q: q)))),
+    Positioned.fill(child: RepaintBoundary(child: ValueListenableBuilder<int>(valueListenable: LudoAdv.look, builder: (_, __, ___) => CustomPaint(painter: _LudoPainter(activeSeat: seats[turn], q: q))))),
     Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _LudoYardPainter(seats: seats, q: q, activeSeat: seats[turn])))),
   ];
   final pieceKids = <MapEntry<double, Widget>>[];
@@ -3387,6 +3395,7 @@ class _LudoPageState extends State<LudoPage> {
   void initState() {
     super.initState();
     LudoPrefs.load();
+    LudoTalk.reset();
     _lookLoad().then((_) {
       if (mounted) setState(() {});
     });
@@ -3448,7 +3457,7 @@ class _LudoPageState extends State<LudoPage> {
         child: SafeArea(
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(12, 4, 12, 12 + MediaQuery.of(c).viewInsets.bottom),
-            child: BotChatBox(botName: GameT.t('robot')),
+            child: BotChatBox(botName: GameT.t('robot'), useLudoLog: true),
           ),
         ),
       ),
@@ -3465,6 +3474,7 @@ class _LudoPageState extends State<LudoPage> {
 
   void _restart() {
     _gen++;
+    LudoTalk.reset();
     setState(() {
       for (final row in toks) {
         for (var i = 0; i < 4; i++) {
@@ -3534,7 +3544,7 @@ class _LudoPageState extends State<LudoPage> {
       return;
     }
     if (isBotSeat(turn)) {
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await Future<void>.delayed(Duration(milliseconds: LudoAdv.think(500, _rnd)));
       if (!mounted || gen != _gen) return;
       final i = _Ludo.botPick(toks, seats, turn, r, widget.level, _rnd);
       await _doMove(i, r, gen);
@@ -3566,9 +3576,26 @@ class _LudoPageState extends State<LudoPage> {
     _doMove(i, r, gen);
   }
 
+  /// ربات‌ها بر پایهٔ نتیجهٔ حرکت پیام می‌دهند (زدن، خوردن، شش، رسیدن به مرکز)
+  void _botReact(int who, List<List<int>> before, int r, int cap) {
+    if (!isBot) return;
+    LudoTalk.afterMove(
+      who: who,
+      roll: r,
+      cap: cap,
+      fin: 57,
+      before: before,
+      after: toks,
+      n: seats.length,
+      isBot: isBotSeat,
+      nameOf: (pl) => LudoTalk.tag(_bots[pl - 1]),
+    );
+  }
+
   Future<void> _doMove(int i, int r, int gen) async {
     final who = turn;
     var cap = 0;
+    final before = LudoTalk.copy(toks);
     setState(() {
       cap = _Ludo.move(toks, seats, who, i, r);
       msg = cap > 0 ? _dt('captured') : '';
@@ -3578,6 +3605,7 @@ class _LudoPageState extends State<LudoPage> {
     } else {
       GameFx.move();
     }
+    _botReact(who, before, r, cap);
     await Future<void>.delayed(const Duration(milliseconds: 650));
     if (!mounted || gen != _gen) return;
     if (_home(who) == 4) {
@@ -3614,7 +3642,7 @@ class _LudoPageState extends State<LudoPage> {
 
   void _maybeBot(int gen) {
     if (!isBotSeat(turn) || finished) return;
-    Future<void>.delayed(const Duration(milliseconds: 800), () {
+    Future<void>.delayed(Duration(milliseconds: LudoAdv.think(800, _rnd)), () {
       if (!mounted || gen != _gen || finished || !isBotSeat(turn) || busy || awaiting) return;
       _roll();
     });
@@ -3629,6 +3657,9 @@ class _LudoPageState extends State<LudoPage> {
     } else {
       result = 'win';
       level = 'local';
+    }
+    if (isBot) {
+      LudoTalk.afterGame(winner: winner, n: seats.length, isBot: isBotSeat, nameOf: (pl) => LudoTalk.tag(_bots[pl - 1]));
     }
     final g = await _w.reportOffline(result, level, game: 'ludo');
     if (!mounted) return;
@@ -3718,10 +3749,11 @@ class _LudoPageState extends State<LudoPage> {
 }
 
 class _LudoPainter extends CustomPainter {
-  _LudoPainter({required this.activeSeat, this.q = 0}) : skin = kLudoSkins[SkinStore.idx('ludo', kLudoSkins.length) == 0 ? kLudoSkins.length - 1 : SkinStore.idx('ludo', kLudoSkins.length)];
+  _LudoPainter({required this.activeSeat, this.q = 0}) : skin = LudoAdv.themeSkin ?? kLudoSkins[SkinStore.idx('ludo', kLudoSkins.length) == 0 ? kLudoSkins.length - 1 : SkinStore.idx('ludo', kLudoSkins.length)];
   final int activeSeat;
   final int q; // چرخش صفحه (۹۰ درجه‌ای) تا جایگاه من پایین‌سمت‌راست باشد
   final LudoSkin skin;
+  final int lk = LudoAdv.look.value; // تغییر تم یا پررنگی ستاره = کشیدن دوباره
 
   Color _mix(Color a, Color b, double t) => Color.lerp(a, b, t) ?? a;
 
@@ -3767,11 +3799,16 @@ class _LudoPainter extends CustomPainter {
         ..color = const Color(0x55000000),
     );
     if (star) {
-      final tp = TextPainter(
-        text: TextSpan(text: '★', style: TextStyle(color: starColor ?? const Color(0xff9aa6b8), fontSize: r * 1.25)),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, o - Offset(tp.width / 2, tp.height / 2));
+      final lv = LudoAdv.starLevel.value;
+      if (lv == 0) {
+        final tp = TextPainter(
+          text: TextSpan(text: '★', style: TextStyle(color: starColor ?? const Color(0xff9aa6b8), fontSize: r * 1.25)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, o - Offset(tp.width / 2, tp.height / 2));
+      } else {
+        ludoPaintStar(canvas, o, r * (lv >= 2 ? 0.86 : 0.8), starColor ?? const Color(0xff1f3a8a), level: lv, goldAtMax: starColor == null);
+      }
     }
   }
 
@@ -3901,7 +3938,7 @@ class _LudoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _LudoPainter old) => old.activeSeat != activeSeat || old.skin != skin || old.q != q;
+  bool shouldRepaint(covariant _LudoPainter old) => old.activeSeat != activeSeat || old.skin != skin || old.q != q || old.lk != lk;
 }
 
 // ================================================================= منچ جمعی (گوشی‌های نزدیک، بدون اینترنت)
@@ -3998,6 +4035,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   void initState() {
     super.initState();
     LudoPrefs.load();
+    LudoTalk.reset();
     _lookLoad().then((_) {
       if (mounted) setState(() {});
     });
@@ -4184,7 +4222,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         }
         break;
       case 'lu_ros':
-        if (stage == 'join' && '${m['code']}' == code && from == hostUid) {
+        if ((stage == 'join' || stage == 'play') && '${m['code']}' == code && from == hostUid) {
           final l = (m['ids'] as List<dynamic>).map((e) => '$e').toList();
           final n = (m['names'] as List<dynamic>).map((e) => '$e').toList();
           if (l.contains(_mesh.myUid)) {
@@ -4217,6 +4255,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
               chat.add(_ChatMsg(fromName, t, false));
               if (chat.length > 30) chat.removeAt(0);
             });
+            LudoTalk.show(fromName, t);
           }
         }
         break;
@@ -4389,6 +4428,8 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   void _hostStart() {
     if (ids.length < 2) return;
     _gen++;
+    _fillBots();
+    LudoTalk.reset();
     seats = _ludoSeats(ids.length);
     toks = <List<int>>[for (var i = 0; i < seats.length; i++) <int>[0, 0, 0, 0]];
     turn = 0;
@@ -4409,8 +4450,66 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     _dlKey = '';
     stage = 'play';
     _lastSnap = DateTime.now().millisecondsSinceEpoch;
+    _sendRoster();
     _push();
     _maybeAuto();
+  }
+
+  bool _isBotId(String id) => LudoAdv.isBotId(id);
+
+  /// میزبان: جای خالی را با ربات پر می‌کند (تا ۴ نفر). ربات‌ها مثل آدم فکر می‌کنند و پیام می‌دهند.
+  void _fillBots() {
+    for (var k = ids.length - 1; k >= 0; k--) {
+      if (_isBotId(ids[k])) {
+        ids.removeAt(k);
+        if (k < pnames.length) pnames.removeAt(k);
+      }
+    }
+    if (!LudoAdv.fillBots.value || ids.length >= 4) return;
+    final bots = _pickBots(4 - ids.length, _rnd);
+    for (var k = 0; k < bots.length; k++) {
+      final id = 'bot:${_rnd.nextInt(1 << 30)}-$k';
+      ids.add(id);
+      pnames.add(LudoTalk.tag(bots[k]));
+      avOf[id] = bots[k][2];
+    }
+  }
+
+  /// پیام ربات برای همهٔ بازیکن‌ها (از طرف میزبان فرستاده می‌شود)
+  void _botOnSay(String nm, String t) {
+    if (!mounted || !isHost) return;
+    _send(<String, dynamic>{'g': 'lu_chat', 'code': code, 't': t, 'nm': nm});
+    setState(() {
+      chat.add(_ChatMsg(nm, t, false));
+      if (chat.length > 30) chat.removeAt(0);
+    });
+  }
+
+  void _botReact(int who, List<List<int>> before, int r, int cap) {
+    if (!isHost) return;
+    LudoTalk.afterMove(
+      who: who,
+      roll: r,
+      cap: cap,
+      fin: 57,
+      before: before,
+      after: toks,
+      n: seats.length,
+      isBot: (pl) => pl < ids.length && _isBotId(ids[pl]),
+      nameOf: (pl) => pnames[pl],
+      onSay: _botOnSay,
+    );
+  }
+
+  void _botEnd() {
+    if (!isHost) return;
+    LudoTalk.afterGame(
+      winner: winner,
+      n: seats.length,
+      isBot: (pl) => pl < ids.length && _isBotId(ids[pl]),
+      nameOf: (pl) => pnames[pl],
+      onSay: _botOnSay,
+    );
   }
 
   bool _gone(int pl) => (pl != 0 && !_mesh.isReachable(ids[pl])) || (_timeouts[pl] ?? 0) >= 2;
@@ -4420,7 +4519,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     if (!_gone(turn)) return;
     final gen = _gen;
     final pl = turn;
-    Future<void>.delayed(const Duration(milliseconds: 900), () {
+    Future<void>.delayed(Duration(milliseconds: _isBotId(ids[pl]) ? LudoAdv.think(1500, _rnd) : 900), () {
       if (!mounted || gen != _gen) return;
       _hostRoll(pl);
     });
@@ -4463,9 +4562,10 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     if (_gone(turn)) {
       ph = 'shown';
       _push();
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+      final botSeat = _isBotId(ids[turn]);
+      await Future<void>.delayed(Duration(milliseconds: botSeat ? LudoAdv.think(900, _rnd) : 500));
       if (!mounted || gen != _gen) return;
-      final i = _Ludo.botPick(toks, seats, turn, r, BotLevel.normal, _rnd);
+      final i = _Ludo.botPick(toks, seats, turn, r, botSeat ? LudoAdv.level : BotLevel.normal, _rnd);
       await _hostMove(i, r, gen);
       return;
     }
@@ -4496,6 +4596,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
 
   Future<void> _hostMove(int i, int r, int gen) async {
     final who = turn;
+    final before = LudoTalk.copy(toks);
     final cap = _Ludo.move(toks, seats, who, i, r);
     msgKey = cap > 0 ? 'captured' : '';
     if (cap > 0) {
@@ -4503,6 +4604,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     } else {
       GameFx.move();
     }
+    _botReact(who, before, r, cap);
     ph = 'shown';
     _push();
     await Future<void>.delayed(const Duration(milliseconds: 650));
@@ -4517,6 +4619,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         ph = 'over';
         busy = false;
         _push();
+        _botEnd();
         _report();
         return;
       }
@@ -4688,6 +4791,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         const SizedBox(height: 6),
         Text(_dt('lu_code', <String, String>{'c': code}), textAlign: TextAlign.center, style: const TextStyle(color: gMuted, fontSize: 12)),
         const SizedBox(height: 10),
+        const LudoFillBotsTile(),
         _bigButton(Icons.play_arrow_rounded, ids.length < 2 ? _dt('lu_needmin') : _dt('lu_start'), ids.length < 2 ? null : _hostStart),
       ],
     );
@@ -4938,6 +5042,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
   void initState() {
     super.initState();
     LudoPrefs.load();
+    LudoTalk.reset();
     _lookLoad().then((_) {
       if (mounted) setState(() {});
     });
@@ -5121,7 +5226,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
         }
         break;
       case 'sl_ros':
-        if (stage == 'join' && '${m['code']}' == code && from == hostUid) {
+        if ((stage == 'join' || stage == 'play') && '${m['code']}' == code && from == hostUid) {
           final l = (m['ids'] as List<dynamic>).map((e) => '$e').toList();
           final n = (m['names'] as List<dynamic>).map((e) => '$e').toList();
           if (l.contains(_mesh.myUid)) {
@@ -5154,6 +5259,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
               chat.add(_ChatMsg(fromName, t, false));
               if (chat.length > 30) chat.removeAt(0);
             });
+            LudoTalk.show(fromName, t);
           }
         }
         break;
@@ -5322,6 +5428,8 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
   void _hostStart() {
     if (ids.length < 2) return;
     _gen++;
+    _fillBots();
+    LudoTalk.reset();
     seats = _starSeats(ids.length);
     toks = <List<int>>[for (var i = 0; i < seats.length; i++) <int>[0, 0, 0, 0]];
     turn = 0;
@@ -5341,8 +5449,66 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
     _dlKey = '';
     stage = 'play';
     _lastSnap = DateTime.now().millisecondsSinceEpoch;
+    _sendRoster();
     _push();
     _maybeAuto();
+  }
+
+  bool _isBotId(String id) => LudoAdv.isBotId(id);
+
+  /// میزبان: جای خالی را با ربات پر می‌کند (تا ۴ نفر). ربات‌ها مثل آدم فکر می‌کنند و پیام می‌دهند.
+  void _fillBots() {
+    for (var k = ids.length - 1; k >= 0; k--) {
+      if (_isBotId(ids[k])) {
+        ids.removeAt(k);
+        if (k < pnames.length) pnames.removeAt(k);
+      }
+    }
+    if (!LudoAdv.fillBots.value || ids.length >= 4) return;
+    final bots = _pickBots(4 - ids.length, _rnd);
+    for (var k = 0; k < bots.length; k++) {
+      final id = 'bot:${_rnd.nextInt(1 << 30)}-$k';
+      ids.add(id);
+      pnames.add(LudoTalk.tag(bots[k]));
+      avOf[id] = bots[k][2];
+    }
+  }
+
+  /// پیام ربات برای همهٔ بازیکن‌ها (از طرف میزبان فرستاده می‌شود)
+  void _botOnSay(String nm, String t) {
+    if (!mounted || !isHost) return;
+    _send(<String, dynamic>{'g': 'sl_chat', 'code': code, 't': t, 'nm': nm});
+    setState(() {
+      chat.add(_ChatMsg(nm, t, false));
+      if (chat.length > 30) chat.removeAt(0);
+    });
+  }
+
+  void _botReact(int who, List<List<int>> before, int r, int cap) {
+    if (!isHost) return;
+    LudoTalk.afterMove(
+      who: who,
+      roll: r,
+      cap: cap,
+      fin: _sFin,
+      before: before,
+      after: toks,
+      n: seats.length,
+      isBot: (pl) => pl < ids.length && _isBotId(ids[pl]),
+      nameOf: (pl) => pnames[pl],
+      onSay: _botOnSay,
+    );
+  }
+
+  void _botEnd() {
+    if (!isHost) return;
+    LudoTalk.afterGame(
+      winner: winner,
+      n: seats.length,
+      isBot: (pl) => pl < ids.length && _isBotId(ids[pl]),
+      nameOf: (pl) => pnames[pl],
+      onSay: _botOnSay,
+    );
   }
 
   bool _gone(int pl) => (pl != 0 && !_mesh.isReachable(ids[pl])) || (_timeouts[pl] ?? 0) >= 2;
@@ -5352,7 +5518,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
     if (!_gone(turn)) return;
     final gen = _gen;
     final pl = turn;
-    Future<void>.delayed(const Duration(milliseconds: 900), () {
+    Future<void>.delayed(Duration(milliseconds: _isBotId(ids[pl]) ? LudoAdv.think(1500, _rnd) : 900), () {
       if (!mounted || gen != _gen) return;
       _hostRoll(pl);
     });
@@ -5395,9 +5561,10 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
     if (_gone(turn)) {
       ph = 'shown';
       _push();
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+      final botSeat = _isBotId(ids[turn]);
+      await Future<void>.delayed(Duration(milliseconds: botSeat ? LudoAdv.think(900, _rnd) : 500));
       if (!mounted || gen != _gen) return;
-      final i = _Star.botPick(toks, seats, turn, r, BotLevel.normal, _rnd);
+      final i = _Star.botPick(toks, seats, turn, r, botSeat ? LudoAdv.level : BotLevel.normal, _rnd);
       await _hostMove(i, r, gen);
       return;
     }
@@ -5429,6 +5596,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
   Future<void> _hostMove(int i, int r, int gen) async {
     final who = turn;
     final steps = toks[who][i] == 0 ? 1 : r;
+    final before = LudoTalk.copy(toks);
     final cap = _Star.move(toks, seats, who, i, r);
     msgKey = cap > 0 ? 'captured' : '';
     if (cap > 0) {
@@ -5436,6 +5604,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
     } else {
       GameFx.move();
     }
+    _botReact(who, before, r, cap);
     ph = 'shown';
     _push();
     await Future<void>.delayed(Duration(milliseconds: 450 + steps * 140 + (cap > 0 ? 450 : 0)));
@@ -5446,6 +5615,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
       busy = false;
       GameFx.win();
       _push();
+      _botEnd();
       _report();
       return;
     }
@@ -5608,6 +5778,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
         const SizedBox(height: 6),
         Text(_dt('lu_code', <String, String>{'c': code}), textAlign: TextAlign.center, style: const TextStyle(color: gMuted, fontSize: 12)),
         const SizedBox(height: 10),
+        const LudoFillBotsTile(),
         _bigButton(Icons.play_arrow_rounded, ids.length < 2 ? _dt('lu_needmin') : _dt('lu_start'), ids.length < 2 ? null : _hostStart),
       ],
     );
@@ -5661,6 +5832,7 @@ class _StarLudoNearbyPageState extends State<StarLudoNearbyPage> {
           height: 20,
           child: Text(lost ? _dt('lu_lost') : (msgKey.isEmpty ? '' : _dt(msgKey)), style: const TextStyle(color: gSky, fontSize: 12.5, fontWeight: FontWeight.w700)),
         ),
+        const SizedBox(height: 30, child: LudoBubbleLine()),
         Expanded(
           child: TweenAnimationBuilder<double>(
             tween: Tween<double>(begin: 0.55, end: view3d ? 0.55 : 0.0),
@@ -6889,7 +7061,7 @@ class _StarBoardState extends State<_StarBoard> with SingleTickerProviderStateMi
 }
 
 class _StarPainter extends CustomPainter {
-  _StarPainter({required this.proj, required this.seats, required this.activeSeat, required this.pawns, this.style = 0, this.targets = const <Offset>[]});
+  _StarPainter({required this.proj, required this.seats, required this.activeSeat, required this.pawns, this.style = 0, this.targets = const <Offset>[]}) : super(repaint: LudoAdv.look);
   final int style;
   final List<Offset> targets;
   final _SProj proj;
@@ -6947,14 +7119,19 @@ class _StarPainter extends CustomPainter {
         ..color = const Color(0x88301808),
     );
     if (star) {
-      final tp = TextPainter(
-        text: TextSpan(text: '★', style: TextStyle(color: const Color(0xff7a3b22), fontSize: rect.width * 0.62)),
-        textDirection: TextDirection.ltr,
-      )..layout();
+      final lv = LudoAdv.starLevel.value;
       canvas.save();
       canvas.translate(rect.center.dx, rect.center.dy);
       canvas.scale(1, rect.height / max(rect.width, 0.1));
-      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+      if (lv == 0) {
+        final tp = TextPainter(
+          text: TextSpan(text: '★', style: TextStyle(color: const Color(0xff7a3b22), fontSize: rect.width * 0.62)),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+      } else {
+        ludoPaintStar(canvas, Offset.zero, rect.width * (lv >= 2 ? 0.4 : 0.37), const Color(0xff5a2412), level: lv);
+      }
       canvas.restore();
     }
   }
@@ -6967,6 +7144,8 @@ class _StarPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final ol = _kStarOutline;
+    final th = LudoAdv.themeData;
+    final disc = th?.disc ?? const Color(0xfff0dcae);
 
     // سایهٔ زیر صفحه
     canvas.drawPath(
@@ -6984,11 +7163,11 @@ class _StarPainter extends CustomPainter {
     canvas.drawPath(
       top,
       Paint()
-        ..shader = const LinearGradient(
+        ..shader = LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[Color(0xff7a4128), Color(0xff4a2415), Color(0xff6a3720)],
-          stops: <double>[0, 0.55, 1],
+          colors: th == null ? const <Color>[Color(0xff7a4128), Color(0xff4a2415), Color(0xff6a3720)] : <Color>[th.w1, th.w2, th.w3],
+          stops: const <double>[0, 0.55, 1],
         ).createShader(top.getBounds()),
     );
     canvas.save();
@@ -7060,9 +7239,9 @@ class _StarPainter extends CustomPainter {
     for (var i = 0; i < _sN; i++) {
       final a = i ~/ _sPer;
       if (i % _sPer == _sR) {
-        _disc(canvas, _Star.track[i], 0.42, _smix(_arm(a), const Color(0xfff0dcae), 0.45), ring: _arm(a));
+        _disc(canvas, _Star.track[i], 0.42, _smix(_arm(a), disc, 0.45), ring: _arm(a));
       } else {
-        _disc(canvas, _Star.track[i], 0.42, const Color(0xfff0dcae), star: _Star.safe.contains(i));
+        _disc(canvas, _Star.track[i], 0.42, disc, star: _Star.safe.contains(i));
       }
     }
     // خط رنگی پایانی
@@ -7554,6 +7733,7 @@ class _StarLudoPageState extends State<StarLudoPage> {
   void initState() {
     super.initState();
     LudoPrefs.load();
+    LudoTalk.reset();
     _lookLoad().then((_) {
       if (mounted) setState(() {});
     });
@@ -7578,6 +7758,7 @@ class _StarLudoPageState extends State<StarLudoPage> {
 
   void _restart() {
     _gen++;
+    LudoTalk.reset();
     setState(() {
       for (final row in toks) {
         for (var i = 0; i < 4; i++) {
@@ -7645,7 +7826,7 @@ class _StarLudoPageState extends State<StarLudoPage> {
       return;
     }
     if (isBotSeat(turn)) {
-      await Future<void>.delayed(const Duration(milliseconds: 500));
+      await Future<void>.delayed(Duration(milliseconds: LudoAdv.think(500, _rnd)));
       if (!mounted || gen != _gen) return;
       final i = _Star.botPick(toks, seats, turn, r, widget.level, _rnd);
       await _doMove(i, r, gen);
@@ -7677,9 +7858,26 @@ class _StarLudoPageState extends State<StarLudoPage> {
     _doMove(i, r, gen);
   }
 
+  /// ربات‌ها بر پایهٔ نتیجهٔ حرکت پیام می‌دهند (زدن، خوردن، شش، رسیدن به مرکز)
+  void _botReact(int who, List<List<int>> before, int r, int cap) {
+    if (!isBot) return;
+    LudoTalk.afterMove(
+      who: who,
+      roll: r,
+      cap: cap,
+      fin: _sFin,
+      before: before,
+      after: toks,
+      n: seats.length,
+      isBot: isBotSeat,
+      nameOf: (pl) => LudoTalk.tag(_bots[pl - 1]),
+    );
+  }
+
   Future<void> _doMove(int i, int r, int gen) async {
     final who = turn;
     var cap = 0;
+    final before = LudoTalk.copy(toks);
     final steps = toks[who][i] == 0 ? 1 : r;
     setState(() {
       cap = _Star.move(toks, seats, who, i, r);
@@ -7690,6 +7888,7 @@ class _StarLudoPageState extends State<StarLudoPage> {
     } else {
       GameFx.move();
     }
+    _botReact(who, before, r, cap);
     await Future<void>.delayed(Duration(milliseconds: 450 + steps * 140 + (cap > 0 ? 450 : 0)));
     if (!mounted || gen != _gen) return;
     if (_home(who) == 4) {
@@ -7713,7 +7912,7 @@ class _StarLudoPageState extends State<StarLudoPage> {
 
   void _maybeBot(int gen) {
     if (!isBotSeat(turn) || finished) return;
-    Future<void>.delayed(const Duration(milliseconds: 800), () {
+    Future<void>.delayed(Duration(milliseconds: LudoAdv.think(800, _rnd)), () {
       if (!mounted || gen != _gen || finished || !isBotSeat(turn) || busy || awaiting) return;
       _roll();
     });
@@ -7728,6 +7927,9 @@ class _StarLudoPageState extends State<StarLudoPage> {
     } else {
       result = 'win';
       level = 'local';
+    }
+    if (isBot) {
+      LudoTalk.afterGame(winner: winner, n: seats.length, isBot: isBotSeat, nameOf: (pl) => LudoTalk.tag(_bots[pl - 1]));
     }
     final g = await _w.reportOffline(result, level, game: 'ludo');
     if (!mounted) return;
@@ -7759,7 +7961,7 @@ class _StarLudoPageState extends State<StarLudoPage> {
         child: SafeArea(
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(12, 4, 12, 12 + MediaQuery.of(c).viewInsets.bottom),
-            child: BotChatBox(botName: GameT.t('robot')),
+            child: BotChatBox(botName: GameT.t('robot'), useLudoLog: true),
           ),
         ),
       ),
@@ -7814,6 +8016,7 @@ class _StarLudoPageState extends State<StarLudoPage> {
                       height: 20,
                       child: Text(msg, style: const TextStyle(color: gSky, fontSize: 12.5, fontWeight: FontWeight.w700)),
                     ),
+                    const SizedBox(height: 30, child: LudoBubbleLine()),
                     Expanded(
                       child: TweenAnimationBuilder<double>(
                         tween: Tween<double>(begin: 0.55, end: view3d ? 0.55 : 0.0),
