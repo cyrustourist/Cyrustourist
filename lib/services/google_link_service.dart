@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../core/language/new_texts.dart';
 import 'account_service.dart';
+import 'account_session.dart';
 import 'badge_service.dart';
 
 class GoogleLinkResult {
@@ -78,6 +81,7 @@ class GoogleLinkService {
         await AccountService.pullProfile();
       }
       await BadgeService.registerUser();
+      unawaited(AccountSession.refreshAll()); // استوری، تیک، سکه و کد معرف بدون بستن اپ تازه می‌شوند
       final accJ = j['account'];
       final badge = accJ is Map ? '${accJ['badge_type'] ?? 'none'}' : 'none';
       return GoogleLinkResult(ok: true, emailMasked: '${j['email_masked'] ?? ''}', badge: badge);
