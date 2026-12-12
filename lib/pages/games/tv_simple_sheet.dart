@@ -194,6 +194,20 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
       await _connect(lan);
       return;
     }
+    // گوشی به هیچ شبکه‌ای وصل نیست: راه مطمئن، لیست Cast خود سیستم است (بدون پنجرهٔ اضافه)
+    if (!_onWifi) {
+      var kind = 'none';
+      try {
+        kind = (await _sys.invokeMethod<String>('openCastSettings')) ?? 'none';
+      } catch (_) {}
+      if (!mounted) return;
+      if (kind != 'none') {
+        setState(() {
+          _status = _fa ? 'در لیست Cast روی «${tv.name}» بزنید.' : 'Tap “${tv.name}” in the Cast list.';
+        });
+        return;
+      }
+    }
     // تلویزیون روی LAN دیده نشد: بازتاب را روشن می‌کنیم و آدرس+کد را نشان می‌دهیم
     await _startOnly();
     if (!mounted) return;
