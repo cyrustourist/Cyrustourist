@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../services/offline_mesh_service.dart';
 import '../../services/screen_mirror_service.dart';
 import '../../services/tv_brand_profiles.dart';
 import '../../services/tv_connect_service.dart';
@@ -85,7 +86,20 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
     }
     if (!mounted) return;
     setState(() => _onWifi = on);
-    if (on) _search();
+    // نام تلویزیون‌های Miracast بدون زدن دکمه هم نشان داده شود (Miracast به وای‌فای مشترک نیاز ندارد)
+    if (on) await _search();
+    if (mounted) await _autoMira();
+  }
+
+  /// جستجوی خودکار Miracast؛ فقط وقتی شبکهٔ مش بازی/چت روشن نیست (اسکن Wi‑Fi Direct آن را مختل می‌کند).
+  Future<void> _autoMira() async {
+    if (OfflineMeshService.instance.running) return;
+    await _searchMira();
+  }
+
+  Future<void> _refreshAll() async {
+    await _search();
+    if (mounted) await _autoMira();
   }
 
   Future<void> _search() async {
@@ -390,7 +404,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
                   if (_searching)
                     const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: gGold))
                   else
-                    IconButton(onPressed: _connecting ? null : _search, icon: const Icon(Icons.refresh_rounded, color: gGold), tooltip: fa ? 'جستجوی دوباره' : 'Search again'),
+                    IconButton(onPressed: _connecting ? null : _refreshAll, icon: const Icon(Icons.refresh_rounded, color: gGold), tooltip: fa ? 'جستجوی دوباره' : 'Search again'),
                 ],
               ),
               Align(
@@ -415,7 +429,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
                 ),
               if (_connectedName != null) _connectedCard(),
               const SizedBox(height: 4),
-              if (_tvs.isEmpty && _mira.isEmpty && !_searching && _onWifi && _connectedName == null)
+              if (_tvs.isEmpty && _mira.isEmpty && !_searching && !_miraSearching && _onWifi && _connectedName == null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 18),
                   child: Text(
