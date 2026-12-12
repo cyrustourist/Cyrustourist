@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/language/menu_translations.dart';
 import '../../core/language/new_texts.dart';
 import '../../pages/profile/badge_page.dart';
+import '../../services/account_session.dart';
 import '../../services/story_service.dart';
 import '../../services/story_video_service.dart';
 import '../../services/user_profile_service.dart';
@@ -32,7 +33,14 @@ class _StoriesBarState extends State<StoriesBar> {
   @override
   void initState() {
     super.initState();
+    AccountSession.changes.addListener(_load);
     _load();
+  }
+
+  @override
+  void dispose() {
+    AccountSession.changes.removeListener(_load);
+    super.dispose();
   }
 
   Future<void> _load() async {
