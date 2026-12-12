@@ -9,6 +9,7 @@ import '../config/api_config.dart';
 import '../core/language/menu_translations.dart';
 import '../pages/profile/my_profile_page.dart';
 import '../services/account_service.dart';
+import '../services/account_session.dart';
 
 /// شمارهٔ پشتیبانی برای بررسی قیمت ثبت‌نام یک‌ساله.
 const String _kSupportPhone = '09153448818';
@@ -117,7 +118,14 @@ class _RegistrationStepsCardState extends State<RegistrationStepsCard> {
   @override
   void initState() {
     super.initState();
+    AccountSession.changes.addListener(_load);
     _load();
+  }
+
+  @override
+  void dispose() {
+    AccountSession.changes.removeListener(_load);
+    super.dispose();
   }
 
   /// مبلغ و کارت از پنل ادمین (بدون نیاز به بروزرسانی اپ).
