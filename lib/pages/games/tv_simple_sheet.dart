@@ -9,6 +9,7 @@ import '../../services/screen_mirror_service.dart';
 import '../../services/tv_brand_profiles.dart';
 import '../../services/tv_connect_service.dart';
 import '../../services/tv_discovery_service.dart';
+import '../../services/wfd_miracast_service.dart';
 import '../groups/group_ui.dart';
 import 'game_texts.dart';
 
@@ -29,6 +30,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
 
   List<FoundTv> _tvs = const [];
   List<FoundTv> _mira = const [];
+  final Map<String, WfdPeer> _wfd = <String, WfdPeer>{}; // نام تلویزیون ← دستگاه Wi‑Fi Direct
   bool _miraSearching = false;
   bool _searching = false;
   bool _connecting = false;
@@ -150,9 +152,24 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
       _status = _fa ? 'در حال جستجوی میرکست…' : 'Searching for Miracast…';
     });
     var names = <String>[];
+    // ۱) Wi‑Fi Direct خود برنامه (روی گوشی‌هایی که Miracast سیستمی ندارند هم کار می‌کند)
+    final prep = await WfdMiracastService.prepare();
+    if (prep.isEmpty) {
+      final peers = await WfdMiracastService.scan(ms: 7000);
+      _wfd.clear();
+      for (final p in peers) {
+        _wfd[p.name] = p;
+        names.add(p.name);
+      }
+    } else if (mounted) {
+      setState(() => _error = WfdMiracastService.describe(prep, _fa));
+    }
+    // ۲) فهرست خود سیستم (اگر گوشی Miracast سیستمی دارد)
     try {
-      final r = await _sys.invokeMethod<List<dynamic>>('scanMiracast', {'ms': 8000});
-      names = [for (final n in (r ?? const [])) n.toString()];
+      final r = await _sys.invokeMethod<List<dynamic>>('scanMiracast', {'ms': 3000});
+      for (final n in (r ?? const [])) {
+        if (!names.contains(n.toString())) names.add(n.toString());
+      }
     } catch (_) {}
     if (!mounted) return;
     setState(() {
@@ -174,12 +191,27 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
     });
     var ok = false;
     var err = '';
-    try {
-      final r = await _sys.invokeMethod<Map<dynamic, dynamic>>('connectMiracast', {'name': tv.name, 'ms': 25000}).timeout(const Duration(seconds: 35));
-      ok = r?['ok'] == true;
-      err = '${r?['error'] ?? ''}';
-    } catch (e) {
-      err = 'timeout';
+    final peer = _wfd[tv.name];
+    if (peer != null) {
+      // Miracast داخلی از راه Wi‑Fi Direct
+      err = await WfdMiracastService.connect(peer, onState: (s) {
+        if (!mounted) return;
+        setState(() {
+          _status = s == 'p2p'
+              ? (_fa ? 'در حال اتصال به ${tv.name}… روی تلویزیون «قبول» را بزنید' : 'Connecting to ${tv.name}… accept on the TV')
+              : (_fa ? 'در حال شروع بازتاب…' : 'Starting mirroring…');
+        });
+      });
+      ok = err.isEmpty;
+      if (!ok && mounted) setState(() => _error = WfdMiracastService.describe(err, _fa));
+    } else {
+      try {
+        final r = await _sys.invokeMethod<Map<dynamic, dynamic>>('connectMiracast', {'name': tv.name, 'ms': 25000}).timeout(const Duration(seconds: 35));
+        ok = r?['ok'] == true;
+        err = '${r?['error'] ?? ''}';
+      } catch (e) {
+        err = 'timeout';
+      }
     }
     if (!mounted) return;
     if (ok) {
@@ -188,6 +220,10 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
         _status = '';
         _connectedName = tv.name;
       });
+      return;
+    }
+    if (err == 'denied') {
+      setState(() => _connecting = false);
       return;
     }
     // راه دوم (بدون میرکست): همان تلویزیون روی شبکهٔ محلی
@@ -245,7 +281,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
       case 'unsupported':
         return _fa ? 'گوشی میرکست ندارد' : 'phone has no Miracast';
       default:
-        return e.isEmpty ? '-' : e;
+        return WfdMiracastService.describe(e, _fa);
     }
   }
 
@@ -342,6 +378,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
   }
 
   Future<void> _disconnect() async {
+    await WfdMiracastService.stop();
     await ScreenMirrorService.instance.stop();
     try {
       await _sys.invokeMethod('disconnectMiracast');
