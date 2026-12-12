@@ -60,7 +60,7 @@ class MirrorService : Service() {
         @Volatile var external = false
         @Volatile private var inst: MirrorService? = null
 
-        fun setExternal(on: Boolean) { external = on }
+        fun setExternalMode(on: Boolean) { external = on }
         fun pushFrame(b: ByteArray) { if (external) inst?.setFrame(b) }
 
         fun start(ctx: Context, code: Int, data: Intent, audio: Boolean) {
