@@ -25,6 +25,9 @@ import 'hokm_prefs.dart' show HokmPrefs;
 import 'hokm_widgets.dart' show HokmAvatar;
 import 'ludo_prefs.dart';
 import 'ludo_extras.dart';
+import 'ludo_wire.dart';
+import 'ludo_online_wire.dart';
+import '../../services/user_profile_service.dart';
 
 /// بازی‌های تاسی: «مار و پله» و «منچ» (با ربات یا دو نفره روی یک گوشی).
 /// بدون اینترنت کار می‌کنند و نتیجه مثل بازی‌های آفلاین دیگر با [GameWallet.reportOffline] سکه می‌دهد.
@@ -3964,14 +3967,24 @@ class _OpenRoom {
 /// قوانین و تاس فقط روی میزبان اجرا می‌شود و وضعیت بازی به بقیه فرستاده می‌شود.
 /// اگر بازیکنی از برد خارج شود، میزبان نوبت او را خودکار بازی می‌کند.
 class LudoNearbyPage extends StatefulWidget {
-  const LudoNearbyPage({super.key});
+  const LudoNearbyPage({super.key, this.online = false});
+
+  /// true = منچ ۴ نفرهٔ آنلاین (اینترنت)؛ false = گوشی‌های نزدیک بدون اینترنت
+  final bool online;
 
   @override
   State<LudoNearbyPage> createState() => _LudoNearbyPageState();
 }
 
 class _LudoNearbyPageState extends State<LudoNearbyPage> {
-  final OfflineMeshService _mesh = OfflineMeshService.instance;
+  OnlineWire? _ow;
+  late final LudoWire _mesh = widget.online ? _newOnline() : NearbyWire();
+
+  LudoWire _newOnline() {
+    final w = OnlineWire();
+    _ow = w;
+    return w;
+  }
   final GameWallet _w = GameWallet.instance;
   final Random _rnd = Random();
   StreamSubscription<Map<String, dynamic>>? _sub;
@@ -4025,6 +4038,16 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   Timer? _clock;
   final Map<int, int> _timeouts = <int, int>{};
 
+  // آنلاین
+  String _bootErr = '';
+  bool _profSent = false;
+  bool _going = false;
+  int _lobbyEnd = 0;
+  int _lobbyCap = 0;
+  String _readyKey = '';
+  Timer? _fakeT;
+  Timer? _idleT;
+
   // بازی دوباره
   final Set<String> rmVotes = <String>{};
   bool rmSent = false;
@@ -4044,11 +4067,13 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     });
     LudoPrefs.name.addListener(_profChanged);
     LudoPrefs.avatar.addListener(_profChanged);
-    NearbyGameLink.instance.attach();
-    _sub = NearbyGameLink.instance.events.stream.listen(_onEvent);
+    _mesh.attach();
+    _sub = _mesh.events.listen(_onEvent);
     _mesh.addListener(_onMesh);
     _tick = Timer.periodic(const Duration(seconds: 2), (_) => _onTick());
     _clock = Timer.periodic(const Duration(seconds: 1), (_) => _clockTick());
+    LudoTalk.human = widget.online;
+    if (widget.online) _bootOnline();
   }
 
   @override
@@ -4064,14 +4089,19 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     _tick?.cancel();
     _sub?.cancel();
     _mesh.removeListener(_onMesh);
-    NearbyGameLink.instance.detach();
+    _mesh.detach();
+    _fakeT?.cancel();
+    _idleT?.cancel();
+    LudoTalk.human = false;
+    _ow?.dispose();
     super.dispose();
   }
 
-  void _send(Map<String, dynamic> m) => NearbyGameLink.instance.send(m);
+  void _send(Map<String, dynamic> m) => _mesh.send(m);
 
   void _onMesh() {
     if (!mounted) return;
+    if (widget.online) _syncOnline();
     setState(() {});
     if (stage == 'play' && isHost) _maybeAuto();
   }
@@ -4080,7 +4110,11 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     if (!mounted || !_mesh.running) return;
     final now = DateTime.now().millisecondsSinceEpoch;
     if (stage == 'host') {
-      _send(<String, dynamic>{'g': 'lu_open', 'code': code, 'cnt': ids.length});
+      if (widget.online) {
+        _sendRoster();
+      } else {
+        _send(<String, dynamic>{'g': 'lu_open', 'code': code, 'cnt': ids.length});
+      }
     } else if (stage == 'join') {
       rooms.removeWhere((k, v) => now - v.ts > 7000);
       if (code.isNotEmpty && !joined) {
@@ -4090,12 +4124,257 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     } else if (stage == 'play') {
       if (isHost) {
         _send(_snap());
-        _send(<String, dynamic>{'g': 'lu_open', 'code': code, 'cnt': ids.length, 'back': true, 'ids': ids});
+        if (!widget.online) _send(<String, dynamic>{'g': 'lu_open', 'code': code, 'cnt': ids.length, 'back': true, 'ids': ids});
         if (++_rosTick % 5 == 0) _sendRoster();
       } else if (!lost && now - _lastSnap > 15000 && ph != 'over') {
         setState(() => lost = true);
       }
     }
+  }
+
+  // ---------------------------------------------------------------- آنلاین
+
+  String _onlineErr(String e) {
+    final fa = GameT.fa;
+    if (e == 'net') return fa ? 'اینترنت وصل نیست. دوباره تلاش کنید.' : 'No internet. Try again.';
+    if (e == 'disabled') return fa ? 'بازی آنلاین در این ساعت‌ها بسته است؛ بازی با ربات و گوشی نزدیک همیشه باز است.' : 'Online play is closed at this hour.';
+    if (e == 'not_registered' || e == 'no_name' || e == 'auth_required') return fa ? 'برای بازی آنلاین ابتدا در برنامه وارد حساب شوید.' : 'Please sign in to play online.';
+    return fa ? 'پیدا کردن بازی انجام نشد. دوباره تلاش کنید.' : 'Could not find a game. Try again.';
+  }
+
+  Future<void> _bootOnline() async {
+    final w = _ow;
+    if (w == null) return;
+    setState(() {
+      stage = 'boot';
+      _bootErr = '';
+      _profSent = false;
+      _going = false;
+    });
+    var nm = '';
+    try {
+      final prof = await UserProfileService.load();
+      nm = prof.displayName.trim().isNotEmpty ? prof.displayName.trim() : prof.username.trim();
+    } catch (_) {}
+    if (nm.isEmpty) nm = 'Traveler';
+    final err = await w.matchmake(LudoPrefs.display(nm));
+    if (!mounted) return;
+    if (err != null) {
+      setState(() => _bootErr = _onlineErr(err));
+      return;
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    isHost = w.isHost;
+    code = w.roomId;
+    hostUid = 'p0';
+    joined = true;
+    ids.clear();
+    pnames.clear();
+    if (isHost) {
+      ids.add('p0');
+      pnames.add(_lname(w.myName));
+      _lobbyEnd = now + 14000;
+      _lobbyCap = now + 32000;
+      setState(() => stage = 'host');
+      _scheduleFakeJoin();
+    } else {
+      for (final m in w.members) {
+        ids.add(m.uid);
+        pnames.add(_lname(m.name));
+      }
+      setState(() => stage = 'join');
+    }
+  }
+
+  /// میزبان: وضعیت اتاق از ورکر + اتصال‌های مستقیم را با فهرست بازیکن‌ها هماهنگ می‌کند.
+  void _syncOnline() {
+    final w = _ow;
+    if (w == null) return;
+    if (w.lastError == 'room_gone' && stage != 'play' && _bootErr.isEmpty) {
+      _fakeT?.cancel();
+      _bootErr = GameT.fa ? 'اتاق بسته شد. دوباره جستجو کنید.' : 'The room closed. Search again.';
+      stage = 'boot';
+      return;
+    }
+    if (stage == 'host' && isHost) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      var changed = false;
+      final live = <String, String>{for (final m in w.members) m.uid: _lname(m.name)};
+      for (var k = ids.length - 1; k >= 0; k--) {
+        if (ids[k].startsWith('p') && ids[k] != 'p0' && !live.containsKey(ids[k])) {
+          ids.removeAt(k);
+          if (k < pnames.length) pnames.removeAt(k);
+          changed = true;
+        }
+      }
+      for (final e in live.entries) {
+        if (ids.contains(e.key)) continue;
+        if (ids.length >= 4) {
+          final bi = ids.lastIndexWhere(_isBotId);
+          if (bi < 0) continue;
+          ids.removeAt(bi);
+          pnames.removeAt(bi);
+        }
+        ids.add(e.key);
+        pnames.add(e.value);
+        changed = true;
+        _lobbyEnd = min(_lobbyCap, max(_lobbyEnd, now + 9000));
+      }
+      if (ids.where((e) => !_isBotId(e)).length >= 4) _lobbyEnd = min(_lobbyEnd, now + 1500);
+      final rk = w.members.where((m) => m.slot != 0 && w.peerReady(m.slot)).map((m) => m.slot).join(',');
+      if (rk != _readyKey) {
+        _readyKey = rk;
+        changed = true;
+      }
+      if (changed) _sendRoster();
+    } else if (!isHost && w.hostLinked && !_profSent && hostUid.isNotEmpty) {
+      _profSent = true;
+      _send(<String, dynamic>{'g': 'lu_prof', 'to': hostUid, 'code': code, 'nm': LudoPrefs.display(_mesh.myName), 'av': LudoPrefs.avatarForNet});
+    }
+  }
+
+  // لابی میزبان: شمارش معکوس و پر شدن آرام جای خالی (بازیکن‌های همراه)
+  void _scheduleFakeJoin() {
+    _fakeT?.cancel();
+    _fakeT = Timer(Duration(milliseconds: 2500 + _rnd.nextInt(4500)), () {
+      if (!mounted || _going || stage != 'host') return;
+      if (ids.length < 4 && DateTime.now().millisecondsSinceEpoch < _lobbyEnd - 2500) _addFakeBot(announce: true);
+      _scheduleFakeJoin();
+    });
+  }
+
+  void _addFakeBot({bool announce = false}) {
+    if (ids.length >= 4) return;
+    final p = LudoOnlineBots.pick(_rnd, pnames.toSet(), HokmPrefs.avatars.length);
+    final id = 'bot:${_rnd.nextInt(1 << 30)}-${ids.length}';
+    setState(() {
+      ids.add(id);
+      pnames.add(_lname(p.name));
+      avOf[id] = p.av;
+    });
+    _sendRoster();
+    if (announce) LudoTalk.botSay(_lname(p.name), 'greet', onSay: _botOnSay);
+  }
+
+  void _lobbyTick() {
+    if (!mounted || _going) return;
+    if (DateTime.now().millisecondsSinceEpoch >= _lobbyEnd) {
+      _onlineGo();
+      return;
+    }
+    setState(() {});
+  }
+
+  Future<void> _onlineGo() async {
+    if (_going || !isHost) return;
+    _going = true;
+    _fakeT?.cancel();
+    setState(() {});
+    // کمی صبر تا اتصال مستقیم همهٔ بازیکن‌های واقعی برقرار شود (بعد از شروع، ورکر دیگر پیام اتصال نمی‌دهد)
+    final w = _ow;
+    final t0 = DateTime.now().millisecondsSinceEpoch;
+    while (w != null && mounted && DateTime.now().millisecondsSinceEpoch - t0 < 8000 && w.members.any((m) => m.slot != 0 && !w.peerReady(m.slot))) {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    }
+    if (!mounted) return;
+    await w?.closeRoom();
+    if (!mounted) return;
+    // کسی که وصل نشد از لیست بیرون می‌رود تا بازی منتظرش نماند
+    for (var k = ids.length - 1; k >= 0; k--) {
+      final id = ids[k];
+      if (id != 'p0' && id.startsWith('p') && w != null && !w.peerReady(int.tryParse(id.substring(1)) ?? -1)) {
+        ids.removeAt(k);
+        if (k < pnames.length) pnames.removeAt(k);
+      }
+    }
+    _hostStart();
+    _startIdleChat();
+    final bots = <int>[for (var k = 0; k < ids.length; k++) if (_isBotId(ids[k])) k];
+    if (bots.isNotEmpty) LudoTalk.botSay(pnames[bots[_rnd.nextInt(bots.length)]], 'greet', onSay: _botOnSay);
+  }
+
+  void _startIdleChat() {
+    _idleT?.cancel();
+    _idleT = Timer.periodic(const Duration(seconds: 25), (_) {
+      if (!mounted || !isHost || stage != 'play' || winner >= 0 || _rnd.nextInt(100) > 45) return;
+      final bots = <int>[for (var k = 0; k < ids.length; k++) if (_isBotId(ids[k])) k];
+      if (bots.isEmpty) return;
+      LudoTalk.botSay(pnames[bots[_rnd.nextInt(bots.length)]], 'idle', onSay: _botOnSay);
+    });
+  }
+
+  /// یکی از بازیکن‌های همراه گاهی به پیام آدم‌ها جواب می‌دهد.
+  void _botReplyTo(String t) {
+    if (!widget.online || !isHost || !LudoAdv.botChat.value || _rnd.nextInt(100) > 55) return;
+    final bots = <int>[for (var k = 0; k < ids.length; k++) if (_isBotId(ids[k])) k];
+    final r = LudoTalk.reply(t);
+    if (bots.isEmpty || r == null) return;
+    final nm = pnames[bots[_rnd.nextInt(bots.length)]];
+    Future<void>.delayed(Duration(milliseconds: 1500 + _rnd.nextInt(2500)), () {
+      if (!mounted) return;
+      LudoTalk.show(nm, r);
+      _botOnSay(nm, r);
+    });
+  }
+
+  Widget _onlineBody() {
+    final fa = GameT.fa;
+    if (stage == 'boot') {
+      return Column(
+        children: [
+          const SizedBox(height: 70),
+          if (_bootErr.isEmpty) const Center(child: CircularProgressIndicator(color: gGold)),
+          const SizedBox(height: 18),
+          Text(_bootErr.isEmpty ? (fa ? 'در حال پیدا کردن بازیکن…' : 'Finding players…') : _bootErr, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, height: 1.8)),
+          if (_bootErr.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            _bigButton(Icons.refresh_rounded, fa ? 'تلاش دوباره' : 'Try again', () {
+              _ow?.dispose();
+              _ow = null;
+              Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const LudoNearbyPage(online: true)));
+            }),
+          ],
+        ],
+      );
+    }
+    final left = isHost ? max(0, ((_lobbyEnd - DateTime.now().millisecondsSinceEpoch) / 1000).ceil()) : 0;
+    final linked = isHost || (_ow?.hostLinked ?? false);
+    final rows = <Widget>[];
+    for (var k = 0; k < 4; k++) {
+      if (k < ids.length) {
+        rows.add(Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(color: gPanel, borderRadius: BorderRadius.circular(16), border: Border.all(color: gLine)),
+          child: Row(
+            children: [
+              HokmAvatar(avatar: ids[k] == _mesh.myUid ? LudoPrefs.avatar.value : (avOf[ids[k]] ?? ''), size: 34),
+              const SizedBox(width: 10),
+              Expanded(child: Text(k < pnames.length ? pnames[k] : '', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+              if (ids[k] == _mesh.myUid) Text(fa ? 'شما' : 'You', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 12)),
+            ],
+          ),
+        ));
+      } else {
+        rows.add(_row(fa ? 'در حال جستجوی بازیکن…' : 'Searching for a player…', trailing: const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: gGold))));
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 6),
+        Text(
+          isHost ? (_going ? (fa ? 'در حال وصل کردن بازیکن‌ها…' : 'Connecting players…') : (fa ? 'شروع بازی تا $left ثانیه دیگر' : 'Game starts in $left s')) : (linked ? (fa ? 'منتظر شروع بازی…' : 'Waiting for the game to start…') : (fa ? 'در حال اتصال به بازیکن‌ها…' : 'Connecting to the players…')),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 15, height: 1.8),
+        ),
+        const SizedBox(height: 10),
+        ...rows,
+        if (isHost) _bigButton(Icons.play_arrow_rounded, fa ? 'شروع همین حالا' : 'Start now', _going ? null : _onlineGo),
+        const SizedBox(height: 4),
+        _chatBox(),
+      ],
+    );
   }
 
   // ---------------------------------------------------------------- زمان نوبت
@@ -4123,6 +4402,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   }
 
   void _clockTick() {
+    if (widget.online && stage == 'host') _lobbyTick();
     if (!mounted || stage != 'play') return;
     if (isHost && winner < 0 && dlMs > 0 && DateTime.now().millisecondsSinceEpoch > dlMs && !busy) {
       _autoPlay();
@@ -4256,6 +4536,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
               if (chat.length > 30) chat.removeAt(0);
             });
             LudoTalk.show(fromName, t);
+            _botReplyTo(t);
           }
         }
         break;
@@ -4343,6 +4624,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     if (!l.contains(_mesh.myUid)) return;
     final prevMsg = msgKey;
     final prevSeq = seq;
+    if (widget.online) _ow?.quiet();
     setState(() {
       seq = sq;
       stage = 'play';
@@ -4393,7 +4675,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
 
   void _createGame() {
     if (!_mesh.running) return;
-    code = OfflineMeshService.instance.freshRoomCode();
+    code = _mesh.freshRoomCode();
     isHost = true;
     joined = true;
     ids
@@ -4422,11 +4704,11 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       joined = false;
     });
     _send(<String, dynamic>{'g': 'lu_join', 'to': hostUid, 'code': code, 'nm': LudoPrefs.display(_mesh.myName), 'av': LudoPrefs.avatarForNet});
-    NearbyGameLink.instance.retryUntil(<String, dynamic>{'g': 'lu_join', 'to': hostUid, 'code': code, 'nm': LudoPrefs.display(_mesh.myName), 'av': LudoPrefs.avatarForNet}, () => mounted && stage == 'join' && !joined);
+    _mesh.retryUntil(<String, dynamic>{'g': 'lu_join', 'to': hostUid, 'code': code, 'nm': LudoPrefs.display(_mesh.myName), 'av': LudoPrefs.avatarForNet}, () => mounted && stage == 'join' && !joined);
   }
 
   void _hostStart() {
-    if (ids.length < 2) return;
+    if (ids.length < (widget.online ? 1 : 2)) return;
     _gen++;
     _fillBots();
     LudoTalk.reset();
@@ -4459,6 +4741,12 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
 
   /// میزبان: جای خالی را با ربات پر می‌کند (تا ۴ نفر). ربات‌ها مثل آدم فکر می‌کنند و پیام می‌دهند.
   void _fillBots() {
+    if (widget.online) {
+      while (ids.length < 4) {
+        _addFakeBot();
+      }
+      return;
+    }
     for (var k = ids.length - 1; k >= 0; k--) {
       if (_isBotId(ids[k])) {
         ids.removeAt(k);
@@ -4677,6 +4965,16 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   Future<void> _report() async {
     if (reported) return;
     reported = true;
+    if (widget.online) {
+      // منچ آنلاین: فقط برد/باخت ثبت می‌شود؛ سکه‌ای در کار نیست
+      await _ow?.reportResult(winner == me);
+      if (!mounted) return;
+      setState(() {
+        gained = 0;
+        resultReady = true;
+      });
+      return;
+    }
     final g = await _w.reportOffline(winner == me ? 'win' : 'loss', 'nearby', game: 'ludo');
     if (!mounted) return;
     setState(() {
@@ -4695,6 +4993,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       chat.add(_ChatMsg(_mesh.myName, t, true));
       if (chat.length > 30) chat.removeAt(0);
     });
+    _botReplyTo(t);
   }
 
   Widget _chatBox() {
@@ -4725,7 +5024,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
             : Icon(on ? Icons.wifi_tethering_off_rounded : Icons.wifi_tethering_rounded),
         label: Text(
-          on ? '${GameT.t('nearby_stop')} · ${_mesh.peers.length}' : GameT.t('nearby_start'),
+          on ? '${GameT.t('nearby_stop')} · ${_mesh.peerCount}' : GameT.t('nearby_start'),
           style: const TextStyle(fontWeight: FontWeight.w900),
         ),
       ),
@@ -4913,17 +5212,20 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     }
     Widget body;
     switch (stage) {
+      case 'boot':
+        body = _onlineBody();
+        break;
       case 'host':
-        body = _hostBody();
+        body = widget.online ? _onlineBody() : _hostBody();
         break;
       case 'join':
-        body = _joinBody();
+        body = widget.online ? _onlineBody() : _joinBody();
         break;
       case 'play':
         body = const SizedBox.shrink();
         break;
       default:
-        body = _menuBody();
+        body = widget.online ? _onlineBody() : _menuBody();
     }
     return Directionality(
       textDirection: gDir,
@@ -4934,7 +5236,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
           elevation: 0,
           centerTitle: true,
           iconTheme: const IconThemeData(color: gGold),
-          title: Text('${GameT.t('ludo')} · ${GameT.t('nearby_title')}', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
+          title: Text(widget.online ? (GameT.fa ? 'منچ · آنلاین ۴ نفره' : 'Ludo · Online 4 players') : '${GameT.t('ludo')} · ${GameT.t('nearby_title')}', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
           actions: [
             IconButton(
               tooltip: GameT.fa ? 'تنظیمات' : 'Settings',
