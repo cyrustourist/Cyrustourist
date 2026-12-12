@@ -320,6 +320,14 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "status" -> result.success(mirrorInfo(MirrorService.running, ""))
+                "external" -> {
+                    MirrorService.setExternal(call.argument<Boolean>("on") ?: false)
+                    result.success(true)
+                }
+                "frame" -> {
+                    (call.arguments as? ByteArray)?.let { MirrorService.pushFrame(it) }
+                    result.success(true)
+                }
                 else -> result.notImplemented()
             }
         }
