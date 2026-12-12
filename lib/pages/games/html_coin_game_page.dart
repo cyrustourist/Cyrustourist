@@ -16,7 +16,10 @@ import 'game_economy.dart';
 import 'game_shop_sheet.dart';
 import 'game_texts.dart';
 import 'game_wheel.dart';
+import '../../services/screen_mirror_service.dart';
 import '../../services/tv_cast_server.dart';
+import '../groups/group_ui.dart' show gPanel;
+import 'tv_simple_sheet.dart' show TvSimpleSheet;
 import 'pool_link.dart';
 import 'pool_online_page.dart';
 
@@ -124,6 +127,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
       ..setBackgroundColor(widget.bg)
       ..addJavaScriptChannel('Eco', onMessageReceived: (m) => _fromWeb(m.message))
       ..addJavaScriptChannel('NetCh', onMessageReceived: (m) => _fromNet(m.message))
+      ..addJavaScriptChannel('TvF', onMessageReceived: (m) => _tvFrame(m.message))
       ..setNavigationDelegate(NavigationDelegate(onWebResourceError: (e) {
         // خرابی/ازبین‌رفتن صفحهٔ اصلی (مثلاً کمبود حافظه): به‌جای صفحهٔ سفید، حداکثر دو بار دوباره بارگذاری می‌شود
         if (e.isForMainFrame != true || !mounted || _reloads >= 2) return;
@@ -172,6 +176,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
     widget.net?.close();
     widget.online?.close();
     TvCastServer.instance.stop();
+    ScreenMirrorService.instance.setExternal(false);
     super.dispose();
   }
 
@@ -420,6 +425,30 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
     _c.runJavaScript('window.__netStart($cfgJs)');
   }
 
+  /// «دستهٔ تلویزیون»: لیست اتصال همان بازتاب ساده باز می‌شود؛ بعد از وصل‌شدن، به‌جای کل صفحهٔ گوشی
+  /// فقط تصویر خود بازی (بدون دسته) به تلویزیون می‌رود و گوشی دسته می‌شود.
+  Future<void> _tvPad() async {
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: gPanel,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (_) => const TvSimpleSheet(),
+    );
+    if (!mounted) return;
+    final svc = ScreenMirrorService.instance;
+    final on = await svc.isRunning();
+    if (on) await svc.setExternal(true);
+    if (mounted) _c.runJavaScript('window.__tvPad&&window.__tvPad(${on ? 1 : 0})');
+  }
+
+  void _tvFrame(String b64) {
+    try {
+      ScreenMirrorService.instance.pushFrame(base64Decode(b64));
+    } catch (_) {}
+  }
+
   void _fromNet(String raw) {
     final ol = widget.online;
     if (ol != null) {
@@ -514,6 +543,12 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
           break;
         case 'orient':
           _orient(n);
+          break;
+        case 'tvpad':
+          await _tvPad();
+          break;
+        case 'tvoff':
+          ScreenMirrorService.instance.setExternal(false);
           break;
         case 'tv':
           // نمایش روی تلویزیون (فقط میزبان مسابقهٔ چندنفره)
