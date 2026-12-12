@@ -99,6 +99,11 @@ class WfdMiracastService {
 
   /// متن خطا برای کاربر.
   static String describe(String code, bool fa) {
+    var sub = '';
+    if (code.startsWith('p2p_refused:')) {
+      sub = code.substring(12);
+      code = 'p2p_refused';
+    }
     if (code.startsWith('rtsp:')) code = 'rtsp';
     if (code.startsWith('error:')) code = 'error';
     switch (code) {
@@ -109,7 +114,14 @@ class WfdMiracastService {
       case 'denied':
         return fa ? 'اجازهٔ ضبط صفحه داده نشد' : 'Screen capture was not allowed';
       case 'p2p_refused':
-        return fa ? 'اتصال مستقیم به تلویزیون رد شد' : 'Direct connection to the TV was refused';
+        if (sub == '2') {
+          return fa
+              ? 'Wi‑Fi Direct گوشی مشغول است. وای‌فای را یک بار خاموش و روشن کنید و دوباره امتحان کنید'
+              : 'Wi‑Fi Direct is busy. Toggle Wi‑Fi off and on, then retry';
+        }
+        return fa
+            ? 'اتصال مستقیم به تلویزیون برقرار نشد (کد $sub). روی تلویزیون صفحهٔ «اشتراک صفحه / Screen Share» را باز نگه دارید'
+            : 'Could not connect to the TV (code $sub). Keep the TV on its Screen Share page';
       case 'p2p_timeout':
         return fa ? 'روی تلویزیون «قبول» را نزدید یا اتصال برقرار نشد' : 'The TV did not accept the connection';
       case 'no_sink_connection':
