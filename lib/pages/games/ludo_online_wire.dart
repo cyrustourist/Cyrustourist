@@ -43,6 +43,8 @@ class _LudoPeer {
   Timer? _hello;
   Completer<void>? _gathered;
   bool _gotRemote = false;
+  final Completer<void> _pcReady = Completer<void>();
+  final int born = DateTime.now().millisecondsSinceEpoch;
 
   Future<List<Map<String, dynamic>>> _ice() async {
     try {
@@ -63,6 +65,7 @@ class _LudoPeer {
         return;
       }
       _pc = pc;
+      if (!_pcReady.isCompleted) _pcReady.complete();
       final gathered = Completer<void>();
       _gathered = gathered;
       pc.onIceGatheringState = (RTCIceGatheringState s) {
@@ -81,10 +84,18 @@ class _LudoPeer {
       } else {
         pc.onDataChannel = (RTCDataChannel d) => _bind(d);
       }
-    } catch (_) {}
+    } catch (_) {
+      if (!_pcReady.isCompleted) _pcReady.complete();
+    }
   }
 
   Future<void> onSignal(String kind, String data) async {
+    // پیام اتصال ممکن است پیش از آماده شدن PeerConnection برسد (مشکل «گوشی دوم وارد بازی نمی‌شود»)؛ منتظر می‌مانیم، دور ریخته نمی‌شود
+    if (!_pcReady.isCompleted) {
+      try {
+        await _pcReady.future.timeout(const Duration(seconds: 12));
+      } catch (_) {}
+    }
     final pc = _pc;
     if (pc == null || closed || _gotRemote) return;
     try {
@@ -231,9 +242,24 @@ class OnlineWire implements LudoWire {
   List<OnlineMember> members = <OnlineMember>[];
   bool _hostLink = false;
 
+  // ---- مسیر جایگزین از ورکر (وقتی اتصال مستقیم WebRTC برقرار نشد)
+  static const int _relayAfterMs = 6000;
+  final Set<int> _relayOk = <int>{};
+  final Set<int> _relayWant = <int>{};
+  final Map<int, List<MapEntry<String, String>>> _out = <int, List<MapEntry<String, String>>>{};
+  Timer? _flushT;
+  Timer? _pullT;
+  Timer? _watchT;
+  bool _pulling = false;
+  int _pullAfter = 0;
+  int stake = 0;
+  int prize = 0;
+  List<int> prizes = <int>[];
+
   bool get isHost => mySlot == 0;
   bool get hostLinked => _hostLink;
-  bool peerReady(int slot) => _peers[slot]?.confirmed ?? false;
+  bool peerReady(int slot) => (_peers[slot]?.confirmed ?? false) || _relayOk.contains(slot);
+  bool relayed(int slot) => _relayOk.contains(slot) && !(_peers[slot]?.confirmed ?? false);
 
   @override
   String get myUid => 'p${mySlot < 0 ? 0 : mySlot}';
@@ -244,7 +270,7 @@ class OnlineWire implements LudoWire {
   @override
   String get lastError => _err;
   @override
-  int get peerCount => _peers.values.where((p) => p.confirmed).length;
+  int get peerCount => <int>{for (final e in _peers.entries) if (e.value.confirmed) e.key, ..._relayOk}.length;
   @override
   Stream<Map<String, dynamic>> get events => _ev.stream;
 
@@ -272,24 +298,29 @@ class OnlineWire implements LudoWire {
     if (uid == myUid) return true;
     if (!uid.startsWith('p')) return false; // ربات
     final s = int.tryParse(uid.substring(1)) ?? -1;
-    if (isHost) return _peers[s]?.confirmed ?? false;
+    if (isHost) return peerReady(s);
     return s == 0 ? _hostLink : true; // مهمان فقط وضعیت اتصال خودش به میزبان را می‌داند
   }
 
   // ------------------------------------------------------------------ ورکر
 
   /// پیدا کردن اتاق یا ساختن اتاق تازه. null = موفق، وگرنه متن خطا.
-  Future<String?> matchmake(String displayName) async {
+  Future<String?> matchmake(String displayName, {int stakeCoins = 0}) async {
     _name = displayName.trim().isEmpty ? 'Player' : displayName.trim();
-    final j = await GameApi.post('/api/ludo/quick', <String, dynamic>{'name': _name}, const Duration(seconds: 10));
+    final j = await GameApi.post('/api/ludo/quick', <String, dynamic>{'name': _name, 'stake': stakeCoins}, const Duration(seconds: 10));
     if (j == null) return 'net';
     if (j['success'] != true) return '${j['error'] ?? 'fail'}';
     _takeRoom(j['room']);
     if (roomId.isEmpty || mySlot < 0) return 'fail';
     _active = true;
     _startPolling();
+    _watchT?.cancel();
+    _watchT = Timer.periodic(const Duration(seconds: 1), (_) => _watch());
     return null;
   }
+
+  /// جدول سکه‌ها و موجودی من (برای انتخاب «رایگان / با سکه»).
+  static Future<Map<String, dynamic>?> fetchConfig() => GameApi.get('/api/ludo/config');
 
   void _takeRoom(dynamic r) {
     if (r is! Map) return;
@@ -300,6 +331,8 @@ class OnlineWire implements LudoWire {
       l.add(OnlineMember((m['slot'] as num?)?.toInt() ?? 0, '${m['name'] ?? ''}'));
     }
     members = l;
+    stake = (r['stake'] as num?)?.toInt() ?? stake;
+    prize = (r['prize'] as num?)?.toInt() ?? prize;
   }
 
   void _startPolling() {
@@ -393,7 +426,7 @@ class OnlineWire implements LudoWire {
         for (final e in _peers.entries) {
           if (e.key == slot) continue;
           if (to != null && '$to' != 'p${e.key}') continue;
-          e.value.send(fw);
+          _sendTo(e.key, fw);
         }
       }
       if (toHost) _ev.add(m);
@@ -411,10 +444,121 @@ class OnlineWire implements LudoWire {
       final to = out['to'];
       for (final e in _peers.entries) {
         if (to != null && '$to' != 'p${e.key}') continue;
-        e.value.send(out);
+        _sendTo(e.key, out);
       }
     } else {
-      _peers[0]?.send(out);
+      _sendTo(0, out);
+    }
+  }
+
+  void _sendTo(int slot, Map<String, dynamic> m) {
+    if (_peers[slot]?.send(m) ?? false) return;
+    if (_relayOk.contains(slot)) _relayRaw(slot, m);
+  }
+
+  // ------------------------------------------------------------ مسیر جایگزین (ورکر)
+
+  void _watch() {
+    if (_disposed || !_active) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (isHost) {
+      if (_peers.values.any((p) => !p.confirmed)) _ensurePull(); // مهمانِ بی‌اتصال ممکن است از مسیر ورکر سلام بدهد
+    } else {
+      final p = _peers[0];
+      if (p != null && !p.confirmed && now - p.born > _relayAfterMs) {
+        _relayWant.add(0);
+        _ensurePull();
+        if (!_relayOk.contains(0)) _relayRaw(0, <String, dynamic>{'t': 'hi'}, now: true);
+      }
+    }
+  }
+
+  void _ensurePull() {
+    if (_pullT != null || _disposed) return;
+    _pullT = Timer.periodic(const Duration(milliseconds: 900), (_) => _pullOnce());
+  }
+
+  Future<void> _pullOnce() async {
+    if (_pulling || _disposed || roomId.isEmpty) return;
+    _pulling = true;
+    try {
+      final j = await GameApi.get('/api/ludo/pull', <String, String>{'room_id': roomId, 'after': '$_pullAfter'});
+      if (j == null || j['success'] != true) return;
+      for (final e in (j['msgs'] as List? ?? const <dynamic>[]).whereType<Map>()) {
+        final id = (e['id'] as num?)?.toInt() ?? 0;
+        if (id > _pullAfter) _pullAfter = id;
+        final from = (e['from_slot'] as num?)?.toInt() ?? -1;
+        Map<String, dynamic> m;
+        try {
+          final d = jsonDecode('${e['data']}');
+          if (d is! Map) continue;
+          m = Map<String, dynamic>.from(d);
+        } catch (_) {
+          continue;
+        }
+        _relayIncoming(from, m);
+      }
+    } catch (_) {
+    } finally {
+      _pulling = false;
+    }
+  }
+
+  void _relayIncoming(int from, Map<String, dynamic> m) {
+    final t = m['t'];
+    if (isHost) {
+      if (from <= 0 || from >= 4) return;
+      if (t == 'hi') {
+        if (_peers[from]?.confirmed ?? false) return; // اتصال مستقیم سالم است
+        _relayWant.add(from);
+        if (_relayOk.add(from)) _notify();
+        _relayRaw(from, <String, dynamic>{'t': 'hi2'}, now: true);
+        return;
+      }
+      if (!_relayOk.contains(from)) return;
+      _incoming(from, m);
+    } else {
+      if (from != 0) return;
+      if (t == 'hi2') {
+        _relayOk.add(0);
+        if (!_hostLink) {
+          _hostLink = true;
+          _notify();
+        }
+        return;
+      }
+      if (!_relayOk.contains(0)) return;
+      _incoming(0, m);
+    }
+  }
+
+  void _relayRaw(int slot, Map<String, dynamic> m, {bool now = false}) {
+    if (_disposed || roomId.isEmpty) return;
+    var s = jsonEncode(m);
+    if (s.length > 8800 && m.containsKey('avs')) {
+      s = jsonEncode(Map<String, dynamic>.of(m)..remove('avs')); // آواتارها از مسیر ورکر نمی‌روند
+    }
+    if (s.length > 8800) return;
+    final g = '${m['g'] ?? m['t'] ?? ''}';
+    final q = _out.putIfAbsent(slot, () => <MapEntry<String, String>>[]);
+    if (g == 'lu_s' || g == 'lu_ros' || g == 'hi') q.removeWhere((e) => e.key == g); // فقط جدیدترین وضعیت
+    q.add(MapEntry<String, String>(g, s));
+    if (q.length > 16) q.removeRange(0, q.length - 16);
+    _flushT ??= Timer(Duration(milliseconds: now ? 20 : 250), _flush);
+  }
+
+  Future<void> _flush() async {
+    _flushT = null;
+    if (_disposed) return;
+    for (final slot in _out.keys.toList()) {
+      final q = _out[slot];
+      if (q == null || q.isEmpty) continue;
+      final take = q.take(8).map((e) => e.value).toList();
+      q.removeRange(0, take.length);
+      try {
+        await GameApi.post('/api/ludo/relay', <String, dynamic>{'room_id': roomId, 'to': slot, 'msgs': take});
+      } catch (_) {}
+      if (q.isNotEmpty) _flushT ??= Timer(const Duration(milliseconds: 150), _flush);
     }
   }
 
@@ -430,21 +574,36 @@ class OnlineWire implements LudoWire {
     });
   }
 
-  /// میزبان: اتاق بسته می‌شود (کسی دیگر نمی‌پیوندد) و پیام‌رسانی ورکر برای همیشه تمام.
-  Future<void> closeRoom() async {
-    if (!isHost || _started) return;
+  /// میزبان: اتاق بسته می‌شود (کسی دیگر نمی‌پیوندد). null = موفق، وگرنه کد خطا (need_players | no_coins | kicked | net).
+  /// [slots] = صندلی‌های واقعاً وصل‌شده؛ در بازی سکه‌ای فقط از همین‌ها ورودی کم می‌شود.
+  List<int> lastKicked = <int>[];
+  Future<String?> closeRoom(List<int> slots) async {
+    if (!isHost || _started) return null;
+    lastKicked = <int>[];
+    final j = await GameApi.post('/api/ludo/start', <String, dynamic>{'room_id': roomId, 'slots': slots}, const Duration(seconds: 12));
+    if (stake > 0) {
+      if (j == null) return 'net';
+      if (j['success'] != true) {
+        lastKicked = (j['kicked'] as List? ?? const <dynamic>[]).map((e) => (e as num).toInt()).toList();
+        return '${j['error'] ?? 'fail'}';
+      }
+    }
     _started = true;
     _poll?.cancel();
-    await GameApi.post('/api/ludo/start', <String, dynamic>{'room_id': roomId});
+    return null;
   }
 
-  /// نتیجهٔ بازی (برد/باخت) برای آمار؛ بدون سکه.
+  /// رتبهٔ من (۱ تا ۴). پاسخ ورکر: paid (سکهٔ جایزه)، final، pending، refunded…
+  Future<Map<String, dynamic>?> reportPlace(int place) async {
+    if (roomId.isEmpty) return null;
+    return GameApi.post('/api/ludo/result', <String, dynamic>{'room_id': roomId, 'result': 'p${place.clamp(1, 4)}'});
+  }
+
   Future<void> reportResult(bool win) async {
-    if (roomId.isEmpty) return;
-    await GameApi.post('/api/ludo/result', <String, dynamic>{'room_id': roomId, 'result': win ? 'win' : 'loss'});
+    await reportPlace(win ? 1 : 4);
   }
 
-  /// بازی شروع شده؛ دیگر نیازی به پرسش از ورکر نیست.
+  /// بازی شروع شده؛ دیگر نیازی به پرسش وضعیت از ورکر نیست (مسیر جایگزین پیام‌ها ادامه دارد).
   void quiet() => _poll?.cancel();
 
   Future<void> leave() async {
@@ -456,6 +615,9 @@ class OnlineWire implements LudoWire {
     if (_disposed) return;
     _disposed = true;
     _poll?.cancel();
+    _pullT?.cancel();
+    _watchT?.cancel();
+    _flushT?.cancel();
     final id = roomId;
     for (final p in _peers.values) {
       await p.close();
