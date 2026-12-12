@@ -63,11 +63,12 @@ class MirrorService : Service() {
         fun setExternalMode(on: Boolean) { external = on }
         fun pushFrame(b: ByteArray) { if (external) inst?.setFrame(b) }
 
-        fun start(ctx: Context, code: Int, data: Intent, audio: Boolean) {
+        fun start(ctx: Context, code: Int, data: Intent, audio: Boolean, wfdAddr: String? = null) {
             val i = Intent(ctx, MirrorService::class.java)
                 .putExtra("code", code)
                 .putExtra("data", data)
                 .putExtra("audio", audio)
+            if (wfdAddr != null) i.putExtra("wfdAddr", wfdAddr)
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         }
 
@@ -82,6 +83,7 @@ class MirrorService : Service() {
     private var thread: HandlerThread? = null
     private var handler: Handler? = null
     private var server: ServerSocket? = null
+    private var wfd: WfdSession? = null
     private val pool = Executors.newCachedThreadPool()
 
     private val lock = Object()
@@ -148,6 +150,16 @@ class MirrorService : Service() {
                     stopSelf()
                 }
             }, handler)
+
+            // حالت Miracast داخلی (Wi‑Fi Direct): به‌جای سرور MJPEG، خود نشست Miracast تصویر را می‌فرستد
+            val wfdAddr = intent.getStringExtra("wfdAddr")
+            if (!wfdAddr.isNullOrEmpty()) {
+                val s = WfdSession(applicationContext, mp, wfdAddr, handler!!) { stopSelf() }
+                wfd = s
+                running = true
+                s.start()
+                return START_NOT_STICKY
+            }
 
             token = (100000 + java.security.SecureRandom().nextInt(900000)).toString()
             startCapture(mp)
@@ -473,6 +485,8 @@ start();
     }
 
     override fun onDestroy() {
+        try { wfd?.stop() } catch (_: Throwable) {}
+        wfd = null
         external = false
         inst = null
         running = false
