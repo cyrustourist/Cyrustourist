@@ -233,7 +233,15 @@ class _InvitePageState extends State<InvitePage> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (!ok) {
-      gToast(context, 'اتصال برقرار نشد؛ اینترنت را بررسی کن');
+      final r = ReferralService.instance;
+      if (r.lastError == 'net') {
+        final d = r.lastErrorMessage.isEmpty ? '' : '\n(${r.lastErrorMessage})';
+        gToast(context, 'اتصال به سرور برقرار نشد؛ اینترنت را بررسی کن$d');
+      } else if (r.lastError == 'not_registered' || r.lastError == 'no_name') {
+        gToast(context, 'برای ذخیره سکه‌ها، ابتدا پروفایل خود را کامل کنید.');
+      } else {
+        gToast(context, r.lastErrorMessage.isNotEmpty ? r.lastErrorMessage : 'سرور سکه‌ها را نپذیرفت (${r.lastError}).');
+      }
     } else if (total > 0) {
       await GiftCelebration.show(context, total, title: '🎉 سکه‌ها در حسابت ذخیره شد', subtitle: 'به کیف سکهٔ حساب کاربری‌ات اضافه شد');
     } else {
