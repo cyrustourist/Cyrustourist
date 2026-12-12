@@ -388,6 +388,8 @@ class LiveVideoService extends ChangeNotifier {
       await Nearby().stopDiscovery();
     } catch (_) {}
 
+    unawaited(OfflineMeshService.instance.startLiveForeground(peerName, video: true));
+
     // صدا
     _micSub?.cancel();
     _micSub = _micChannel.receiveBroadcastStream().listen(_onMic, onError: (_) {});
@@ -796,6 +798,7 @@ class LiveVideoService extends ChangeNotifier {
     }
     await _closeMedia();
     await _stopNearby();
+    if (wasCall) await OfflineMeshService.instance.stopLiveForeground();
     try {
       await _ch.invokeMethod<bool>('screen', <String, dynamic>{'on': false});
     } catch (_) {}
