@@ -194,16 +194,17 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
       await _connect(lan);
       return;
     }
-    // گوشی به هیچ شبکه‌ای وصل نیست: راه مطمئن، لیست Cast خود سیستم است (بدون پنجرهٔ اضافه)
-    if (!_onWifi) {
+    // اندروید به برنامه‌های عادی اجازهٔ وصل کردن Miracast را نمی‌دهد (مجوز سیستمی CONFIGURE_WIFI_DISPLAY)،
+    // پس راه مطمئن همیشه لیست Cast خود سیستم است؛ چه گوشی روی وای‌فای باشد چه نباشد.
+    {
       var kind = 'none';
       try {
         kind = (await _sys.invokeMethod<String>('openCastSettings')) ?? 'none';
       } catch (_) {}
       if (!mounted) return;
-      if (kind != 'none') {
+      if (kind == 'cast') {
         setState(() {
-          _status = _fa ? 'در لیست Cast روی «${tv.name}» بزنید.' : 'Tap “${tv.name}” in the Cast list.';
+          _status = _fa ? 'در لیست Cast روی «${tv.name}» بزنید و روی تلویزیون «قبول» را انتخاب کنید.' : 'Tap “${tv.name}” in the Cast list and accept on the TV.';
         });
         return;
       }
