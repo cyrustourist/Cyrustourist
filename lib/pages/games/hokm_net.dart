@@ -42,6 +42,10 @@ class HokmNet {
   void Function(String err)? onError;
 
   String get myUid => _mesh.myUid;
+
+  /// عکس پروفایل بزرگ (base64) پیام را از سقف ۳۲ کیلوبایت Nearby رد می‌کند و کل پیام (لابی/نمای بازی) بی‌صدا گم می‌شود؛
+  /// پس روی شبکه فقط آواتار کوچک فرستاده می‌شود.
+  static String _wireAv(String a) => a.length > 3000 ? '0' : a;
   int _now() => DateTime.now().millisecondsSinceEpoch;
 
   static String newCode() => OfflineMeshService.instance.freshRoomCode();
@@ -54,7 +58,7 @@ class HokmNet {
     _sentAv = HokmPrefs.instance.avatar;
     HokmPrefs.instance.addListener(_prefsChanged);
     if (isHost) {
-      seats[0] = <String, String>{'uid': myUid, 'name': HokmPrefs.instance.name, 'avatar': HokmPrefs.instance.avatar};
+      seats[0] = <String, String>{'uid': myUid, 'name': HokmPrefs.instance.name, 'avatar': _wireAv(HokmPrefs.instance.avatar)};
       mySeat = 0;
       joined = true;
     } else {
@@ -96,18 +100,18 @@ class HokmNet {
       _sentName = p.name;
       _sentAv = p.avatar;
       if (isHost) {
-        seats[0] = <String, String>{'uid': myUid, 'name': p.name, 'avatar': p.avatar};
+        seats[0] = <String, String>{'uid': myUid, 'name': p.name, 'avatar': _wireAv(p.avatar)};
         final m = match;
         if (started && m != null) {
           m.players[0]
             ..name = p.name
-            ..avatar = p.avatar;
+            ..avatar = _wireAv(p.avatar);
           _hostChanged();
         } else {
           _shareLobby();
         }
       } else if (joined) {
-        _send(<String, dynamic>{'t': 'prof', 'name': p.name, 'avatar': p.avatar});
+        _send(<String, dynamic>{'t': 'prof', 'name': p.name, 'avatar': _wireAv(p.avatar)});
       }
     });
   }
@@ -116,7 +120,7 @@ class HokmNet {
     NearbyGameLink.instance.send(<String, dynamic>{'g': 'hokm', 'room': room, ...m});
   }
 
-  void _sendJoin() => _send(<String, dynamic>{'t': 'join', 'name': HokmPrefs.instance.name, 'avatar': HokmPrefs.instance.avatar});
+  void _sendJoin() => _send(<String, dynamic>{'t': 'join', 'name': HokmPrefs.instance.name, 'avatar': _wireAv(HokmPrefs.instance.avatar)});
 
   int _seatOf(String uid) => seats.indexWhere((s) => s != null && s['uid'] == uid);
 
@@ -220,7 +224,7 @@ class HokmNet {
         var s = i;
         final name = '${m['name'] ?? 'بازیکن'}';
         var av = '${m['avatar'] ?? '0'}';
-        if (av.length > 12000) av = '0';
+        if (av.length > 3000) av = '0';
         if (s < 0) {
           // صندلی خالی = جای ربات؛ در میانه‌ی بازی هم می‌شود جای ربات نشست
           s = seats.indexWhere((e) => e == null, 1);
@@ -255,7 +259,7 @@ class HokmNet {
           final nm0 = '${m['name'] ?? ''}'.trim();
           final nm = nm0.isEmpty ? (seats[i]!['name'] ?? 'بازیکن') : (nm0.length > 16 ? nm0.substring(0, 16) : nm0);
           var av = '${m['avatar'] ?? '0'}';
-          if (av.length > 12000) av = seats[i]!['avatar'] ?? '0';
+          if (av.length > 3000) av = seats[i]!['avatar'] ?? '0';
           seats[i] = <String, String>{'uid': from, 'name': nm, 'avatar': av};
           final mt = match;
           if (started && mt != null) {
