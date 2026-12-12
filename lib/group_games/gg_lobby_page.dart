@@ -43,6 +43,8 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
   String _last = ''; // کد آخرین اتاقِ همین بازی
 
   static const List<String> _botNames = <String>['داریوش', 'میترا', 'کتایون', 'آرش', 'آناهیتا', 'مهرداد'];
+  /// ترافیک و موتورسواری کلید شبکهٔ جدا دارند تا مهمانِ یکی وارد اتاق دیگری نشود.
+  String get _netGame => (widget.game == 'traffic' && widget.moto) ? 'moto' : widget.game;
   bool get _hockey => widget.game == 'hockey';
   bool get _rc => false;
   bool get _sh => false;
@@ -55,7 +57,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
     GgPrefs.instance.load().then((_) {
       if (mounted) setState(() => _name.text = GgPrefs.instance.name);
     });
-    LastRoom.get('gg_${widget.game}').then((c) {
+    LastRoom.get('gg_$_netGame').then((c) {
       if (mounted && c != null) setState(() => _last = c);
     });
   }
@@ -146,7 +148,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
     _saveName();
     setState(() => _busy = true);
     if (!await _ensureMesh()) return;
-    final n = GgNet(isHost: true, room: GgNet.newCode(), game: widget.game);
+    final n = GgNet(isHost: true, room: GgNet.newCode(), game: _netGame);
     n.onLobby = () {
       if (mounted) setState(() {});
     };
@@ -193,7 +195,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
     _saveName();
     setState(() => _busy = true);
     if (!await _ensureMesh()) return;
-    final n = GgNet(isHost: false, room: c, game: widget.game);
+    final n = GgNet(isHost: false, room: c, game: _netGame);
     n.onLobby = () {
       if (!mounted) return;
       if (_st == _St.joining) _joinTimeout?.cancel();
@@ -201,11 +203,11 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
     };
     n.onStart = (m) {
       final cfg = GgConfig.fromJson(m);
-      LastRoom.save('gg_${widget.game}', c);
+      LastRoom.save('gg_$_netGame', c);
       _open(cfg, n, cfg.players.indexWhere((p) => p.uid == n.myUid));
     };
     n.onClosed = (r) {
-      LastRoom.clear('gg_${widget.game}');
+      LastRoom.clear('gg_$_netGame');
       if (mounted) _fail(r);
     };
     n.open();
