@@ -14,12 +14,14 @@ class GameFx {
   static const String _pDice = 'cyrus_fx_dice';
   static const String _pMove = 'cyrus_fx_move';
   static const String _pWin = 'cyrus_fx_win';
+  static const String _pHit = 'cyrus_fx_hit';
   static const String _pVol = 'cyrus_fx_vol';
 
   static bool on = true;
   static String dice = 'wood';
   static String moveSound = 'wood';
   static String winSound = 'fanfare';
+  static String hitSound = 'auto'; // auto = همان صدای حرکت مهره
   static int vol = 80;
 
   /// گزینه‌ها: کد و نام فارسی
@@ -27,18 +29,36 @@ class GameFx {
     <String>['wood', 'تاس چوبی'],
     <String>['plastic', 'تاس پلاستیکی'],
     <String>['cup', 'تاس داخل لیوان'],
+    <String>['marble', 'تاس شیشه‌ای'],
+    <String>['felt', 'تاس نمدی (آرام)'],
     <String>['off', 'بدون صدا'],
   ];
   static const List<List<String>> moveOptions = <List<String>>[
     <String>['wood', 'تق چوبی'],
     <String>['soft', 'نرم'],
     <String>['pop', 'پاپ'],
+    <String>['click', 'کلیک'],
+    <String>['bell', 'زنگوله'],
+    <String>['drum', 'طبل'],
+    <String>['off', 'بدون صدا'],
+  ];
+  static const List<List<String>> hitOptions = <List<String>>[
+    <String>['auto', 'مثل صدای حرکت'],
+    <String>['wood', 'تق چوبی'],
+    <String>['soft', 'نرم'],
+    <String>['pop', 'پاپ'],
+    <String>['click', 'کلیک'],
+    <String>['bell', 'زنگوله'],
+    <String>['drum', 'طبل'],
+    <String>['crash', 'برخورد محکم'],
     <String>['off', 'بدون صدا'],
   ];
   static const List<List<String>> winOptions = <List<String>>[
     <String>['fanfare', 'فانفار'],
     <String>['applause', 'تشویق و کف‌زدن'],
     <String>['fireworks', 'آتش‌بازی'],
+    <String>['trumpet', 'شیپور پیروزی'],
+    <String>['chime', 'زنگ شادی'],
     <String>['off', 'بدون صدا'],
   ];
 
@@ -49,6 +69,7 @@ class GameFx {
       dice = p.getString(_pDice) ?? 'wood';
       moveSound = p.getString(_pMove) ?? 'wood';
       winSound = p.getString(_pWin) ?? 'fanfare';
+      hitSound = p.getString(_pHit) ?? 'auto';
       vol = p.getInt(_pVol) ?? 80;
     } catch (_) {}
   }
@@ -62,11 +83,12 @@ class GameFx {
   }
 
   /// ذخیره‌ی انتخاب‌های صدا (از برگهٔ تنظیم صدا)
-  static Future<void> saveSounds({required bool enabled, required String diceCode, required String moveCode, required String winCode, required int volume}) async {
+  static Future<void> saveSounds({required bool enabled, required String diceCode, required String moveCode, required String winCode, required int volume, String? hitCode}) async {
     on = enabled;
     dice = diceCode;
     moveSound = moveCode;
     winSound = winCode;
+    if (hitCode != null) hitSound = hitCode;
     vol = volume;
     try {
       final p = await SharedPreferences.getInstance();
@@ -74,13 +96,14 @@ class GameFx {
       await p.setString(_pDice, dice);
       await p.setString(_pMove, moveSound);
       await p.setString(_pWin, winSound);
+      await p.setString(_pHit, hitSound);
       await p.setInt(_pVol, vol);
     } catch (_) {}
   }
 
   /// پیش‌نمایش یک صدا (حتی اگر صدا خاموش باشد)
   static void preview(String kind, String code) {
-    if (code == 'off') return;
+    if (code == 'off' || (kind == 'hit' && code == 'auto')) return;
     _go(_wav('$kind:$code'));
   }
 
@@ -98,7 +121,8 @@ class GameFx {
 
   static void hit() {
     if (!on) return;
-    if (moveSound != 'off') _go(_wav('hit:$moveSound'));
+    final k = hitSound == 'auto' ? moveSound : hitSound;
+    if (k != 'off') _go(_wav('hit:$k'));
     HapticFeedback.heavyImpact();
   }
 
@@ -171,7 +195,36 @@ class GameFx {
         tock(t + .05, 140, .6, .12);
         noise(t + .05, .08, .5, .2);
         break;
+      case 'dice:marble':
+        var t = 0.0;
+        for (var i = 0; i < 13; i++) {
+          tone(t, .05, 2200 + r.nextDouble() * 1400, .22);
+          tone(t, .035, 3300 + r.nextDouble() * 900, .1);
+          t += .04 + r.nextDouble() * .035;
+        }
+        tone(t, .09, 1500, .32);
+        break;
+      case 'dice:felt':
+        var t = 0.0;
+        for (var i = 0; i < 10; i++) {
+          noise(t, .05, .35 + r.nextDouble() * .2, .12);
+          t += .05 + r.nextDouble() * .04;
+        }
+        tock(t, 130, .45, .1);
+        break;
       // ---- حرکت مهره
+      case 'move:click':
+        tone(0, .02, 1800, .5);
+        tock(0, 900, .3, .03);
+        break;
+      case 'move:bell':
+        tone(0, .35, 1320, .35);
+        tone(0, .3, 1980, .15);
+        break;
+      case 'move:drum':
+        tone(0, .16, 180, .6, f2: 90);
+        noise(0, .03, .3, .3);
+        break;
       case 'move:wood':
         tock(0, 150, .55, .07);
         noise(0, .03, .45);
@@ -183,6 +236,25 @@ class GameFx {
         tone(0, .09, 400, .5, f2: 900);
         break;
       // ---- زدن مهره
+      case 'hit:click':
+        tone(0, .03, 1500, .5);
+        tone(.07, .04, 900, .5);
+        break;
+      case 'hit:bell':
+        tone(0, .4, 1047, .4);
+        tone(.1, .4, 784, .35);
+        tone(0, .3, 2094, .12);
+        break;
+      case 'hit:drum':
+        tone(0, .2, 160, .7, f2: 70);
+        tone(.12, .22, 130, .6, f2: 60);
+        noise(0, .05, .4, .3);
+        break;
+      case 'hit:crash':
+        noise(0, .22, .75, .55);
+        tone(0, .2, 220, .5, f2: 80);
+        tock(.05, 110, .6, .12);
+        break;
       case 'hit:wood':
         tock(0, 120, .7, .1);
         noise(0, .06, .6);
@@ -209,6 +281,23 @@ class GameFx {
         }
         tone(.0, .3, 784, .25);
         tone(.15, .45, 1047, .25);
+        break;
+      case 'win:trumpet':
+        const tn = <double>[392, 392, 523, 659, 784, 784];
+        const tt = <double>[0, .15, .3, .5, .7, 1.0];
+        for (var i = 0; i < tn.length; i++) {
+          final d = i == tn.length - 1 ? .6 : .16;
+          tone(tt[i], d, tn[i], .4);
+          tone(tt[i], d, tn[i] * 2, .18);
+          tone(tt[i], d, tn[i] * 3, .08);
+        }
+        break;
+      case 'win:chime':
+        const cn = <double>[1047, 1319, 1568, 2093, 1568, 2093];
+        for (var i = 0; i < cn.length; i++) {
+          tone(i * .14, .5, cn[i], .32);
+          tone(i * .14, .4, cn[i] * 2, .1);
+        }
         break;
       case 'win:fireworks':
         tone(0, .5, 300, .35, f2: 1500);
