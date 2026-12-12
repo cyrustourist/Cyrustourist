@@ -1026,13 +1026,13 @@ class OfflineMeshService extends ChangeNotifier {
     final s = '$c';
     if (!RegExp(r'^\d{4}$').hasMatch(s)) return;
     _roomSeen[s] = DateTime.now().millisecondsSinceEpoch;
-    if (_roomSeen.length > 400) _roomSeen.remove(_roomSeen.keys.first);
+    if (_roomSeen.length > 800) _roomSeen.remove(_roomSeen.keys.first);
   }
 
-  /// کد چهار رقمی یکتا برای اتاق جدید (میزبان). کدی که در ۴۵ ثانیهٔ اخیر از گوشی دیگری دیده شده انتخاب نمی‌شود.
+  /// کد چهار رقمی یکتا برای اتاق جدید (میزبان). کدی که در ۳ دقیقهٔ اخیر از گوشی دیگری دیده شده انتخاب نمی‌شود.
   String freshRoomCode() {
     final now = DateTime.now().millisecondsSinceEpoch;
-    _roomSeen.removeWhere((k, v) => now - v > 45000);
+    _roomSeen.removeWhere((k, v) => now - v > 180000);
     final r = Random.secure();
     for (var i = 0; i < 200; i++) {
       final c = '${1000 + r.nextInt(9000)}';
