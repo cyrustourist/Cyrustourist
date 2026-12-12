@@ -212,8 +212,24 @@ class WfdSession(
             cfg.deviceAddress = address
             cfg.wps.setup = WpsInfo.PBC
             try { cfg.groupOwnerIntent = 0 } catch (_: Throwable) {}
-            if (!WfdP2p.action({ l -> m.connect(c, cfg, l) }, 10000)) {
-                finish("p2p_refused", false)
+            // تلویزیون باید در فهرست همتاهای فعلی باشد وگرنه connect فوراً شکست می‌خورد؛ پس دوباره پیدایش می‌کنیم و تا ۳ بار تلاش می‌کنیم
+            var lastReason = -1
+            var connected = false
+            for (attempt in 0 until 3) {
+                if (stopped) return
+                WfdState.set("p2p", "try$attempt")
+                waitPeer(m, c, 9000)
+                lastReason = tryConnect(m, c, cfg)
+                Log.d(tag, "connect attempt $attempt -> $lastReason")
+                if (lastReason == 100) { connected = true; break }
+                // مشغول/خطا: پاکسازی کامل و کمی صبر
+                try { WfdP2p.action({ l -> m.cancelConnect(c, l) }, 1500) } catch (_: Throwable) {}
+                try { WfdP2p.action({ l -> m.stopPeerDiscovery(c, l) }, 1500) } catch (_: Throwable) {}
+                try { WfdP2p.action({ l -> m.removeGroup(c, l) }, 2000) } catch (_: Throwable) {}
+                Thread.sleep(1500)
+            }
+            if (!connected) {
+                finish("p2p_refused:$lastReason", false)
                 return
             }
             val info = waitGroup(m, c, 50000)
@@ -246,6 +262,48 @@ class WfdSession(
         } catch (e: Throwable) {
             finish("error:" + (e.message ?: e.javaClass.simpleName), false)
         }
+    }
+
+    /** یک بار connect؛ 100 = موفق، وگرنه کد WifiP2pManager (0 خطا، 1 پشتیبانی نمی‌شود، 2 مشغول) یا -1 بدون پاسخ، -3 استثنا. */
+    private fun tryConnect(m: WifiP2pManager, c: WifiP2pManager.Channel, cfg: WifiP2pConfig): Int {
+        val latch = CountDownLatch(1)
+        val res = IntArray(1) { -1 }
+        try {
+            m.connect(c, cfg, object : WifiP2pManager.ActionListener {
+                override fun onSuccess() { res[0] = 100; latch.countDown() }
+                override fun onFailure(reason: Int) { res[0] = reason; latch.countDown() }
+            })
+        } catch (e: SecurityException) {
+            throw e
+        } catch (e: Throwable) {
+            return -3
+        }
+        latch.await(10, TimeUnit.SECONDS)
+        return res[0]
+    }
+
+    /** discoverPeers و صبر تا تلویزیون هدف در فهرست دیده شود (حداکثر ms). */
+    private fun waitPeer(m: WifiP2pManager, c: WifiP2pManager.Channel, ms: Long): Boolean {
+        WfdP2p.action({ l -> m.discoverPeers(c, l) }, 3000)
+        val end = System.currentTimeMillis() + ms
+        while (!stopped && System.currentTimeMillis() < end) {
+            val latch = CountDownLatch(1)
+            var seen = false
+            try {
+                m.requestPeers(c) { list ->
+                    for (d in list.deviceList) if (d.deviceAddress.equals(address, true)) seen = true
+                    latch.countDown()
+                }
+            } catch (e: SecurityException) {
+                throw e
+            } catch (e: Throwable) {
+                latch.countDown()
+            }
+            latch.await(1, TimeUnit.SECONDS)
+            if (seen) return true
+            Thread.sleep(700)
+        }
+        return false
     }
 
     private fun waitGroup(m: WifiP2pManager, c: WifiP2pManager.Channel, ms: Long): WifiP2pInfo? {
