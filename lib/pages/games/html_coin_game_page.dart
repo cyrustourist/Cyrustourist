@@ -75,6 +75,80 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
   late final WebViewController _c;
   int _reloads = 0;
 
+  /// صفحهٔ «در حال آماده‌سازی» با تایمر بزرگ (مسابقه/موتور): تا اولین فریم بازی و هنگام ساختن مسیر مسابقه دیده می‌شود.
+  bool _loading = false;
+  int _loadSec = 0;
+  Timer? _loadT;
+  Timer? _loadShowT;
+
+  void _tickLoad() {
+    _loadT?.cancel();
+    _loadSec = 0;
+    _loadT = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_loadSec >= 25) {
+        t.cancel();
+        setState(() => _loading = false);
+        return;
+      }
+      setState(() => _loadSec++);
+    });
+  }
+
+  void _setLoading(bool on, {bool delayed = false}) {
+    _loadShowT?.cancel();
+    if (!on) {
+      _loadT?.cancel();
+      if (_loading && mounted) setState(() => _loading = false);
+      return;
+    }
+    void show() {
+      if (!mounted) return;
+      setState(() => _loading = true);
+      _tickLoad();
+    }
+
+    if (delayed) {
+      _loadShowT = Timer(const Duration(milliseconds: 400), show);
+    } else {
+      show();
+    }
+  }
+
+  Widget _loadView() {
+    const gold = Color(0xFFD4AF37);
+    return Positioned.fill(
+      child: AbsorbPointer(
+        child: Container(
+          color: widget.bg,
+          alignment: Alignment.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(width: 56, height: 56, child: CircularProgressIndicator(strokeWidth: 5, color: gold)),
+              const SizedBox(height: 12),
+              Text(
+                GameT.fa ? 'در حال آماده‌سازی بازی…' : 'Getting the game ready…',
+                style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800, decoration: TextDecoration.none),
+              ),
+              Text(
+                '$_loadSec',
+                style: const TextStyle(color: gold, fontSize: 56, fontWeight: FontWeight.w900, height: 1.1, decoration: TextDecoration.none),
+              ),
+              Text(
+                GameT.fa ? 'ثانیه' : 'sec',
+                style: const TextStyle(color: Colors.white70, fontSize: 13, decoration: TextDecoration.none),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   /// بازگشت از پس‌زمینه: صفحه روشن می‌ماند و ارتباط بازی چندنفره فوری تازه می‌شود (تا «قطع‌شده» حساب نشود).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -119,6 +193,10 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (widget.asset.endsWith('/traffic.html')) {
+      _loading = true;
+      _tickLoad();
+    }
     if (_full) SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _keepAwake(true);
     GameEconomy.load();
@@ -165,6 +243,8 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _loadT?.cancel();
+    _loadShowT?.cancel();
     _rumT?.cancel();
     _sysCh.invokeMethod('vibStop').catchError((_) {});
     _keepAwake(false);
@@ -514,6 +594,10 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
         _rumble(n, kk);
         return;
       }
+      if (act == 'load') {
+        _setLoading(n == 1, delayed: what == 'race');
+        return;
+      }
       if (act == 'ps') {
         final k = '${m['sk'] ?? ''}';
         final v = '${m['sv'] ?? ''}';
@@ -609,7 +693,12 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
           foregroundColor: Colors.white,
           title: Text(GameT.fa ? widget.titleFa : widget.titleEn),
         ),
-        body: SafeArea(child: WebViewWidget(controller: _c)),
+        body: SafeArea(
+          child: Stack(children: [
+            Positioned.fill(child: WebViewWidget(controller: _c)),
+            if (_loading) _loadView(),
+          ]),
+        ),
       ),
     );
   }
