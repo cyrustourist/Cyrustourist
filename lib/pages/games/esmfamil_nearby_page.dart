@@ -103,7 +103,8 @@ class _EsmFamilNearbyPageState extends State<EsmFamilNearbyPage> {
       _send(<String, dynamic>{'g': 'ef_open', 'code': code, 'cnt': ids.length, 'cap': cap});
     } else if (stage == 'join') {
       rooms.removeWhere((k, v) => now - v.ts > 7000);
-      if (code.isNotEmpty && !joined) {
+      // بعد از پیوستن هم هر ۲ ثانیه تکرار می‌شود: اگر پیام «شروع» گم شده باشد، میزبان دوباره برایمان می‌فرستد
+      if (code.isNotEmpty) {
         _send(<String, dynamic>{'g': 'ef_join', 'to': hostUid, 'code': code});
       }
       setState(() {});
