@@ -70,6 +70,10 @@ class _EsmFamilNearbyPageState extends State<EsmFamilNearbyPage> {
     _sub = NearbyGameLink.instance.events.stream.listen(_onEvent);
     _mesh.addListener(_onMesh);
     _tick = Timer.periodic(const Duration(seconds: 2), (_) => _onTick());
+    // شبکهٔ نزدیک خودکار روشن می‌شود (قبلاً کاربر باید دکمه را می‌زد و بدون آن هیچ بازی‌ای دیده نمی‌شد)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_mesh.running) _toggleNet();
+    });
   }
 
   @override
