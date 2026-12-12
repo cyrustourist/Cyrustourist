@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -67,6 +68,19 @@ class ScreenMirrorService {
     final s = MirrorSession('$addr/mirror?k=${st?['token']}', st?['audio'] == true, address: addr, code: '${st?['token']}');
     session = s;
     return (session: s, error: '');
+  }
+
+  /// حالت «فقط تصویر بازی»: وقتی روشن است، به‌جای ضبط صفحه، همان فریم‌هایی که بازی می‌فرستد پخش می‌شود.
+  Future<void> setExternal(bool on) async {
+    try {
+      await _ch.invokeMethod<dynamic>('external', {'on': on});
+    } catch (_) {}
+  }
+
+  Future<void> pushFrame(Uint8List jpeg) async {
+    try {
+      await _ch.invokeMethod<dynamic>('frame', jpeg);
+    } catch (_) {}
   }
 
   Future<Map<dynamic, dynamic>?> status() async {
