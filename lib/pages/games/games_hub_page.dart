@@ -882,7 +882,7 @@ class _GamesHubPageState extends State<GamesHubPage> {
                   crossAxisSpacing: 12,
                   childAspectRatio: 1.15,
                   children: [
-                    _gameCard('🚗', GameT.fa ? 'ترافیک سایروس' : 'Cyrus Traffic', () => _push(const HtmlCoinGamePage(asset: 'assets/games/traffic.html', titleFa: 'ترافیک سایروس', titleEn: 'Cyrus Traffic', prefKey: 'tf', bg: Color(0xFF07080C), barColor: Color(0xFF3A2E0A), dailyCap: 0)), icon: const TrafficCarIcon(width: 132)),
+                    _gameCard('🚗', GameT.fa ? 'ترافیک سایروس' : 'Cyrus Traffic', () => _push(const HtmlCoinGamePage(asset: 'assets/games/traffic.html', titleFa: 'ترافیک سایروس', titleEn: 'Cyrus Traffic', prefKey: 'tf', bg: Color(0xFF07080C), barColor: Color(0xFF3A2E0A), dailyCap: 0)), icon: const TrafficCarIcon(width: double.infinity, height: 88, zoom: 1.6)),
                     _gameCard('🏍️', GameT.fa ? 'موتورسواری سایروس' : 'Cyrus Moto', () => _push(const HtmlCoinGamePage(asset: 'assets/games/traffic.html', titleFa: 'موتورسواری سایروس', titleEn: 'Cyrus Moto', prefKey: 'tf', bg: Color(0xFF07080C), barColor: Color(0xFF3A2E0A), startJs: 'window.__moto&&window.__moto()', dailyCap: 0)), icon: const MotoBikeIcon(width: 124)),
                     _gameCard('♠️♥️', GameT.t('hokm'), _pickHokmLevel),
                     _gameCard('🎱', GameT.fa ? 'بیلیارد سایروس' : 'Cyrus Pool', () => _push(const HtmlCoinGamePage(asset: 'assets/games/pool.html', titleFa: 'بیلیارد سایروس', titleEn: 'Cyrus Pool', prefKey: 'pl', bg: Color(0xFF07101F), barColor: Color(0xFF12256A), dailyCap: 200)), icon: const PoolIcon()),
