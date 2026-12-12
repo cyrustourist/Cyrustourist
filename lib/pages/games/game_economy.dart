@@ -32,6 +32,8 @@ class GameEconomy {
   static int _dayEarned = 0;
 
   static Future<void> load() async {
+    // کیف سکهٔ سرور (کش محلی) هم باید بارگذاری شده باشد تا موجودی کل و خرید درست حساب شود
+    await GameWallet.instance.init();
     if (_loaded) return;
     await WheelStore.instance.load();
     try {
