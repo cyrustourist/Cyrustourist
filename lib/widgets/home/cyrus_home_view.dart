@@ -500,8 +500,16 @@ class _CyrusHomeViewState extends State<CyrusHomeView>
           child: Row(
             textDirection: TextDirection.ltr,
             children: [
-              const GamesKeyIcons(),
-              const SizedBox(width: 8),
+              // آیکون‌ها نزدیک خط وسط کلید (به‌جای لبهٔ چپ)
+              const Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: EdgeInsets.only(right: 6),
+                    child: GamesKeyIcons(),
+                  ),
+                ),
+              ),
               Expanded(
                 child: Text(
                   label,
