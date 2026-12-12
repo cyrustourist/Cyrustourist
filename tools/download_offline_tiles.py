@@ -6,14 +6,19 @@
   python3 tools/download_offline_tiles.py --refresh   همهٔ کاشی‌ها را با نسخهٔ فعلی OSM مقایسه می‌کند
                                                       و فقط کاشیِ تغییرکرده را جایگزین می‌کند
 
-خروجی:  assets/tiles/{z}_{x}_{y}.png   (زوم ۰ تا ۷ ≈ ۹۸ فایل)
+خروجی:  assets/tiles/{z}_{x}_{y}.webp  (زوم ۰ تا ۷ ≈ ۹۸ فایل؛ WebP کیفیت ۷۵ ≈ ۷۸٪ کم‌حجم‌تر از PNG)
+نیاز: pip install pillow  (دانلود PNG است و قبل از ذخیره به WebP تبدیل می‌شود)
 ETagها در tools/tiles_etags.json نگهداری می‌شود (بیرون از assets تا وارد APK نشود)؛
 در اجرای بعدی با If-None-Match پرسیده می‌شود و کاشی بدون تغییر دوباره دانلود نمی‌شود.
 
 سیاست OpenStreetMap دانلود انبوه را منع می‌کند؛ این اسکریپت فقط چند ده کاشی می‌گیرد،
 بین درخواست‌ها مکث می‌کند و User-Agent مشخص می‌فرستد. زوم بالاتر از ۷ را با همین اسکریپت نگیرید.
 """
-import hashlib, json, math, os, sys, time, urllib.error, urllib.request
+import hashlib, io, json, math, os, sys, time, urllib.error, urllib.request
+
+from PIL import Image
+
+WEBP_QUALITY = 75
 
 CONTACT = "info@cyrustourist.ir"
 MAX_ZOOM = 7
@@ -62,6 +67,14 @@ def valid_tile(data):
     )
 
 
+def to_webp(png):
+    """PNG معتبر سرور را به WebP کم‌حجم تبدیل می‌کند (بدون شفافیت؛ نقشهٔ پایه کاملاً مات است)."""
+    im = Image.open(io.BytesIO(png)).convert("RGB")
+    out = io.BytesIO()
+    im.save(out, "WEBP", quality=WEBP_QUALITY, method=6)
+    return out.getvalue()
+
+
 def probe(u):
     """سه کاشی آزمایشی از مختصات متفاوت: باید معتبر و هرکدام متفاوت از دیگری باشند.
     اگر سرویس برای همه چیز یک تصویر ثابت بدهد (بلاک/جایگزین)، رد می‌شود."""
@@ -89,6 +102,9 @@ def main():
     if MAX_ZOOM > 7:
         sys.exit("MAX_ZOOM must be <= 7")
     os.makedirs(OUT, exist_ok=True)
+    for f in os.listdir(OUT):
+        if f.endswith(".png"):
+            os.remove(os.path.join(OUT, f))  # PNGهای قدیمی حذف می‌شوند تا حجم برنامه زیاد نشود
     try:
         etags = json.load(open(ETAGS, encoding="utf-8"))
     except Exception:
@@ -114,7 +130,7 @@ def main():
     live += [u for u in URLS if u not in live]
     changed_names = []
     for i, (z, x, y) in enumerate(jobs, 1):
-        name = "%d_%d_%d.png" % (z, x, y)
+        name = "%d_%d_%d.webp" % (z, x, y)
         path = os.path.join(OUT, name)
         exists = os.path.exists(path) and os.path.getsize(path) > 0
         if exists and sha(open(path, "rb").read()) in BLOCKED_SHAS:
@@ -160,6 +176,7 @@ def main():
                 fail += 1
                 print("FAIL", name, "no source gave a valid tile")
             else:
+                data = to_webp(data)
                 if et:
                     etags[name] = et
                 if not exists:
@@ -179,7 +196,7 @@ def main():
         if i % 10 == 0:
             print("%d/%d" % (i, len(jobs)))
     json.dump(etags, open(ETAGS, "w", encoding="utf-8"), indent=0, sort_keys=True)
-    total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".png"))
+    total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".webp"))
     summary = "tiles new=%d updated=%d unchanged=%d failed=%d size=%.2f MB" % (added, changed, same, fail, total / 1048576.0)
     print(summary)
     for n in changed_names[:40]:
@@ -195,7 +212,7 @@ def main():
     # بررسی نهایی: کاشی‌های یکسان زیاد = خرابی (مثلاً صفحهٔ «403 Access blocked»)
     counts = {}
     for f in os.listdir(OUT):
-        if f.endswith(".png"):
+        if f.endswith(".webp"):
             h = sha(open(os.path.join(OUT, f), "rb").read())
             counts[h] = counts.get(h, 0) + 1
     worst = max(counts.values()) if counts else 0
