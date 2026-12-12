@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:image/image.dart' as img;
 import 'package:path_provider/path_provider.dart';
 
 import '../config/carto_config.dart';
@@ -25,7 +26,20 @@ class OfflineTiles {
 
   /// سقف تعداد کاشی در هر دانلود (حدود ۷۰ مگابایت)؛ برای احترام به سرویس نقشه و حجم گوشی
   static const int maxTilesPerDownload = 4000;
-  static const int approxTileBytes = 18 * 1024;
+  static const int approxTileBytes = 7 * 1024; // بعد از فشرده‌سازی JPEG (قبلاً حدود ۱۸ کیلوبایت PNG)
+
+  /// کاشی PNG سرور را به JPEG (کیفیت ۷۲) تبدیل می‌کند؛ حدود ۶۰٪ کم‌حجم‌تر و نقشه آفلاین همان‌قدر خوانا.
+  /// اگر چیزی خراب شد، بایت‌های اصلی دست‌نخورده برمی‌گردد. در isolate جدا اجرا می‌شود تا برنامه کند نشود.
+  static Uint8List _shrinkSync(Uint8List b) {
+    try {
+      final im = img.decodeImage(b);
+      if (im == null) return b;
+      final out = Uint8List.fromList(img.encodeJpg(im, quality: 72));
+      return out.length < b.length * 0.9 ? out : b;
+    } catch (_) {
+      return b;
+    }
+  }
 
   static Directory? _root;
   static Future<void>? _initF;
@@ -171,8 +185,9 @@ class OfflineTiles {
             await for (final c in res.timeout(const Duration(seconds: 8))) {
               b.add(c);
             }
-            final bytes = b.takeBytes();
+            var bytes = b.takeBytes();
             if (bytes.length > 80) {
+              bytes = await compute(_shrinkSync, bytes);
               await f.parent.create(recursive: true);
               final tmp = File('${f.path}.tmp');
               await tmp.writeAsBytes(bytes, flush: false);
