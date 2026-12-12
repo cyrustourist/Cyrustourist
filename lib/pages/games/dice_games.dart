@@ -27,6 +27,7 @@ import 'ludo_prefs.dart';
 import 'ludo_extras.dart';
 import 'ludo_wire.dart';
 import 'ludo_online_wire.dart';
+import 'ludo_coin_ui.dart';
 import '../../services/user_profile_service.dart';
 
 /// بازی‌های تاسی: «مار و پله» و «منچ» (با ربات یا دو نفره روی یک گوشی).
@@ -3070,7 +3071,11 @@ class _LudoPodium extends StatefulWidget {
     required this.onAgain,
     required this.onBack,
     this.footer,
+    this.resultCard,
+    this.showAgain = true,
   });
+  final Widget? resultCard;
+  final bool showAgain;
   final List<int> order;
   final List<String> names;
   final List<Color> colors;
@@ -3190,22 +3195,27 @@ class _LudoPodiumState extends State<_LudoPodium> {
                             Text(GameT.fa ? 'پایان بازی' : 'Game over', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 20)),
                             for (var i = 0; i < order.length && i < 4; i++) _row(i, order),
                             const SizedBox(height: 10),
-                            Text(
-                              widget.gained > 0 ? '🪙 ${GameT.t('gained', <String, String>{'n': '${widget.gained}'})}' : GameT.t('no_reward'),
-                              style: const TextStyle(color: Colors.white70, fontSize: 13),
-                            ),
+                            if (widget.resultCard != null)
+                              widget.resultCard!
+                            else
+                              Text(
+                                widget.gained > 0 ? '🪙 ${GameT.t('gained', <String, String>{'n': '${widget.gained}'})}' : GameT.t('no_reward'),
+                                style: const TextStyle(color: Colors.white70, fontSize: 13),
+                              ),
                             if (widget.footer != null) widget.footer!,
                             const SizedBox(height: 12),
                             Row(
                               children: [
-                                Expanded(
-                                  child: FilledButton(
-                                    style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg, padding: const EdgeInsets.symmetric(vertical: 12)),
-                                    onPressed: widget.onAgain,
-                                    child: Text(GameT.t('play_again'), style: const TextStyle(fontWeight: FontWeight.w900)),
+                                if (widget.showAgain) ...[
+                                  Expanded(
+                                    child: FilledButton(
+                                      style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg, padding: const EdgeInsets.symmetric(vertical: 12)),
+                                      onPressed: widget.onAgain,
+                                      child: Text(GameT.t('play_again'), style: const TextStyle(fontWeight: FontWeight.w900)),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 10),
+                                  const SizedBox(width: 10),
+                                ],
                                 Expanded(
                                   child: OutlinedButton(
                                     style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38), padding: const EdgeInsets.symmetric(vertical: 12)),
@@ -4038,6 +4048,19 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   Timer? _clock;
   final Map<int, int> _timeouts = <int, int>{};
 
+  // آنلاین: نوع بازی (رایگان / با سکه) و نتیجهٔ سکه‌ای
+  int _stake = 0;
+  List<Map<String, dynamic>> _stakes = <Map<String, dynamic>>[];
+  int _myCoins = 0;
+  bool _cfgLoading = false;
+  String _modeErr = '';
+  int _myPlace = 0;
+  int _paid = 0;
+  bool _coinDone = false;
+  bool _refunded = false;
+  bool _bannerClosed = false;
+  int _goTries = 0;
+
   // آنلاین
   String _bootErr = '';
   bool _profSent = false;
@@ -4073,7 +4096,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     _tick = Timer.periodic(const Duration(seconds: 2), (_) => _onTick());
     _clock = Timer.periodic(const Duration(seconds: 1), (_) => _clockTick());
     LudoTalk.human = widget.online;
-    if (widget.online) _bootOnline();
+    if (widget.online) _openModePicker();
   }
 
   @override
@@ -4138,9 +4161,41 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     final fa = GameT.fa;
     if (e == 'net') return fa ? 'اینترنت وصل نیست. دوباره تلاش کنید.' : 'No internet. Try again.';
     if (e == 'disabled') return fa ? 'بازی آنلاین در این ساعت‌ها بسته است؛ بازی با ربات و گوشی نزدیک همیشه باز است.' : 'Online play is closed at this hour.';
+    if (e == 'no_coins') return fa ? 'سکهٔ شما برای این ورودی کافی نیست.' : 'Not enough coins for this entry.';
+    if (e == 'bad_stake') return fa ? 'این مبلغ ورودی معتبر نیست. دوباره انتخاب کنید.' : 'Invalid entry amount.';
     if (e == 'not_registered' || e == 'no_name' || e == 'auth_required') return fa ? 'برای بازی آنلاین ابتدا در برنامه وارد حساب شوید.' : 'Please sign in to play online.';
     return fa ? 'پیدا کردن بازی انجام نشد. دوباره تلاش کنید.' : 'Could not find a game. Try again.';
   }
+
+  Future<void> _openModePicker() async {
+    setState(() {
+      stage = 'mode';
+      _modeErr = '';
+      _cfgLoading = true;
+    });
+    final j = await OnlineWire.fetchConfig();
+    if (!mounted) return;
+    setState(() {
+      _cfgLoading = false;
+      if (j != null && j['success'] == true) {
+        _stakes = (j['stakes'] as List? ?? const <dynamic>[]).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _myCoins = (j['coins'] as num?)?.toInt() ?? 0;
+      } else {
+        _stakes = <Map<String, dynamic>>[];
+      }
+    });
+  }
+
+  void _pickMode(int stake) {
+    if (stake > 0 && _myCoins < stake) {
+      setState(() => _modeErr = GameT.fa ? 'سکهٔ شما برای این ورودی کافی نیست.' : 'Not enough coins for this entry.');
+      return;
+    }
+    _stake = stake;
+    _bootOnline();
+  }
+
+  Widget _modeBody() => LudoModePicker(loading: _cfgLoading, stakes: _stakes, coins: _myCoins, error: _modeErr, onFree: () => _pickMode(0), onStake: _pickMode);
 
   Future<void> _bootOnline() async {
     final w = _ow;
@@ -4157,7 +4212,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       nm = prof.displayName.trim().isNotEmpty ? prof.displayName.trim() : prof.username.trim();
     } catch (_) {}
     if (nm.isEmpty) nm = 'Traveler';
-    final err = await w.matchmake(LudoPrefs.display(nm));
+    final err = await w.matchmake(LudoPrefs.display(nm), stakeCoins: _stake);
     if (!mounted) return;
     if (err != null) {
       setState(() => _bootErr = _onlineErr(err));
@@ -4270,15 +4325,46 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     _going = true;
     _fakeT?.cancel();
     setState(() {});
-    // کمی صبر تا اتصال مستقیم همهٔ بازیکن‌های واقعی برقرار شود (بعد از شروع، ورکر دیگر پیام اتصال نمی‌دهد)
+    // صبر تا اتصال همهٔ بازیکن‌های واقعی برقرار شود: مستقیم (WebRTC) یا از مسیر جایگزین ورکر (بعد از ۶ ثانیه خودکار)
     final w = _ow;
     final t0 = DateTime.now().millisecondsSinceEpoch;
-    while (w != null && mounted && DateTime.now().millisecondsSinceEpoch - t0 < 8000 && w.members.any((m) => m.slot != 0 && !w.peerReady(m.slot))) {
+    while (w != null && mounted && DateTime.now().millisecondsSinceEpoch - t0 < 15000 && w.members.any((m) => m.slot != 0 && !w.peerReady(m.slot))) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
     }
     if (!mounted) return;
-    await w?.closeRoom();
+    final slots = <int>[0, if (w != null) for (final m in w.members) if (m.slot != 0 && w.peerReady(m.slot)) m.slot];
+    final err = await w?.closeRoom(slots);
     if (!mounted) return;
+    if (err != null) {
+      final fa = GameT.fa;
+      if (err == 'kicked' && _goTries < 2 && w != null) {
+        // بازیکنی که سکهٔ کافی نداشت از اتاق بیرون شد؛ سکهٔ بقیه برگشته است. دوباره تلاش می‌کنیم.
+        _goTries++;
+        for (final s in w.lastKicked) {
+          final k = ids.indexOf('p$s');
+          if (k >= 0) {
+            ids.removeAt(k);
+            if (k < pnames.length) pnames.removeAt(k);
+          }
+        }
+        _going = false;
+        _lobbyEnd = DateTime.now().millisecondsSinceEpoch + 4000;
+        _sendRoster();
+        setState(() {});
+        return;
+      }
+      setState(() {
+        _going = false;
+        _bootErr = err == 'need_players'
+            ? (fa ? 'بازیکن واقعی دیگری برای بازی سکه‌ای پیدا نشد. سکه‌ای از شما کم نشد؛ دوباره تلاش کنید یا بازی رایگان را انتخاب کنید.' : 'No other real player was found for a coin game. No coins were deducted. Try again or play a free game.')
+            : err == 'no_coins'
+                ? (fa ? 'سکهٔ شما برای شروع این بازی کافی نیست.' : 'You do not have enough coins to start this game.')
+                : (fa ? 'شروع بازی انجام نشد. اینترنت را بررسی و دوباره تلاش کنید.' : 'Could not start the game. Check your connection and try again.');
+        stage = 'boot';
+      });
+      return;
+    }
+    if ((w?.stake ?? 0) > 0) GameWallet.instance.refresh(); // موجودی بعد از کسر ورودی
     // کسی که وصل نشد از لیست بیرون می‌رود تا بازی منتظرش نماند
     for (var k = ids.length - 1; k >= 0; k--) {
       final id = ids[k];
@@ -4319,6 +4405,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
 
   Widget _onlineBody() {
     final fa = GameT.fa;
+    if (stage == 'mode') return _modeBody();
     if (stage == 'boot') {
       return Column(
         children: [
@@ -4363,6 +4450,17 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 6),
+        if ((_ow?.stake ?? _stake) > 0)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+            decoration: BoxDecoration(color: const Color(0x22ffd23f), borderRadius: BorderRadius.circular(14), border: Border.all(color: gGold.withOpacity(0.6))),
+            child: Text(
+              fa ? '🪙 بازی با سکه · ورودی ${ludoFmt(_ow?.stake ?? _stake)} (هنگام شروع از موجودی کم می‌شود)' : '🪙 Coin game · entry ${ludoFmt(_ow?.stake ?? _stake)} (deducted at start)',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 13, height: 1.7),
+            ),
+          ),
         Text(
           isHost ? (_going ? (fa ? 'در حال وصل کردن بازیکن‌ها…' : 'Connecting players…') : (fa ? 'شروع بازی تا $left ثانیه دیگر' : 'Game starts in $left s')) : (linked ? (fa ? 'منتظر شروع بازی…' : 'Waiting for the game to start…') : (fa ? 'در حال اتصال به بازیکن‌ها…' : 'Connecting to the players…')),
           textAlign: TextAlign.center,
@@ -4656,6 +4754,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         resultReady = false;
         gained = 0;
         rmSent = false;
+        if (!order.contains(me)) _bannerClosed = false;
       }
     });
     if (sq != prevSeq) {
@@ -4730,6 +4829,11 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     _timeouts.clear();
     dlMs = 0;
     _dlKey = '';
+    _myPlace = 0;
+    _paid = 0;
+    _coinDone = false;
+    _refunded = false;
+    _bannerClosed = false;
     stage = 'play';
     _lastSnap = DateTime.now().millisecondsSinceEpoch;
     _sendRoster();
@@ -4966,13 +5070,31 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     if (reported) return;
     reported = true;
     if (widget.online) {
-      // منچ آنلاین: فقط برد/باخت ثبت می‌شود؛ سکه‌ای در کار نیست
-      await _ow?.reportResult(winner == me);
-      if (!mounted) return;
+      // منچ آنلاین: رتبهٔ من ثبت می‌شود؛ در بازی سکه‌ای ورکر جایزهٔ رتبه (۷۰٪ / ۴۰٪ / ۲۰٪ سود) را می‌پردازد
+      final idx = order.indexOf(me);
+      final place = idx >= 0 ? idx + 1 : 4;
+      final stakeNow = (_ow?.stake ?? 0) > 0 ? _ow!.stake : _stake;
       setState(() {
-        gained = 0;
+        _myPlace = place;
+        _stake = stakeNow;
+        _coinDone = stakeNow <= 0;
+      });
+      Map<String, dynamic>? j;
+      for (var n = 0; n < 16 && mounted; n++) {
+        j = await _ow?.reportPlace(place);
+        if (j != null && (stakeNow <= 0 || j['final'] == true || j['success'] != true)) break;
+        await Future<void>.delayed(const Duration(seconds: 3));
+      }
+      if (!mounted) return;
+      final paid = (j?['paid'] as num?)?.toInt() ?? 0;
+      setState(() {
+        gained = paid;
+        _paid = paid;
+        _refunded = j?['refunded'] == true;
+        _coinDone = stakeNow <= 0 || j?['final'] == true;
         resultReady = true;
       });
+      if (stakeNow > 0) GameWallet.instance.refresh();
       return;
     }
     final g = await _w.reportOffline(winner == me ? 'win' : 'loss', 'nearby', game: 'ludo');
@@ -5175,8 +5297,17 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         onMyPieces: () => _showPieceShop(context),
         board: _buildLudoBoard(w: w, h: h, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0, meIndex: me),
       ),
-      overlay: winner >= 0
+      overlay: winner < 0 && widget.online && me >= 0 && order.contains(me) && !_bannerClosed
+          ? Stack(
+              children: [
+                const Positioned.fill(child: IgnorePointer(child: _LudoConfetti())),
+                LudoFinishBanner(place: order.indexOf(me) + 1, stake: (_ow?.stake ?? 0) > 0 ? _ow!.stake : _stake, onClose: () => setState(() => _bannerClosed = true)),
+              ],
+            )
+          : winner >= 0
           ? _LudoPodium(
+              resultCard: widget.online ? LudoResultCard(place: _myPlace > 0 ? _myPlace : (order.indexOf(me) + 1).clamp(1, 4), stake: (_ow?.stake ?? 0) > 0 ? _ow!.stake : _stake, paid: _paid, done: _coinDone, refunded: _refunded) : null,
+              showAgain: !(widget.online && ((_ow?.stake ?? 0) > 0 || _stake > 0)),
               order: order.isEmpty ? <int>[winner] : order,
               names: pnames,
               colors: <Color>[for (final s in seats) _ludoSeatColors[s]],
