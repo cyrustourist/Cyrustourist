@@ -391,6 +391,16 @@ class _GamesHubPageState extends State<GamesHubPage> {
                     _push(snakes ? const SnakesNearbyPage() : const LudoNearbyPage());
                   },
                 ),
+                if (!snakes)
+                  _modeTile(
+                    Icons.public_rounded,
+                    GameT.fa ? 'منچ آنلاین · ۴ نفره' : 'Online Ludo · 4 players',
+                    GameT.fa ? 'با بازیکن‌های آنلاین؛ اگر کم بودند، جای خالی پر می‌شود' : 'Play online; empty seats get filled automatically',
+                    () {
+                      Navigator.of(ctx).pop();
+                      _push(const LudoNearbyPage(online: true));
+                    },
+                  ),
                 _modeTile(Icons.people_alt_rounded, GameT.t('mode_local'), GameT.t('mode_local_sub'), () {
                   Navigator.of(ctx).pop();
                   if (snakes) {
