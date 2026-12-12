@@ -29,6 +29,11 @@ class HokmNet {
   bool started = false;
   bool joined = false;
   int _lastHost = 0;
+
+  /// شناسهٔ میزبانی که مهمان به آن قفل شده؛ پیام اتاق‌های دیگر با کد مشابه نادیده گرفته می‌شود.
+  String hostUid = '';
+  final Set<String> _dropped = <String>{};
+  Timer? _denyT;
   Timer? _profT;
   String _sentName = '';
   String _sentAv = '';
@@ -86,6 +91,7 @@ class HokmNet {
     _profT?.cancel();
     _tick?.cancel();
     _joinTick?.cancel();
+    _denyT?.cancel();
     _sub?.cancel();
     match?.destroy();
     NearbyGameLink.instance.detach();
@@ -117,7 +123,10 @@ class HokmNet {
   }
 
   void _send(Map<String, dynamic> m) {
-    NearbyGameLink.instance.send(<String, dynamic>{'g': 'hokm', 'room': room, ...m});
+    final mm = <String, dynamic>{'g': 'hokm', 'room': room, ...m};
+    // مهمانِ قفل‌شده همه‌چیز را فقط برای میزبان خودش می‌فرستد (نه برای هر اتاقی با همین کد)
+    if (!isHost && hostUid.isNotEmpty && m['t'] != 'join' && !m.containsKey('to')) mm['to'] = hostUid;
+    NearbyGameLink.instance.send(mm);
   }
 
   void _sendJoin() => _send(<String, dynamic>{'t': 'join', 'name': HokmPrefs.instance.name, 'avatar': _wireAv(HokmPrefs.instance.avatar)});
@@ -313,6 +322,40 @@ class HokmNet {
   }
 
   void _client(Map<String, dynamic> m, String from) {
+    final t0 = m['t'];
+    if (hostUid.isNotEmpty && from != hostUid) {
+      // میزبان دیگری با همین کد ما را نشانده؛ آزادش می‌کنیم تا صندلی خالی از ما پر نماند
+      if ((t0 == 'welcome' || t0 == 'lobby') && _dropped.add(from)) {
+        _send(<String, dynamic>{'t': 'leave', 'to': from});
+      }
+      return;
+    }
+    if (hostUid.isEmpty) {
+      if (t0 == 'welcome') {
+        hostUid = from;
+        _denyT?.cancel();
+      } else if (t0 == 'lobby') {
+        // فقط لابی‌ای که ما در آن نشسته‌ایم، اتاق ماست
+        final l0 = m['seats'];
+        var mine = false;
+        if (l0 is List) {
+          for (final e in l0) {
+            if (e is Map && '${e['uid']}' == myUid) mine = true;
+          }
+        }
+        if (!mine) return;
+        hostUid = from;
+        _denyT?.cancel();
+      } else if (t0 == 'full' || t0 == 'busy') {
+        // ممکن است اتاق دیگری با همین کد باشد؛ چند ثانیه صبر می‌کنیم تا میزبان درست جواب بدهد
+        _denyT ??= Timer(const Duration(milliseconds: 3500), () {
+          if (hostUid.isEmpty) onClosed?.call(t0 == 'full' ? 'اتاق پر است.' : 'بازی در این اتاق شروع شده است.');
+        });
+        return;
+      } else {
+        return;
+      }
+    }
     _lastHost = _now();
     switch (m['t']) {
       case 'welcome':
