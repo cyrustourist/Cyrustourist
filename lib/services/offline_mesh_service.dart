@@ -501,7 +501,16 @@ class OfflineMeshService extends ChangeNotifier {
     Nearby().sendBytesPayload(ep, Uint8List.fromList(utf8.encode(jsonEncode(m)))).catchError((_) {});
   }
 
-  Future<bool> start() async {
+  Future<bool>? _startFuture;
+
+  /// چند صفحه هم‌زمان start() صدا می‌زنند؛ همه روی یک اجرا سوار می‌شوند
+  /// تا اجرای دوم، جلسهٔ اولی را در catch خاموش نکند.
+  Future<bool> start() {
+    if (running) return Future.value(true);
+    return _startFuture ??= _doStart().whenComplete(() => _startFuture = null);
+  }
+
+  Future<bool> _doStart() async {
     if (running) return true;
     await _loadIdentity();
     lastError = '';
