@@ -8,9 +8,12 @@ import 'badge_service.dart';
 
 /// نتیجهٔ دریافت هدیه‌ها: جمع سکه و فهرست هدیه‌ها.
 class GiftClaim {
-  const GiftClaim(this.coins, this.titles);
+  const GiftClaim(this.coins, this.titles, [this.kinds = const <String>[]]);
   final int coins;
   final List<String> titles;
+
+  /// نوع هدیه‌ها: welcome | ref_inviter | admin
+  final List<String> kinds;
 }
 
 /// کد معرف یکتا (Cyrus + عدد) و هدیه‌ها؛ همهٔ منطق و سکه‌ها سمت ورکر است.
@@ -29,6 +32,10 @@ class ReferralService extends ChangeNotifier {
   int pending = 0;
   int rewardInvitee = 500;
   int rewardInviter = 500;
+  int coinsTotal = 0; // جمع سکهٔ معرفی و اشتراک‌گذاری (از دفتر سکهٔ سرور؛ با تأیید حساب پاک نمی‌شود)
+  int serverShares = 0;
+  int serverSharesToday = 0;
+  int welcomeCoins = 100;
   bool enabled = true;
   bool loaded = false;
 
@@ -47,6 +54,7 @@ class ReferralService extends ChangeNotifier {
         appliedCode = (m['applied'] as String?) ?? '';
         invited = (m['invited'] as num?)?.toInt() ?? 0;
         earned = (m['earned'] as num?)?.toInt() ?? 0;
+        coinsTotal = (m['total'] as num?)?.toInt() ?? 0;
       }
     } catch (_) {}
     loaded = true;
@@ -55,12 +63,19 @@ class ReferralService extends ChangeNotifier {
   Future<void> _save() async {
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setString(_k, jsonEncode(<String, dynamic>{'code': code, 'applied': appliedCode, 'invited': invited, 'earned': earned}));
+      await p.setString(_k, jsonEncode(<String, dynamic>{'code': code, 'applied': appliedCode, 'invited': invited, 'earned': earned, 'total': coinsTotal}));
     } catch (_) {}
   }
 
   /// کش محلی را می‌خواند (برای نمایش فوری).
   Future<void> init() => _loadCache();
+
+  /// بعد از تأیید حساب: کش قدیمی کنار گذاشته می‌شود و کد/آمار حساب اصلی از ورکر گرفته می‌شود.
+  void resetCache() {
+    appliedCode = '';
+    pending = 0;
+    notifyListeners();
+  }
 
   /// کد و آمار را از ورکر می‌گیرد (اگر کد نبود می‌سازد). true = موفق.
   Future<bool> refresh() async {
@@ -74,6 +89,10 @@ class ReferralService extends ChangeNotifier {
     pending = (j['pending'] as num?)?.toInt() ?? 0;
     rewardInvitee = (j['reward_invitee'] as num?)?.toInt() ?? rewardInvitee;
     rewardInviter = (j['reward_inviter'] as num?)?.toInt() ?? rewardInviter;
+    coinsTotal = (j['coins_total'] as num?)?.toInt() ?? coinsTotal;
+    serverShares = (j['shares'] as num?)?.toInt() ?? serverShares;
+    serverSharesToday = (j['shares_today'] as num?)?.toInt() ?? serverSharesToday;
+    welcomeCoins = (j['welcome_coins'] as num?)?.toInt() ?? welcomeCoins;
     enabled = j['enabled'] != false;
     await _save();
     notifyListeners();
@@ -116,12 +135,16 @@ class ReferralService extends ChangeNotifier {
     lastErrorMessage = '';
     GameWallet.instance.applyWallet(j['wallet']);
     final titles = <String>[];
+    final kinds = <String>[];
     for (final e in (j['claimed'] as List? ?? const <dynamic>[])) {
-      if (e is Map && '${e['title'] ?? ''}'.isNotEmpty) titles.add('${e['title']}');
+      if (e is Map) {
+        kinds.add('${e['kind'] ?? ''}');
+        if ('${e['title'] ?? ''}'.isNotEmpty) titles.add('${e['title']}');
+      }
     }
     pending = 0;
     notifyListeners();
-    return GiftClaim((j['coins'] as num?)?.toInt() ?? 0, titles);
+    return GiftClaim((j['coins'] as num?)?.toInt() ?? 0, titles, kinds);
   }
 
   /// ورکر روی اولین درخواست (شروع سرد) ممکن است دیرتر از ۸ ثانیه جواب بدهد؛
