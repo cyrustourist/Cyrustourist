@@ -100,6 +100,17 @@ class MainActivity : FlutterActivity() {
         return out
     }
 
+    /** اندروید ۱۴+: گزینهٔ «یک برنامه» را حذف می‌کند تا کل صفحه ضبط شود (برای بازتاب روی تلویزیون لازم است). */
+    private fun captureIntent(mpm: android.media.projection.MediaProjectionManager): android.content.Intent {
+        if (android.os.Build.VERSION.SDK_INT >= 34) {
+            try {
+                return mpm.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())
+            } catch (_: Throwable) {
+            }
+        }
+        return mpm.createScreenCaptureIntent()
+    }
+
     private val mirrorRequestCode = 4821
     private var mirrorResult: MethodChannel.Result? = null
     private var mirrorAudio = false
@@ -313,7 +324,7 @@ class MainActivity : FlutterActivity() {
                         try {
                             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
                             mirrorResult = result
-                            startActivityForResult(mpm.createScreenCaptureIntent(), mirrorRequestCode)
+                            startActivityForResult(captureIntent(mpm), mirrorRequestCode)
                         } catch (e: Throwable) {
                             mirrorResult = null
                             result.success(mirrorInfo(false, "unsupported"))
@@ -348,7 +359,7 @@ class MainActivity : FlutterActivity() {
                             WfdState.set("p2p", "")
                             val mpm = getSystemService(Context.MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
                             mirrorResult = result
-                            startActivityForResult(mpm.createScreenCaptureIntent(), mirrorRequestCode)
+                            startActivityForResult(captureIntent(mpm), mirrorRequestCode)
                         } catch (e: Throwable) {
                             mirrorResult = null
                             mirrorWfdAddr = null
