@@ -295,7 +295,7 @@ class _FileTransferPageState extends State<FileTransferPage> with SingleTickerPr
           children: [
             _circleBtn(
               color: _sendBlue,
-              icon: Transform.rotate(angle: -0.55, child: const Icon(Icons.send_rounded, color: Colors.white, size: 54)),
+              icon: Transform.rotate(angle: -0.55, child: const Icon(Icons.send_rounded, color: Colors.white, size: 54, textDirection: TextDirection.ltr)),
               label: _t('ارسال', 'SEND'),
               onTap: _busy ? null : () => _start(true),
             ),
@@ -462,7 +462,7 @@ class _FileTransferPageState extends State<FileTransferPage> with SingleTickerPr
                     width: 84,
                     height: 84,
                     decoration: const BoxDecoration(color: _sendBlue, shape: BoxShape.circle),
-                    child: Center(child: Transform.rotate(angle: -0.55, child: const Icon(Icons.send_rounded, color: Colors.white, size: 40))),
+                    child: Center(child: Transform.rotate(angle: -0.55, child: const Icon(Icons.send_rounded, color: Colors.white, size: 40, textDirection: TextDirection.ltr))),
                   ),
                 ],
               ),
