@@ -144,7 +144,7 @@ class GameT {
       'fa': 'لینک نصب از بازار با کد معرف مخصوص خودت ساخته شده است.\nهر بار لینک را برای دوستی بفرستی {c} سکه می‌گیری (تا {n} بار در روز).',
       'en': 'Your install link includes your personal referral code.\nEvery time you send it to a friend you get {c} coins (up to {n} times a day).',
     },
-    'inv_btn_reward': {'fa': 'ارسال برای دوستان  🎁 +{c} سکه', 'en': 'Send to friends  🎁 +{c} coins'},
+    'inv_btn_reward': {'fa': 'ارسال برای دوستان  🎁 {c}+{r} سکه', 'en': 'Send to friends  🎁 {c}+{r} coins'},
     'inv_btn': {'fa': 'ارسال برای دوستان', 'en': 'Send to friends'},
     'inv_gift': {'fa': '🎁 {c} سکه به امتیازهایت اضافه شد', 'en': '🎁 {c} coins added to your balance'},
     'inv_cap': {'fa': 'سقف پاداش امروز پر شد؛ فردا دوباره', 'en': "Today's reward limit reached; try again tomorrow"},
