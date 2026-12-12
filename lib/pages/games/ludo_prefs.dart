@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ludo_extras.dart' show LudoAdv;
+
 /// تنظیمات شخصی منچ؛ فقط روی همین گوشی ذخیره می‌شود.
 class LudoPrefs {
   LudoPrefs._();
@@ -39,6 +41,7 @@ class LudoPrefs {
       avatar.value = p.getString(_kAvatar) ?? '';
       name.value = p.getString(_kName) ?? '';
     } catch (_) {}
+    await LudoAdv.load();
   }
 
   static Future<void> setManual(bool v) async {
