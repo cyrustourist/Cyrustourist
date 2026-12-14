@@ -9,6 +9,7 @@ import 'trade_api.dart';
 import 'trade_bot.dart';
 import 'trade_chart.dart';
 import 'trade_draft.dart';
+import 'trade_lock_card.dart';
 import 'trade_models.dart';
 import 'trade_order_panel.dart';
 import 'trade_scalp_panel.dart';
@@ -48,6 +49,9 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
   final TradeDraft _draft = TradeDraft();
   bool _scalp = false;
   BotAdvice? _advice;
+  TradeLockInfo? _lock; // null = هنوز از سرور نیامده
+  bool _lockBusy = false;
+  bool get _unlocked => _lock?.unlocked ?? false;
 
   String _sym = 'BTC';
   String _tf = '15m';
@@ -79,6 +83,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       if (_tab.index == 2) _loadHistory();
     });
     _loadPrefs();
+    _loadLock();
     _poll();
     _loadPositions();
     _timer = Timer.periodic(const Duration(seconds: 6), (_) => _poll());
@@ -146,6 +151,56 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       _feedBad = !pr.ok;
     });
     if (_tab.index == 1 || _tab.index == 3 || (_scalp && _pos.isNotEmpty)) _loadPositions();
+  }
+
+  Future<void> _loadLock() async {
+    final r = await TradeApi.get('/api/trade/status');
+    if (!mounted || !r.ok) return;
+    final d = r.data!;
+    setState(() {
+      _lock = TradeLockInfo(
+        unlocked: d['unlocked'] == true,
+        need: (d['need'] as num?)?.toInt() ?? 1000,
+        coins: (d['coins'] as num?)?.toInt() ?? 0,
+        days: (d['days'] as num?)?.toInt() ?? 30,
+        rateBp: (d['rate_bp'] as num?)?.toInt() ?? 0,
+      );
+    });
+  }
+
+  Future<void> _unlock() async {
+    final l = _lock;
+    if (l == null || _lockBusy) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: gDir,
+        child: AlertDialog(
+          backgroundColor: gPanel,
+          title: Text(TT.t('lock_confirm_title'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
+          content: Text(
+            TT.t('lock_confirm_body').replaceAll('{n}', fmtNum(l.need.toDouble(), 0)).replaceAll('{d}', '${l.days}').replaceAll('{p}', (l.rateBp / 100).toStringAsFixed(0)),
+            style: const TextStyle(color: Colors.white, height: 1.8),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(TT.t('cancel'), style: const TextStyle(color: gMuted))),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(TT.t('confirm'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900))),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _lockBusy = true);
+    final r = await TradeApi.post('/api/trade/unlock', <String, dynamic>{});
+    if (!mounted) return;
+    setState(() => _lockBusy = false);
+    if (r.ok) {
+      gToast(context, '✅ ${TT.t('lock_done')}');
+    } else {
+      gToast(context, TT.err(r.error));
+    }
+    await _loadLock();
+    _loadPositions();
   }
 
   Future<void> _loadPositions() async {
@@ -240,7 +295,10 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
         appBar: AppBar(
           backgroundColor: gBg,
           iconTheme: const IconThemeData(color: gGold),
-          title: Text(TT.t('title'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
+          title: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(TT.t('title'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
+            if (_unlocked) const Padding(padding: EdgeInsetsDirectional.only(start: 6), child: Icon(Icons.verified_rounded, color: gTeal, size: 20)),
+          ]),
           actions: [
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 8),
@@ -331,7 +389,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
             ),
           const SizedBox(height: 10),
           Wrap(spacing: 8, children: [for (final t in tfs) _chip(t, _tf == t, () => _pick(_sym, t))]),
-          if (_adv) ...[
+          if (_adv && _unlocked) ...[
             const SizedBox(height: 6),
             Wrap(spacing: 8, children: [
               _chip(TT.t('mode_normal'), !_scalp, () => _setScalp(false)),
@@ -363,20 +421,22 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
                 showRsi: _adv && _rsi,
                 showMacd: _adv && _macd,
                 lines: lines,
-                draft: _scalp ? null : _draft,
+                draft: (_scalp || !_unlocked) ? null : _draft,
               ),
             ),
           ),
-          if (!_scalp) ...[
+          if (!_scalp && _unlocked) ...[
             const SizedBox(height: 8),
             _lineBar(),
           ],
-          if (_adv) ...[
+          if (_adv && _unlocked) ...[
             const SizedBox(height: 12),
             _botCard(),
           ],
           const SizedBox(height: 14),
-          if (_scalp)
+          if (!_unlocked)
+            _lockArea()
+          else if (_scalp)
             TradeScalpPanel(
               sym: _sym,
               price: price,
@@ -412,6 +472,18 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
         ],
       ),
     );
+  }
+
+  Widget _lockArea() {
+    final l = _lock;
+    if (l == null) {
+      return Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(color: gPanel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gLine)),
+        child: Center(child: TextButton(onPressed: _loadLock, child: Text(TT.t('retry'), style: const TextStyle(color: gGold)))),
+      );
+    }
+    return TradeLockCard(info: l, busy: _lockBusy, onUnlock: _unlock, onRefresh: _loadLock);
   }
 
   void _setScalp(bool v) {
