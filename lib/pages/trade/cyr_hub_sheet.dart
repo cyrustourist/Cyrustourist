@@ -5,7 +5,7 @@ import '../groups/group_ui.dart';
 import 'cyr_learn_page.dart';
 import 'cyr_wallet_page.dart';
 import 'cyr_widgets.dart';
-import 'trade_hub_page.dart';
+import 'trade_gate.dart';
 import 'trade_texts.dart';
 
 /// با زدن کارت «بازی سکه دیجیتال ترید» سه گزینه باز می‌شود: ولت، بازار زنده، آموزش.
@@ -64,7 +64,10 @@ Future<void> showCyrHub(BuildContext context) {
                 Text(TT.t('g_game'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 17)),
                 const SizedBox(height: 14),
                 tile(Icons.account_balance_wallet_rounded, TT.t('h_wallet'), TT.t('h_wallet_sub'), const CyrWalletPage()),
-                tile(Icons.candlestick_chart_rounded, TT.t('h_market'), TT.t('h_market_sub'), const TradeHubPage()),
+                tile(Icons.candlestick_chart_rounded, TT.t('h_market'), TT.t('h_market_sub'), null, onTap: () {
+                  Navigator.of(sheetCtx).pop();
+                  openTradeWithProfile(context);
+                }),
                 tile(Icons.school_rounded, TT.t('h_learn'), TT.t('h_learn_sub'), const CyrLearnPage()),
                 tile(Icons.public_rounded, TT.t('h_cmc'), TT.t('h_cmc_sub'), null, onTap: () async {
                   Navigator.of(sheetCtx).pop();
