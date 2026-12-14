@@ -6,6 +6,7 @@ import 'cyr_learn_page.dart';
 import 'cyr_wallet_page.dart';
 import 'cyr_widgets.dart';
 import 'trade_hub_page.dart';
+import 'trade_texts.dart';
 
 /// با زدن کارت «بازی سکه دیجیتال ترید» سه گزینه باز می‌شود: ولت، بازار زنده، آموزش.
 Future<void> showCyrHub(BuildContext context) {
@@ -43,7 +44,7 @@ Future<void> showCyrHub(BuildContext context) {
                     Text(sub, style: const TextStyle(color: gMuted, fontSize: 12)),
                   ]),
                 ),
-                const Icon(Icons.chevron_left_rounded, color: gGold),
+                Icon(gDir == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: gGold),
               ]),
             ),
           ),
@@ -60,21 +61,21 @@ Future<void> showCyrHub(BuildContext context) {
               children: [
                 const CyrCoin(size: 64),
                 const SizedBox(height: 8),
-                const Text('بازی سکه دیجیتال ترید', style: TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 17)),
+                Text(TT.t('g_game'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 17)),
                 const SizedBox(height: 14),
-                tile(Icons.account_balance_wallet_rounded, 'ولت', 'ارسال، دریافت، سواپ دمو و استیک', const CyrWalletPage()),
-                tile(Icons.candlestick_chart_rounded, 'بازار زنده', 'نمودار و ترید آزمایشی با موجودی مجازی', const TradeHubPage()),
-                tile(Icons.school_rounded, 'آموزش', 'اصطلاحات بازار ارز دیجیتال', const CyrLearnPage()),
-                tile(Icons.public_rounded, 'بررسی و پایش بازار زنده', 'باز شدن CoinMarketCap در مرورگر', null, onTap: () async {
+                tile(Icons.account_balance_wallet_rounded, TT.t('h_wallet'), TT.t('h_wallet_sub'), const CyrWalletPage()),
+                tile(Icons.candlestick_chart_rounded, TT.t('h_market'), TT.t('h_market_sub'), const TradeHubPage()),
+                tile(Icons.school_rounded, TT.t('h_learn'), TT.t('h_learn_sub'), const CyrLearnPage()),
+                tile(Icons.public_rounded, TT.t('h_cmc'), TT.t('h_cmc_sub'), null, onTap: () async {
                   Navigator.of(sheetCtx).pop();
                   try {
                     final ok = await launchUrl(Uri.parse('https://coinmarketcap.com/'), mode: LaunchMode.externalApplication);
                     if (!ok && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('باز کردن لینک ممکن نشد')));
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(TT.t('h_link_fail'))));
                     }
                   } catch (_) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('باز کردن لینک ممکن نشد')));
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(TT.t('h_link_fail'))));
                     }
                   }
                 }),
