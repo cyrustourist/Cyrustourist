@@ -12,6 +12,7 @@ import '../profile/my_profile_page.dart';
 import 'cyr_coin_info_page.dart';
 import 'cyr_history_page.dart';
 import 'cyr_market.dart';
+import 'cyr_swap_page.dart';
 import 'cyr_widgets.dart';
 import 'stake_page.dart';
 import 'trade_api.dart';
@@ -50,7 +51,7 @@ class _CyrWalletPageState extends State<CyrWalletPage> {
   }
 
   Widget _coinLead(String s) {
-    if (s == 'TON') return const _GramLogo(size: 42);
+    if (s == 'TON') return const GramLogo(size: 42);
     return Container(
       width: 42,
       height: 42,
@@ -321,39 +322,12 @@ class _CyrWalletPageState extends State<CyrWalletPage> {
     ]));
   }
 
-  // ------------------------------------------------------------ سواپ دمو
+  // ------------------------------------------------------------ سواپ آموزشی پیشرفته
   Future<void> _swap() async {
     if (!await _guard()) return;
-    final amt = TextEditingController(text: '1000');
-    String to = 'BTC';
     if (!mounted) return;
-    await _sheet(StatefulBuilder(builder: (c, setS) {
-      final a = double.tryParse(amt.text.trim()) ?? 0;
-      final fee = a * feeRate;
-      final price = m.prices[to] ?? 0;
-      final out = price > 0 ? (a - fee) * m.cyrUsd / price : 0;
-      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('سواپ (دمو)', style: TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 17)),
-        const SizedBox(height: 4),
-        const Text('فقط شبیه‌سازی آموزشی است؛ موجودی واقعی تغییر نمی‌کند.', style: TextStyle(color: gMuted, fontSize: 12.5)),
-        const SizedBox(height: 12),
-        TextField(controller: amt, keyboardType: TextInputType.number, onChanged: (_) => setS(() {}), style: const TextStyle(color: Colors.white), decoration: _dec('تعداد CYR')),
-        const SizedBox(height: 10),
-        Wrap(spacing: 8, children: [
-          for (final s in allSyms)
-            ChoiceChip(
-              label: Text(label(s)),
-              selected: to == s,
-              selectedColor: gGold,
-              labelStyle: TextStyle(color: to == s ? gBg : Colors.white, fontWeight: FontWeight.w800),
-              backgroundColor: gBg,
-              onSelected: (_) => setS(() => to = s),
-            ),
-        ]),
-        const SizedBox(height: 12),
-        Text('کارمزد ۰٫۰۱٪: ${fee.toStringAsFixed(2)} CYR (از خود CYR کسر می‌شود)\nدریافت تقریبی: ${price > 0 ? out.toStringAsPrecision(6) : '—'} ${label(to)}', textDirection: TextDirection.rtl, style: const TextStyle(color: Colors.white, height: 1.9)),
-      ]);
-    }));
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CyrSwapPage()));
+    await GameWallet.instance.refresh();
   }
 
   // ------------------------------------------------------------ فهرست قیمت‌ها و تنظیمات
@@ -535,27 +509,6 @@ class _CyrWalletPageState extends State<CyrWalletPage> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// لوگوی گرام: دایره‌ی گرادیانی با حرف G و حلقه‌ی روشن
-class _GramLogo extends StatelessWidget {
-  final double size;
-  const _GramLogo({this.size = 42});
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xff19d3a2), Color(0xff0a6cff)]),
-        border: Border.all(color: Colors.white.withOpacity(0.85), width: size * 0.05),
-        boxShadow: [BoxShadow(color: const Color(0xff19d3a2).withOpacity(0.35), blurRadius: size * 0.3)],
-      ),
-      child: Text('G', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: size * 0.55, height: 1.0)),
     );
   }
 }
