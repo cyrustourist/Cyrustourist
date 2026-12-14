@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../groups/group_ui.dart';
 import 'cyr_learn_page.dart';
@@ -18,12 +19,12 @@ Future<void> showCyrHub(BuildContext context) {
         Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
       }
 
-      Widget tile(IconData icon, String title, String sub, Widget page) {
+      Widget tile(IconData icon, String title, String sub, Widget? page, {VoidCallback? onTap}) {
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
-            onTap: () => go(page),
+            onTap: onTap ?? () => go(page!),
             child: Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(color: gBg, borderRadius: BorderRadius.circular(18), border: Border.all(color: gLine)),
@@ -64,6 +65,19 @@ Future<void> showCyrHub(BuildContext context) {
                 tile(Icons.account_balance_wallet_rounded, 'ولت', 'ارسال، دریافت، سواپ دمو و استیک', const CyrWalletPage()),
                 tile(Icons.candlestick_chart_rounded, 'بازار زنده', 'نمودار و ترید آزمایشی با موجودی مجازی', const TradeHubPage()),
                 tile(Icons.school_rounded, 'آموزش', 'اصطلاحات بازار ارز دیجیتال', const CyrLearnPage()),
+                tile(Icons.public_rounded, 'بررسی و پایش بازار زنده', 'باز شدن CoinMarketCap در مرورگر', null, onTap: () async {
+                  Navigator.of(sheetCtx).pop();
+                  try {
+                    final ok = await launchUrl(Uri.parse('https://coinmarketcap.com/'), mode: LaunchMode.externalApplication);
+                    if (!ok && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('باز کردن لینک ممکن نشد')));
+                    }
+                  } catch (_) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('باز کردن لینک ممکن نشد')));
+                    }
+                  }
+                }),
               ],
             ),
           ),
