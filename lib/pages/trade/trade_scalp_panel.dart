@@ -1,0 +1,161 @@
+import 'package:flutter/material.dart';
+
+import '../groups/group_ui.dart';
+import 'trade_api.dart';
+import 'trade_models.dart';
+import 'trade_texts.dart';
+
+const Color _red = Color(0xffff5b6e);
+const double _fee = 0.0005;
+
+/// اسکلپ آموزشی: ورود با یک لمس، حد ضرر و حد سود خودکار بر اساس درصد کوچک؛ برای تایم‌فریم ۱ و ۵ دقیقه.
+class TradeScalpPanel extends StatefulWidget {
+  const TradeScalpPanel({
+    super.key,
+    required this.sym,
+    required this.price,
+    required this.feedOk,
+    required this.balance,
+    required this.positions,
+    required this.marks,
+    required this.history,
+    required this.onChanged,
+    required this.onClose,
+  });
+
+  final String sym;
+  final double? price;
+  final bool feedOk;
+  final double? balance;
+  final List<TradePos> positions;
+  final Map<String, double> marks;
+  final List<TradePos> history;
+  final VoidCallback onChanged;
+  final Future<void> Function(TradePos) onClose;
+
+  @override
+  State<TradeScalpPanel> createState() => _TradeScalpPanelState();
+}
+
+class _TradeScalpPanelState extends State<TradeScalpPanel> {
+  int _lev = 10;
+  int _margin = 500;
+  double _slPct = 0.3;
+  double _rr = 1.5;
+  bool _busy = false;
+
+  double get _risk {
+    final notional = _margin * _lev;
+    return notional * _slPct / 100 + (notional * _fee).ceil() + notional * _fee;
+  }
+
+  Future<void> _go(String side) async {
+    final p = widget.price;
+    if (p == null || _busy || !widget.feedOk) return;
+    final bal = widget.balance;
+    if (bal != null && _margin > bal) {
+      gToast(context, TT.err('no_coins'));
+      return;
+    }
+    final isLong = side == 'long';
+    final sl = isLong ? p * (1 - _slPct / 100) : p * (1 + _slPct / 100);
+    final tp = isLong ? p * (1 + _slPct * _rr / 100) : p * (1 - _slPct * _rr / 100);
+    setState(() => _busy = true);
+    final r = await TradeApi.post('/api/trade/open', <String, dynamic>{
+      'sym': widget.sym,
+      'side': side,
+      'lev': _lev,
+      'margin': _margin,
+      'sl': sl,
+      'tp': tp,
+      'type': 'market',
+      'client_id': TradeApi.newId(),
+    });
+    if (!mounted) return;
+    setState(() => _busy = false);
+    gToast(context, r.ok ? '✅ ${TT.t('placed')}' : TT.err(r.error));
+    if (r.ok) widget.onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final open = <TradePos>[for (final p in widget.positions) if (p.sym == widget.sym && !p.isPending) p];
+    final done = widget.history.where((h) => h.reason == 'sl' || h.reason == 'tp' || h.reason == 'manual' || h.reason == 'liq').toList();
+    final wins = done.where((h) => h.pnl > 0).length;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: gPanel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gGold.withValues(alpha: 0.5))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('⚡ ${TT.t('scalp_title')}', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 15)),
+          const SizedBox(height: 4),
+          Text(TT.t('scalp_note'), style: const TextStyle(color: gMuted, fontSize: 11.5, height: 1.6)),
+          const SizedBox(height: 10),
+          Text(TT.t('lev'), style: const TextStyle(color: gMuted, fontSize: 12)),
+          Wrap(spacing: 8, children: [for (final l in const <int>[4, 8, 10]) _chip('x$l', _lev == l, () => setState(() => _lev = l))]),
+          const SizedBox(height: 8),
+          Text(TT.t('margin'), style: const TextStyle(color: gMuted, fontSize: 12)),
+          Wrap(spacing: 8, children: [for (final m in const <int>[250, 500, 1000, 2000]) _chip('$m', _margin == m, () => setState(() => _margin = m))]),
+          const SizedBox(height: 8),
+          Text('${TT.t('scalp_sl')} %', style: const TextStyle(color: gMuted, fontSize: 12)),
+          Wrap(spacing: 8, children: [for (final v in const <double>[0.15, 0.3, 0.5]) _chip('$v', _slPct == v, () => setState(() => _slPct = v))]),
+          const SizedBox(height: 8),
+          Text(TT.t('rr'), style: const TextStyle(color: gMuted, fontSize: 12)),
+          Wrap(spacing: 8, children: [for (final v in const <double>[1, 1.5, 2]) _chip('1 : $v', _rr == v, () => setState(() => _rr = v))]),
+          const SizedBox(height: 8),
+          Text('${TT.t('scalp_risk')}: ${fmtNum(_risk, 0)} CYR', style: const TextStyle(color: gMuted, fontSize: 12.5)),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: _goBtn(TT.t('long'), gTeal, () => _go('long'))),
+            const SizedBox(width: 10),
+            Expanded(child: _goBtn(TT.t('short'), _red, () => _go('short'))),
+          ]),
+          if (done.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text('${TT.t('scalp_stats')}: ${done.length} · ${TT.t('scalp_win')} ${(wins / done.length * 100).toStringAsFixed(0)}%', style: const TextStyle(color: gMuted, fontSize: 12)),
+          ],
+          for (final p in open) _openRow(p),
+        ],
+      ),
+    );
+  }
+
+  Widget _openRow(TradePos p) {
+    final m = widget.marks[p.sym];
+    final up = m == null ? null : p.upnl(m);
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: gBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: gLine)),
+      child: Row(children: [
+        Text(p.isLong ? 'LONG' : 'SHORT', style: TextStyle(color: p.isLong ? gTeal : _red, fontWeight: FontWeight.w900, fontSize: 12)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(up == null ? '—' : '${up >= 0 ? '+' : ''}${fmtNum(up, 1)}', style: TextStyle(color: (up ?? 0) >= 0 ? gTeal : _red, fontWeight: FontWeight.w900)),
+        ),
+        TextButton(onPressed: widget.feedOk ? () => widget.onClose(p) : null, child: Text(TT.t('close'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900))),
+      ]),
+    );
+  }
+
+  Widget _goBtn(String label, Color c, VoidCallback f) => SizedBox(
+        height: 52,
+        child: FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: c, foregroundColor: const Color(0xff04160f), disabledBackgroundColor: gLine),
+          onPressed: widget.feedOk && !_busy ? f : null,
+          child: _busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(label, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+        ),
+      );
+
+  Widget _chip(String label, bool on, VoidCallback f) => ChoiceChip(
+        label: Text(label),
+        selected: on,
+        onSelected: (_) => f(),
+        selectedColor: gGold.withValues(alpha: 0.25),
+        backgroundColor: gBg,
+        labelStyle: TextStyle(color: on ? gGold : gMuted, fontWeight: FontWeight.w700),
+        side: BorderSide(color: on ? gGold : gLine),
+        showCheckmark: false,
+      );
+}
