@@ -19,9 +19,10 @@ class TradeApi {
   static final Random _rnd = Random();
 
   /// شناسه‌ی یکتا برای هر سفارش؛ ثبت دوباره‌ی همان سفارش (قطعی اینترنت) دوبار حساب نمی‌شود.
-  static String newId() {
+  /// prefix: c = دستی، s = اسکلپ، b = ربات همیار (برای آمار جدا)
+  static String newId([String prefix = 'c']) {
     const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-    final b = StringBuffer('c');
+    final b = StringBuffer(prefix);
     b.write(DateTime.now().millisecondsSinceEpoch.toRadixString(36));
     for (var i = 0; i < 8; i++) {
       b.write(chars[_rnd.nextInt(chars.length)]);
