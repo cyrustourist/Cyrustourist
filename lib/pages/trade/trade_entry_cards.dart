@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../groups/group_ui.dart';
 import 'cyr_hub_sheet.dart';
 import 'cyr_widgets.dart';
+import 'trade_texts.dart';
 
 /// کارت ورودی «بازی سکه دیجیتال ترید» در صفحه‌ی «بازی و سرگرمی» (جایگزین دو کارت استیک و ترید آزمایشی).
 /// نام کلاس عوض نشده تا games_hub_page.dart همان یک خط قبلی را نگه دارد.
@@ -26,18 +27,18 @@ class TradeEntryCards extends StatelessWidget {
                 children: [
                   const CyrCoin(size: 60),
                   const SizedBox(width: 14),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('بازی سکه دیجیتال ترید', style: TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
-                        SizedBox(height: 4),
-                        Text('کیف پول، بازار زنده و آموزش', style: TextStyle(color: gMuted, fontSize: 12, height: 1.5)),
+                        Text(TT.t('g_game'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
+                        const SizedBox(height: 4),
+                        Text(TT.t('g_game_sub'), style: const TextStyle(color: gMuted, fontSize: 12, height: 1.5)),
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_left_rounded, color: gGold),
+                  Icon(gDir == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: gGold),
                 ],
               ),
             ),
