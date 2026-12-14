@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../groups/group_ui.dart';
 import 'trade_api.dart';
@@ -533,6 +534,24 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
             const SizedBox(width: 10),
             Expanded(child: Text('${TT.t('w_points')}: ${_wallet?.points ?? 0}\n${TT.t('learn_note')}', style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.7))),
           ]),
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 48,
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: gGold,
+              foregroundColor: Colors.black,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+            icon: const Icon(Icons.public_rounded),
+            label: Text(TT.t('live_market'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+            onPressed: () async {
+              try {
+                await launchUrl(Uri.parse('https://coinmarketcap.com/'), mode: LaunchMode.externalApplication);
+              } catch (_) {}
+            },
+          ),
         ),
         const SizedBox(height: 10),
         for (final l in TT.lessons)
