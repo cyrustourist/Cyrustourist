@@ -292,7 +292,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
         children: [
-          Wrap(spacing: 8, children: [for (final s in _syms) _chip(s, _sym == s, () => _pick(s, _tf))]),
+          Wrap(spacing: 8, children: [for (final s in _syms) _chip(s == 'TON' ? 'GRAM' : s, _sym == s, () => _pick(s, _tf))]),
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
