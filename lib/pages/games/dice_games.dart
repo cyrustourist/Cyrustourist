@@ -2352,10 +2352,12 @@ Widget _ludoArena({
   int meIndex = 0,
   List<String> avatars = const <String>[],
   VoidCallback? onMyPieces,
+  List<int> lives = const <int>[],
+  List<int> out = const <int>[],
 }) {
   return ValueListenableBuilder<String>(
     valueListenable: LudoPrefs.name,
-    builder: (_, __, ___) => _ludoArenaBody(w: w, h: h, seats: seats, names: <String>[for (var k = 0; k < names.length; k++) k == meIndex ? LudoPrefs.display(names[k]) : names[k]], home: home, turn: turn, over: over, board: board, timeLeft: timeLeft, timeTotal: timeTotal, yard: yard, mine: mine, meIndex: meIndex, avatars: avatars, onMyPieces: onMyPieces),
+    builder: (_, __, ___) => _ludoArenaBody(w: w, h: h, seats: seats, names: <String>[for (var k = 0; k < names.length; k++) k == meIndex ? LudoPrefs.display(names[k]) : names[k]], home: home, turn: turn, over: over, board: board, timeLeft: timeLeft, timeTotal: timeTotal, yard: yard, mine: mine, meIndex: meIndex, avatars: avatars, onMyPieces: onMyPieces, lives: lives, out: out),
   );
 }
 
@@ -2375,6 +2377,8 @@ Widget _ludoArenaBody({
   int meIndex = 0,
   List<String> avatars = const <String>[],
   VoidCallback? onMyPieces,
+  List<int> lives = const <int>[],
+  List<int> out = const <int>[],
 }) {
   final hh = h ?? w;
   final u = w / 15;
@@ -2407,6 +2411,34 @@ Widget _ludoArenaBody({
         ),
       ),
     );
+    if (k < lives.length) {
+      // سه قلب جان بازیکن (بالای عکس هر بازیکن)
+      kids.add(
+        Positioned(
+          left: a.dx * u - d / 2,
+          top: a.dy * uy - d / 2 - 1.0 * u,
+          width: d,
+          height: 0.95 * u,
+          child: IgnorePointer(child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: _ludoHearts(lives[k], u)))),
+        ),
+      );
+    }
+    if (out.contains(k)) {
+      kids.add(
+        Positioned(
+          left: a.dx * u - d / 2,
+          top: a.dy * uy - d / 2,
+          width: d,
+          height: d,
+          child: IgnorePointer(
+            child: Container(
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: Color(0xb3000000)),
+              child: Icon(Icons.close_rounded, color: const Color(0xffff5a5f), size: d * 0.62),
+            ),
+          ),
+        ),
+      );
+    }
     kids.add(
       Positioned(
         left: a.dx * u - 1.8 * u,
@@ -2433,6 +2465,30 @@ Widget _ludoArenaBody({
   return Directionality(
     textDirection: TextDirection.ltr,
     child: SizedBox(width: w, height: hh, child: Stack(clipBehavior: Clip.none, children: kids)),
+  );
+}
+
+/// سه قلب جان: قلب قرمز = جان باقی‌مانده، قلب خالی = جان از دست رفته.
+Widget _ludoHearts(int lives, double u) {
+  return Row(
+    mainAxisSize: MainAxisSize.min,
+    children: <Widget>[
+      for (var i = 0; i < 3; i++)
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: 0.05 * u),
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 350),
+            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+            child: Icon(
+              i < lives ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+              key: ValueKey<bool>(i < lives),
+              size: 0.82 * u,
+              color: i < lives ? const Color(0xffff3b4a) : const Color(0x99ffffff),
+              shadows: const <Shadow>[Shadow(color: Color(0x88000000), blurRadius: 3)],
+            ),
+          ),
+        ),
+    ],
   );
 }
 
@@ -3255,6 +3311,7 @@ Widget _buildLudoBoard({
   VoidCallback? onRoll,
   bool over = false,
   int meIndex = 0,
+  List<int> hide = const <int>[],
 }) {
   final hh = h ?? w;
   final u = w / 15;
@@ -3296,6 +3353,7 @@ Widget _buildLudoBoard({
   for (var id = 0; id < count; id++) {
     final pl = id ~/ 4;
     final i = id % 4;
+    if (hide.contains(pl)) continue; // بازیکن اخراج‌شده: مهره‌هایش از صفحه برداشته می‌شود
     final p = toks[pl][i];
     var c = p == 0 ? _yardSlotScreen((seats[pl] + q) % 4, i) : rotU(_Ludo.unit(seats, pl, i, p));
     final grp = groups[keys[id]]!;
@@ -4040,6 +4098,18 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   int _gen = 0;
   int _lastSnap = 0;
 
+  // جان‌ها (فقط منچ آنلاین): هر بازیکن ۳ جان؛ هر بار تمام شدن مهلت نوبت یک جان کم می‌کند، سومی بازیکن را بیرون می‌اندازد
+  static const int _maxLives = 3;
+  List<int> lives = <int>[];
+  final List<int> outOrder = <int>[]; // اخراج‌شده‌ها به ترتیب خروج
+  final Map<int, int> _dropAt = <int, int>{};
+  bool _outBannerClosed = false;
+  // بلیت تاس: میزبان با هر تاسِ پذیرفته‌شده بلیت را بالا می‌برد؛ کلیک تکراری یا کهنهٔ مهمان رد می‌شود
+  int _rollTicket = 0; // میزبان
+  int _rollTk = 0; // مهمان: آخرین بلیتی که دیده
+  int _rollSentTk = -1;
+  int _rollSentAt = 0;
+
   // زمان نوبت (روی میزبان اجرا می‌شود؛ به بقیه «ثانیه‌ی باقی‌مانده» فرستاده می‌شود)
   int dlMs = 0;
   String _dlKey = '';
@@ -4328,7 +4398,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     // صبر تا اتصال همهٔ بازیکن‌های واقعی برقرار شود: مستقیم (WebRTC) یا از مسیر جایگزین ورکر (بعد از ۶ ثانیه خودکار)
     final w = _ow;
     final t0 = DateTime.now().millisecondsSinceEpoch;
-    while (w != null && mounted && DateTime.now().millisecondsSinceEpoch - t0 < 15000 && w.members.any((m) => m.slot != 0 && !w.peerReady(m.slot))) {
+    while (w != null && mounted && DateTime.now().millisecondsSinceEpoch - t0 < 12000 && w.members.any((m) => m.slot != 0 && !w.peerReady(m.slot))) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
     }
     if (!mounted) return;
@@ -4439,6 +4509,10 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
               const SizedBox(width: 10),
               Expanded(child: Text(k < pnames.length ? pnames[k] : '', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
               if (ids[k] == _mesh.myUid) Text(fa ? 'شما' : 'You', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 12)),
+              if (isHost && ids[k] != _mesh.myUid && ids[k].startsWith('p') && _ow != null)
+                (_ow!.peerReady(int.tryParse(ids[k].substring(1)) ?? -1)
+                    ? const Icon(Icons.check_circle_rounded, color: Color(0xff3ddc84), size: 20)
+                    : const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: gGold))),
             ],
           ),
         ));
@@ -4516,6 +4590,10 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     _timeouts[pl] = (_timeouts[pl] ?? 0) + 1;
     dlMs = 0;
     _dlKey = '';
+    if (_loseLife(pl)) {
+      _afterElimination(pl);
+      return;
+    }
     if (ph == 'roll') {
       _hostRoll(pl);
     } else if (ph == 'pick') {
@@ -4639,7 +4717,9 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         }
         break;
       case 'lu_roll':
-        if (isHost && stage == 'play' && toMe && '${m['code']}' == code && turn < ids.length && ids[turn] == from) {
+        if (isHost && stage == 'play' && toMe && '${m['code']}' == code && turn < ids.length && ids[turn] == from && !_isOut(turn)) {
+          final rt = (m['rt'] as num?)?.toInt();
+          if (rt != null && rt != _rollTicket) break; // کلیک تکراری/کهنه: تاس دوباره نمی‌افتد
           _timeouts[turn] = 0;
           _hostRoll(turn, manual: m['man'] == true);
         }
@@ -4702,6 +4782,9 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         'ord': order,
         'seq': seq,
         'tl': _tlNow(),
+        'lv': lives,
+        'out': outOrder,
+        'rt': _rollTicket,
       };
 
   void _push() {
@@ -4749,6 +4832,12 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       order
         ..clear()
         ..addAll(((m['ord'] as List<dynamic>?) ?? const <dynamic>[]).map((e) => (e as num).toInt()));
+      lives = ((m['lv'] as List<dynamic>?) ?? const <dynamic>[]).map((e) => (e as num).toInt()).toList();
+      outOrder
+        ..clear()
+        ..addAll(((m['out'] as List<dynamic>?) ?? const <dynamic>[]).map((e) => (e as num).toInt()));
+      _rollTk = (m['rt'] as num?)?.toInt() ?? 0;
+      if (_rollSentTk >= 0 && (_rollTk != _rollSentTk || ph != 'roll')) _rollSentTk = -1;
       if (winner < 0) {
         reported = false;
         resultReady = false;
@@ -4820,6 +4909,11 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     msgKey = '';
     winner = -1;
     order.clear();
+    lives = widget.online ? List<int>.filled(ids.length, _maxLives) : <int>[];
+    outOrder.clear();
+    _dropAt.clear();
+    _outBannerClosed = false;
+    _rollTicket++;
     yardTries = 0;
     busy = false;
     reported = false;
@@ -4904,11 +4998,82 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     );
   }
 
-  bool _gone(int pl) => (pl != 0 && !_mesh.isReachable(ids[pl])) || (_timeouts[pl] ?? 0) >= 2;
+  bool _gone(int pl) => pl != 0 && !_mesh.isReachable(ids[pl]);
+
+  bool _isOut(int pl) => outOrder.contains(pl);
+  bool _humanSeat(int pl) => pl >= 0 && pl < ids.length && !_isBotId(ids[pl]);
+
+  /// میزبان: نوبت بعدی؛ بازیکن‌های تمام‌شده و اخراج‌شده رد می‌شوند.
+  int _nextTurn(int cur) {
+    var k = cur;
+    for (var s = 0; s < seats.length; s++) {
+      k = (k + 1) % seats.length;
+      if (!_Ludo.done(toks, k) && !_isOut(k)) return k;
+    }
+    return cur;
+  }
+
+  List<int> _alive() => <int>[for (var k = 0; k < seats.length; k++) if (!_Ludo.done(toks, k) && !_isOut(k)) k];
+
+  /// میزبان: یک جان کم می‌شود. true = جان‌ها تمام شد و بازیکن از بازی بیرون رفت (مهره‌هایش برداشته می‌شود).
+  bool _loseLife(int pl) {
+    if (!widget.online || !_humanSeat(pl) || _isOut(pl) || pl >= lives.length || winner >= 0) return false;
+    lives[pl] = max(0, lives[pl] - 1);
+    if (lives[pl] > 0) return false;
+    outOrder.add(pl);
+    toks[pl] = <int>[0, 0, 0, 0];
+    return true;
+  }
+
+  void _finishAll(List<int> alive) {
+    for (final a in alive) {
+      if (!order.contains(a)) order.add(a);
+    }
+    for (final o in outOrder.reversed) {
+      if (!order.contains(o)) order.add(o);
+    }
+    winner = order.first;
+    ph = 'over';
+    movable = <int>[];
+    busy = false;
+    _push();
+    _botEnd();
+    _report();
+  }
+
+  /// میزبان: بعد از اخراج یک بازیکن، بازی ادامه می‌یابد یا (اگر کسی برای ادامه نماند) تمام می‌شود.
+  void _afterElimination(int pl) {
+    final alive = _alive();
+    if (alive.length <= 1) {
+      _finishAll(alive);
+      return;
+    }
+    if (turn == pl || _isOut(turn)) turn = _nextTurn(turn);
+    yardTries = 0;
+    ph = 'roll';
+    movable = <int>[];
+    msgKey = '';
+    busy = false;
+    _push();
+    _maybeAuto();
+  }
 
   void _maybeAuto() {
     if (!isHost || stage != 'play' || winner >= 0 || busy || ph != 'roll' || turn >= ids.length) return;
     if (!_gone(turn)) return;
+    if (widget.online && _humanSeat(turn)) {
+      // بازیکن واقعیِ قطع‌شده: هر ۹ ثانیه یک جان کم می‌شود
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (now - (_dropAt[turn] ?? 0) > 9000) {
+        _dropAt[turn] = now;
+        final pl0 = turn;
+        if (_loseLife(pl0)) {
+          _afterElimination(pl0);
+          return;
+        }
+        _push();
+      }
+    }
     final gen = _gen;
     final pl = turn;
     Future<void>.delayed(Duration(milliseconds: _isBotId(ids[pl]) ? LudoAdv.think(1500, _rnd) : 900), () {
@@ -4918,8 +5083,9 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   }
 
   Future<void> _hostRoll(int pl, {bool manual = false}) async {
-    if (!isHost || busy || ph != 'roll' || turn != pl || winner >= 0) return;
+    if (!isHost || busy || ph != 'roll' || turn != pl || winner >= 0 || _isOut(pl)) return;
     final gen = _gen;
+    _rollTicket++;
     busy = true;
     ph = 'rolling';
     msgKey = '';
@@ -4942,7 +5108,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         yardTries++;
       } else {
         yardTries = 0;
-        turn = _Ludo.nextTurn(toks, turn);
+        turn = _nextTurn(turn);
       }
       ph = 'roll';
       msgKey = '';
@@ -5003,19 +5169,13 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     if (!mounted || gen != _gen) return;
     if (toks[who].every((p) => p == 57)) {
       order.add(who);
-      final alive = <int>[for (var k = 0; k < seats.length; k++) if (!_Ludo.done(toks, k)) k];
+      final alive = _alive();
       GameFx.win();
       if (alive.length <= 1) {
-        if (alive.length == 1) order.add(alive.first);
-        winner = order.first;
-        ph = 'over';
-        busy = false;
-        _push();
-        _botEnd();
-        _report();
+        _finishAll(alive);
         return;
       }
-      turn = _Ludo.nextTurn(toks, who);
+      turn = _nextTurn(who);
       yardTries = 0;
       ph = 'roll';
       msgKey = '';
@@ -5025,7 +5185,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       return;
     }
     final extra = r == 6 || cap > 0 || toks[who][i] == 57;
-    if (!extra) turn = _Ludo.nextTurn(toks, turn);
+    if (!extra) turn = _nextTurn(turn);
     yardTries = 0;
     ph = 'roll';
     msgKey = extra ? 'extra' : '';
@@ -5037,14 +5197,38 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   // ---------------------------------------------------------------- بازیکن
 
   void _myRoll() {
-    if (ph != 'roll' || turn != me) return;
+    if (ph != 'roll' || turn != me || _isOut(me)) return;
     _timeouts[me] = 0;
     if (isHost) {
       _hostRoll(me, manual: LudoPrefs.manual.value);
-    } else {
-      _send(<String, dynamic>{'g': 'lu_roll', 'to': hostUid, 'code': code, 'man': LudoPrefs.manual.value});
+      return;
     }
+    // مهمان: یک بلیت فقط یک بار فرستاده می‌شود (کلیک‌های پشت‌سرهم نادیده گرفته می‌شود)
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (_rollSentTk == _rollTk && now - _rollSentAt < 4000) return;
+    _rollSentTk = _rollTk;
+    _rollSentAt = now;
+    final tk = _rollTk;
+    final seq0 = seq;
+    setState(() {
+      ph = 'rolling'; // چرخش تاس همان لحظه روی گوشی خودش دیده می‌شود
+      msgKey = '';
+    });
+    _sendRollMsg(tk);
+    Future<void>.delayed(const Duration(milliseconds: 1500), () {
+      if (!mounted || _rollSentTk != tk || seq != seq0) return;
+      _sendRollMsg(tk); // اگر پیام گم شده باشد یک بار دیگر (میزبان با همان بلیت فقط یک بار می‌پذیرد)
+    });
+    Future<void>.delayed(const Duration(milliseconds: 4200), () {
+      if (!mounted || _rollSentTk != tk || seq != seq0) return;
+      setState(() {
+        _rollSentTk = -1;
+        if (ph == 'rolling') ph = 'roll'; // پاسخی نیامد؛ دوباره می‌شود تاس انداخت
+      });
+    });
   }
+
+  void _sendRollMsg(int tk) => _send(<String, dynamic>{'g': 'lu_roll', 'to': hostUid, 'code': code, 'man': LudoPrefs.manual.value, 'rt': tk});
 
   /// «بازی دوباره» با همان بازیکنان (فقط روی اتصال مستقیم؛ بدون ورکر)
   void _rematch() {
@@ -5081,7 +5265,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       });
       Map<String, dynamic>? j;
       for (var n = 0; n < 16 && mounted; n++) {
-        j = await _ow?.reportPlace(place);
+        j = await _ow?.reportPlace(place, out: outOrder.contains(me));
         if (j != null && (stakeNow <= 0 || j['final'] == true || j['success'] != true)) break;
         await Future<void>.delayed(const Duration(seconds: 3));
       }
@@ -5294,10 +5478,14 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         mine: turn == me,
         meIndex: me,
         avatars: avs,
+        lives: widget.online ? lives : const <int>[],
+        out: outOrder,
         onMyPieces: () => _showPieceShop(context),
-        board: _buildLudoBoard(w: w, h: h, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0, meIndex: me),
+        board: _buildLudoBoard(w: w, h: h, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0, meIndex: me, hide: outOrder),
       ),
-      overlay: winner < 0 && widget.online && me >= 0 && order.contains(me) && !_bannerClosed
+      overlay: winner < 0 && widget.online && me >= 0 && outOrder.contains(me) && !_outBannerClosed
+          ? LudoOutBanner(stake: (_ow?.stake ?? 0) > 0 ? _ow!.stake : _stake, onClose: () => setState(() => _outBannerClosed = true))
+          : winner < 0 && widget.online && me >= 0 && order.contains(me) && !_bannerClosed
           ? Stack(
               children: [
                 const Positioned.fill(child: IgnorePointer(child: _LudoConfetti())),
