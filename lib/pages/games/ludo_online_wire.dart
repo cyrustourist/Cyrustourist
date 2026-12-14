@@ -46,12 +46,23 @@ class _LudoPeer {
   final Completer<void> _pcReady = Completer<void>();
   final int born = DateTime.now().millisecondsSinceEpoch;
 
+  static List<Map<String, dynamic>>? _iceCache;
+  static int _iceAt = 0;
+
   Future<List<Map<String, dynamic>>> _ice() async {
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final c = _iceCache;
+    if (c != null && nowMs - _iceAt < 10 * 60 * 1000) return c; // برای هر بازیکن دوباره از ورکر نمی‌پرسیم (کندی ورود به بازی)
     try {
       final uid = await BadgeService.userUid();
       final j = await BadgeService.call('GET', '/api/call/config', query: <String, String>{'user_uid': uid}, timeout: const Duration(seconds: 5));
       final l = j?['ice_servers'];
-      if (l is List && l.isNotEmpty) return l.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      if (l is List && l.isNotEmpty) {
+        final r = l.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _iceCache = r;
+        _iceAt = nowMs;
+        return r;
+      }
     } catch (_) {}
     return _fallbackIce;
   }
@@ -115,7 +126,7 @@ class _LudoPeer {
 
   Future<String?> _sdp() async {
     try {
-      await _gathered?.future.timeout(const Duration(seconds: 4), onTimeout: () {});
+      await _gathered?.future.timeout(const Duration(milliseconds: 2500), onTimeout: () {});
     } catch (_) {}
     final d = await _pc?.getLocalDescription();
     final s = d?.sdp;
@@ -243,7 +254,7 @@ class OnlineWire implements LudoWire {
   bool _hostLink = false;
 
   // ---- مسیر جایگزین از ورکر (وقتی اتصال مستقیم WebRTC برقرار نشد)
-  static const int _relayAfterMs = 6000;
+  static const int _relayAfterMs = 2500;
   final Set<int> _relayOk = <int>{};
   final Set<int> _relayWant = <int>{};
   final Map<int, List<MapEntry<String, String>>> _out = <int, List<MapEntry<String, String>>>{};
@@ -337,7 +348,7 @@ class OnlineWire implements LudoWire {
 
   void _startPolling() {
     _poll?.cancel();
-    _poll = Timer.periodic(const Duration(milliseconds: 1500), (_) => _pollOnce());
+    _poll = Timer.periodic(const Duration(milliseconds: 900), (_) => _pollOnce());
   }
 
   /// بعد از اینکه همهٔ اتصال‌ها برقرار شد، ضربان کند می‌شود (هر ۸ ثانیه) تا ورکر سبک بماند.
@@ -475,7 +486,7 @@ class OnlineWire implements LudoWire {
 
   void _ensurePull() {
     if (_pullT != null || _disposed) return;
-    _pullT = Timer.periodic(const Duration(milliseconds: 900), (_) => _pullOnce());
+    _pullT = Timer.periodic(const Duration(milliseconds: 600), (_) => _pullOnce());
   }
 
   Future<void> _pullOnce() async {
@@ -544,7 +555,7 @@ class OnlineWire implements LudoWire {
     if (g == 'lu_s' || g == 'lu_ros' || g == 'hi') q.removeWhere((e) => e.key == g); // فقط جدیدترین وضعیت
     q.add(MapEntry<String, String>(g, s));
     if (q.length > 16) q.removeRange(0, q.length - 16);
-    _flushT ??= Timer(Duration(milliseconds: now ? 20 : 250), _flush);
+    _flushT ??= Timer(Duration(milliseconds: now ? 20 : 90), _flush);
   }
 
   Future<void> _flush() async {
@@ -594,9 +605,9 @@ class OnlineWire implements LudoWire {
   }
 
   /// رتبهٔ من (۱ تا ۴). پاسخ ورکر: paid (سکهٔ جایزه)، final، pending، refunded…
-  Future<Map<String, dynamic>?> reportPlace(int place) async {
+  Future<Map<String, dynamic>?> reportPlace(int place, {bool out = false}) async {
     if (roomId.isEmpty) return null;
-    return GameApi.post('/api/ludo/result', <String, dynamic>{'room_id': roomId, 'result': 'p${place.clamp(1, 4)}'});
+    return GameApi.post('/api/ludo/result', <String, dynamic>{'room_id': roomId, 'result': out ? 'out' : 'p${place.clamp(1, 4)}'});
   }
 
   Future<void> reportResult(bool win) async {
