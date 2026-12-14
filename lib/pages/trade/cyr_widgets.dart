@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../groups/group_ui.dart';
 import 'cyr_coin_info_page.dart';
 import 'cyr_market.dart';
+import 'trade_texts.dart';
 
 /// عکس سکه‌ی CYR (بدون فایل تصویری؛ با گرادیان) برای کارت‌ها و پس‌زمینه‌ی موجودی.
 class CyrCoin extends StatelessWidget {
@@ -78,7 +79,7 @@ class _CyrPriceCardState extends State<CyrPriceCard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  const Text('قیمت زنده سکه CYR', style: TextStyle(color: gMuted, fontSize: 12.5)),
+                  Text(TT.t('g_live'), style: TextStyle(color: gMuted, fontSize: 12.5)),
                   const SizedBox(width: 6),
                   Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: m.live ? gTeal : gMuted)),
                 ]),
@@ -88,7 +89,7 @@ class _CyrPriceCardState extends State<CyrPriceCard> {
               ],
             ),
           ),
-          const Icon(Icons.chevron_left_rounded, color: gMuted),
+          Icon(gDir == TextDirection.rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: gMuted),
         ],
       ),
     ));
