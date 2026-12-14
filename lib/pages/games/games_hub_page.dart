@@ -36,6 +36,7 @@ import 'radio_page.dart';
 import 'tv_cast_card.dart';
 import 'vehicle_icons.dart';
 import '../trade/trade_entry_cards.dart';
+import '../trade/cyr_widgets.dart';
 
 /// صفحه‌ی «بازی و سرگرمی»: کیف سکه و سطح، جایزه‌ی روزانه، هدف‌ها، انتخاب بازی و حالت.
 class GamesHubPage extends StatefulWidget {
@@ -707,7 +708,16 @@ class _GamesHubPageState extends State<GamesHubPage> {
         children: [
           Row(
             children: [
-              Text('🪙 ${_totalCoins()}', style: const TextStyle(color: gGold, fontSize: 30, fontWeight: FontWeight.w900)),
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  Opacity(opacity: 0.22, child: const CyrCoin(size: 58)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Text('${_totalCoins()}', style: const TextStyle(color: gGold, fontSize: 30, fontWeight: FontWeight.w900)),
+                  ),
+                ],
+              ),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -719,6 +729,8 @@ class _GamesHubPageState extends State<GamesHubPage> {
               ),
             ],
           ),
+          const SizedBox(height: 6),
+          CyrBalanceFiat(coins: _totalCoins()),
           const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
@@ -873,6 +885,7 @@ class _GamesHubPageState extends State<GamesHubPage> {
                 const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: gGold)))
               else ...[
                 _walletCard(),
+                const CyrPriceCard(),
                 WheelEntryCard(walletCoins: _totalCoins()),
                 const SizedBox(height: 12),
                 const InviteEntryCard(),
