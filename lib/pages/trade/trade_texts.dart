@@ -30,6 +30,7 @@ class TT {
     'tab_hist': ['تاریخچه', 'History'],
     'tab_wallet': ['کیف پول', 'Wallet'],
     'tab_learn': ['آموزش', 'Learn'],
+    'live_market': ['بازار زنده جهانی', 'Global live market'],
     'banner': ['شبیه‌ساز آموزشی؛ موجودی مجازی است و هیچ پول یا سفارش واقعی در کار نیست.', 'Educational simulator: virtual balance, no real money or orders.'],
     'feed_down': ['قطع داده یا تأخیر قیمت؛ ثبت سفارش غیرفعال است', 'Data delayed or disconnected; ordering is disabled'],
     'feed_ok': ['قیمت زنده', 'Live price'],
