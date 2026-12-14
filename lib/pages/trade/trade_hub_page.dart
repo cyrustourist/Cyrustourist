@@ -9,6 +9,7 @@ import 'trade_api.dart';
 import 'trade_bot.dart';
 import 'trade_chart.dart';
 import 'trade_draft.dart';
+import 'trade_equity.dart';
 import 'trade_lock_card.dart';
 import 'trade_models.dart';
 import 'trade_order_panel.dart';
@@ -48,6 +49,12 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
 
   final TradeDraft _draft = TradeDraft();
   bool _scalp = false;
+  final GlobalKey<TradeScalpPanelState> _scalpKey = GlobalKey<TradeScalpPanelState>();
+  bool _chartTouch = false; // انگشت روی نمودار است؛ اسکرول صفحه قفل می‌شود
+  bool _auto = false; // حالت خودکار همیار (سکه‌ی مجازی)
+  bool _autoBusy = false;
+  int _autoCount = 0;
+  int _autoLastMs = 0;
   BotAdvice? _advice;
   TradeLockInfo? _lock; // null = هنوز از سرور نیامده
   bool _lockBusy = false;
@@ -117,6 +124,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
         _rsi = false;
         _macd = false;
         _scalp = false;
+        _auto = false;
         _advice = null;
         if (!_tfsSimple.contains(_tf)) _tf = '15m';
       }
@@ -150,7 +158,47 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       }
       _feedBad = !pr.ok;
     });
-    if (_tab.index == 1 || _tab.index == 3 || (_scalp && _pos.isNotEmpty)) _loadPositions();
+    if (_tab.index == 1 || _tab.index == 3 || _auto || (_scalp && _pos.isNotEmpty)) await _loadPositions();
+    _autoStep();
+  }
+
+  /// حالت خودکار همیار: فقط با سیگنال قوی، مبلغ کم، اهرم ۴ و حد ضرر؛ تا وقتی صفحه باز است.
+  Future<void> _autoStep() async {
+    if (!_auto || _autoBusy || !mounted || !_feedOk || !_unlocked) return;
+    if (_autoCount >= 10) {
+      setState(() => _auto = false);
+      return;
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _autoLastMs < 90000) return; // حداقل ۹۰ ثانیه بین دو معامله
+    if (_pos.any((p) => p.isBot && !p.isPending && p.sym == _sym)) return;
+    final bal = _wallet?.balance;
+    if (bal != null && bal < 500) return;
+    final a = analyzeCandles(_candles, scalp: _tf == '1m' || _tf == '5m');
+    if (a == null || a.side == null || a.confidence < 75) return;
+    _autoBusy = true;
+    _autoLastMs = now;
+    final r = await TradeApi.post('/api/trade/open', <String, dynamic>{
+      'sym': _sym,
+      'side': a.side,
+      'lev': 4,
+      'margin': 250,
+      'sl': a.sl,
+      'tp': a.tp,
+      'type': 'market',
+      'client_id': TradeApi.newId('b'),
+    });
+    _autoBusy = false;
+    if (!mounted) return;
+    if (r.ok) {
+      setState(() => _autoCount++);
+      gToast(context, '🤖 ${TT.t('placed')}');
+      _loadPositions();
+      _loadHistory();
+    } else if (r.error == 'no_balance' || r.error == 'locked') {
+      setState(() => _auto = false);
+      gToast(context, TT.err(r.error));
+    }
   }
 
   Future<void> _loadLock() async {
@@ -244,8 +292,19 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
   Future<void> _close(TradePos p) async {
     final r = await TradeApi.post('/api/trade/close', <String, dynamic>{'id': p.id});
     if (!mounted) return;
-    gToast(context, r.ok ? '✅ ${TT.t('closed_ok')}' : TT.err(r.error));
+    gToast(context, r.ok ? (r.data?['capped'] == true ? TT.t('cap_reached') : '✅ ${TT.t('closed_ok')}') : TT.err(r.error));
     _loadPositions();
+  }
+
+  /// «بستن سریع»: همه‌ی معامله‌های اسکلپ باز با هم بسته می‌شوند
+  Future<void> _closeAll(List<TradePos> list) async {
+    final rs = await Future.wait(<Future<ApiRes>>[for (final p in list) TradeApi.post('/api/trade/close', <String, dynamic>{'id': p.id})]);
+    if (!mounted) return;
+    final okCount = rs.where((r) => r.ok).length;
+    final capped = rs.any((r) => r.ok && r.data?['capped'] == true);
+    gToast(context, okCount > 0 ? (capped ? TT.t('cap_reached') : '✅ ${TT.t('closed_ok')} ($okCount)') : TT.err(rs.first.error));
+    _loadPositions();
+    _loadHistory();
   }
 
   Future<void> _cancelOrder(TradePos p) async {
@@ -360,12 +419,71 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       if (_adv) lines.add(ChartLine(p.liq, const Color(0xffb28cff), 'LIQ'));
     }
     final price = _tick?.price;
+    final kb = MediaQuery.of(context).viewInsets.bottom > 60;
+    final panel = !_unlocked
+        ? _lockArea()
+        : _scalp
+            ? TradeScalpPanel(
+                key: _scalpKey,
+                sym: _sym,
+                price: price,
+                feedOk: _feedOk,
+                balance: _wallet?.balance,
+                positions: _pos,
+                marks: _marks,
+                history: _hist,
+                dailyNet: _wallet?.dailyNet ?? 0,
+                dailyCap: _wallet?.dailyCap ?? 0,
+                onChanged: () {
+                  _loadPositions();
+                  _loadHistory();
+                },
+                onClose: (p) async {
+                  await _close(p);
+                  _loadHistory();
+                },
+                onCloseAll: _closeAll,
+              )
+            : TradeOrderPanel(
+                sym: _sym,
+                price: price,
+                feedOk: _feedOk,
+                advanced: _adv,
+                balance: _wallet?.balance,
+                draft: _draft,
+                onPlaced: () {
+                  _loadPositions();
+                  _tab.animateTo(1);
+                },
+              );
+    // وقتی کیبورد باز است: نمودار پنهان می‌شود و قیمت و بخش ورودی بالا می‌آید تا زیر کیبورد نرود.
+    // (Offstage ساختار درخت را ثابت نگه می‌دارد تا فیلدِ در حال تایپ فوکوس خود را از دست ندهد.)
+    final kbMode = kb && _unlocked;
     return RefreshIndicator(
       color: gGold,
       onRefresh: _poll,
       child: ListView(
+        physics: _chartTouch ? const NeverScrollableScrollPhysics() : const AlwaysScrollableScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 30),
         children: [
+          Offstage(
+            offstage: !kbMode,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(children: [
+                Text(_sym == 'TON' ? 'GRAM' : _sym, style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
+                const SizedBox(width: 10),
+                Text(price == null ? '—' : fmtPrice(price), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900)),
+                const Text('  USDT', style: TextStyle(color: gMuted, fontSize: 12)),
+              ]),
+            ),
+          ),
+          Offstage(
+            offstage: kbMode,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
           Wrap(spacing: 8, children: [for (final s in _syms) _chip(s == 'TON' ? 'GRAM' : s, _sym == s, () => _pick(s, _tf))]),
           const SizedBox(height: 10),
           Row(
@@ -421,6 +539,10 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
                 showRsi: _adv && _rsi,
                 showMacd: _adv && _macd,
                 lines: lines,
+                price: price,
+                onTouch: (v) {
+                  if (_chartTouch != v && mounted) setState(() => _chartTouch = v);
+                },
                 draft: (_scalp || !_unlocked) ? null : _draft,
               ),
             ),
@@ -433,40 +555,11 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
             const SizedBox(height: 12),
             _botCard(),
           ],
-          const SizedBox(height: 14),
-          if (!_unlocked)
-            _lockArea()
-          else if (_scalp)
-            TradeScalpPanel(
-              sym: _sym,
-              price: price,
-              feedOk: _feedOk,
-              balance: _wallet?.balance,
-              positions: _pos,
-              marks: _marks,
-              history: _hist,
-              onChanged: () {
-                _loadPositions();
-                _loadHistory();
-              },
-              onClose: (p) async {
-                await _close(p);
-                _loadHistory();
-              },
-            )
-          else
-            TradeOrderPanel(
-              sym: _sym,
-              price: price,
-              feedOk: _feedOk,
-              advanced: _adv,
-              balance: _wallet?.balance,
-              draft: _draft,
-              onPlaced: () {
-                _loadPositions();
-                _tab.animateTo(1);
-              },
+              ],
             ),
+          ),
+          const SizedBox(height: 14),
+          panel,
           const SizedBox(height: 10),
           Text(TT.t('disclaimer'), textAlign: TextAlign.center, style: const TextStyle(color: gMuted, fontSize: 11)),
         ],
@@ -584,19 +677,40 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
             if (a.side != null) ...[
               const SizedBox(height: 6),
               Text('SL ${fmtPrice(a.sl)}  ·  TP ${fmtPrice(a.tp)}  ·  R:R 1:${a.rr.toStringAsFixed(1)}', style: const TextStyle(color: gMuted, fontSize: 12.5)),
-              if (!_scalp)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(side: const BorderSide(color: gGold), foregroundColor: gGold),
-                    onPressed: () => _draft.apply(a.side!, a.sl, a.tp),
-                    child: Text(TT.t('bot_apply')),
-                  ),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: OutlinedButton(
+                  style: OutlinedButton.styleFrom(side: const BorderSide(color: gGold), foregroundColor: gGold),
+                  onPressed: _scalp ? () => _scalpKey.currentState?.openBot(a.side!, a.sl, a.tp) : () => _draft.apply(a.side!, a.sl, a.tp),
+                  child: Text(_scalp ? TT.t('bot_scalp_go') : TT.t('bot_apply')),
                 ),
+              ),
             ],
             const SizedBox(height: 6),
             Text(TT.t('bot_note'), style: const TextStyle(color: gMuted, fontSize: 11)),
           ],
+          const Divider(color: gLine, height: 22),
+          Row(children: [
+            Expanded(child: Text(TT.t('bot_auto'), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13))),
+            Switch(
+              value: _auto,
+              activeColor: gGold,
+              onChanged: (v) {
+                setState(() {
+                  _auto = v;
+                  if (v) _autoCount = 0;
+                });
+                if (v) {
+                  gToast(context, TT.t('bot_auto_on'));
+                  _loadPositions();
+                  _loadHistory();
+                  _autoStep();
+                }
+              },
+            ),
+          ]),
+          Text(TT.t('bot_auto_note'), style: const TextStyle(color: gMuted, fontSize: 11, height: 1.6)),
+          if (_auto) Padding(padding: const EdgeInsets.only(top: 4), child: Text('${TT.t('bot_auto_log')}: $_autoCount / 10', style: const TextStyle(color: gGold, fontSize: 12, fontWeight: FontWeight.w800))),
         ],
       ),
     );
@@ -667,6 +781,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
           : ListView(
               padding: const EdgeInsets.all(14),
               children: [
+                TradeEquityCard(history: _hist),
                 for (final p in _hist)
                   Container(
                     margin: const EdgeInsets.only(bottom: 10),
@@ -746,6 +861,15 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
               _kv(TT.t('w_unreal'), '${un >= 0 ? '+' : ''}${fmtNum(un, 2)}', color: un >= 0 ? gTeal : _red),
               _kv(TT.t('w_real'), w == null ? '—' : '${w.realized >= 0 ? '+' : ''}${fmtNum(w.realized, 2)}', color: (w?.realized ?? 0) >= 0 ? gTeal : _red),
               _kv(TT.t('w_points'), w == null ? '—' : '${w.points}'),
+              if (w != null && w.dailyCap > 0) ...[
+                _kv(TT.t('daily_today'), '${w.dailyNet >= 0 ? '+' : ''}${fmtNum(w.dailyNet, 1)} / ${fmtNum(w.dailyCap, 0)}', color: w.dailyNet >= 0 ? gTeal : _red),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(value: (w.dailyNet / w.dailyCap).clamp(0.0, 1.0).toDouble(), minHeight: 6, backgroundColor: gLine, color: gGold),
+                ),
+                const SizedBox(height: 4),
+                Text(TT.t('daily_cap'), style: const TextStyle(color: gMuted, fontSize: 11)),
+              ],
             ]),
           ),
           const SizedBox(height: 10),
