@@ -51,6 +51,8 @@ class TradePos {
         side = '${j['side']}',
         status = '${j['status']}',
         reason = '${j['reason'] ?? ''}',
+        clientId = '${j['client_id'] ?? ''}',
+        openTs = _i(j['open_ts']),
         lev = _i(j['lev']),
         createdAt = _i(j['created_at']),
         closeTs = _i(j['close_ts']),
@@ -66,11 +68,20 @@ class TradePos {
         pnl = _d(j['pnl']);
 
   final String id, sym, side, status, reason;
+  final String clientId;
+  final int openTs;
   final int lev, createdAt, closeTs;
   final double margin, qty, entry, limitPrice, sl, tp, liq, feeOpen, closePrice, pnl;
 
   bool get isLong => side == 'long';
   bool get isPending => status == 'pending';
+
+  /// معامله‌ی اسکلپ (شناسه‌ی s…) یا معامله‌ی ربات (شناسه‌ی b…)
+  bool get isScalp => clientId.startsWith('s') || clientId.startsWith('b');
+  bool get isBot => clientId.startsWith('b');
+
+  /// مدت نگه‌داشتن معامله به میلی‌ثانیه (۰ اگر معلوم نباشد)
+  int get heldMs => (closeTs > 0 && openTs > 0 && closeTs >= openTs) ? closeTs - openTs : 0;
   bool get hasTp => tp > 0;
 
   /// سود و زیان لحظه‌ای (بدون کارمزد بستن)
@@ -83,9 +94,11 @@ class TradeWalletInfo {
         locked = _d(j['locked']),
         realized = _d(j['realized']),
         points = _i(j['points']),
+        dailyNet = _d(j['daily_net']),
+        dailyCap = _d(j['daily_cap']),
         openCount = _i(j['open_count']);
 
-  final double balance, locked, realized;
+  final double balance, locked, realized, dailyNet, dailyCap;
   final int points, openCount;
 }
 
