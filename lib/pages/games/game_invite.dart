@@ -446,10 +446,27 @@ class _InvitePageState extends State<InvitePage> {
                           onPressed: ReferralService.instance.appliedCode.isNotEmpty ? null : _apply,
                           child: _applying
                               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4, color: gBg))
-                              : const Text('ثبت', style: TextStyle(fontWeight: FontWeight.w900)),
+                              : Text(ReferralService.instance.appliedCode.isNotEmpty ? '✓ ثبت‌شده' : 'ثبت', style: const TextStyle(fontWeight: FontWeight.w900)),
                         ),
                       ],
                     ),
+                    if (ReferralService.instance.appliedCode.isNotEmpty)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.lock_rounded, color: gTeal, size: 16),
+                            SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'کد معرف شما قبلاً ثبت شده است. برای جلوگیری از تقلب، هر حساب فقط یک بار می‌تواند کد دوست را وارد کند و بعد از آن قابل تغییر نیست.',
+                                style: TextStyle(color: gMuted, fontSize: 12, height: 1.7),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
               ),
