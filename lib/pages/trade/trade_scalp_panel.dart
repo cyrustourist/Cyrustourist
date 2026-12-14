@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../groups/group_ui.dart';
@@ -8,7 +10,14 @@ import 'trade_texts.dart';
 const Color _red = Color(0xffff5b6e);
 const double _fee = 0.0005;
 
+String _mmss(int ms) {
+  final s = (ms / 1000).floor().clamp(0, 359999).toInt();
+  final m = s ~/ 60, r = s % 60;
+  return '${m < 10 ? '0$m' : '$m'}:${r < 10 ? '0$r' : '$r'}';
+}
+
 /// اسکلپ آموزشی: ورود با یک لمس، حد ضرر و حد سود خودکار بر اساس درصد کوچک؛ برای تایم‌فریم ۱ و ۵ دقیقه.
+/// زمان‌سنج هر معامله، آمار (تعداد، درصد برد، میانگین مدت، سود خالص) و دکمه‌ی «بستن سریع».
 class TradeScalpPanel extends StatefulWidget {
   const TradeScalpPanel({
     super.key,
@@ -19,8 +28,11 @@ class TradeScalpPanel extends StatefulWidget {
     required this.positions,
     required this.marks,
     required this.history,
+    required this.dailyNet,
+    required this.dailyCap,
     required this.onChanged,
     required this.onClose,
+    required this.onCloseAll,
   });
 
   final String sym;
@@ -30,26 +42,57 @@ class TradeScalpPanel extends StatefulWidget {
   final List<TradePos> positions;
   final Map<String, double> marks;
   final List<TradePos> history;
+  final double dailyNet, dailyCap;
   final VoidCallback onChanged;
   final Future<void> Function(TradePos) onClose;
+  final Future<void> Function(List<TradePos>) onCloseAll;
 
   @override
-  State<TradeScalpPanel> createState() => _TradeScalpPanelState();
+  State<TradeScalpPanel> createState() => TradeScalpPanelState();
 }
 
-class _TradeScalpPanelState extends State<TradeScalpPanel> {
+class TradeScalpPanelState extends State<TradeScalpPanel> {
   int _lev = 10;
   int _margin = 500;
   double _slPct = 0.3;
   double _rr = 1.5;
   bool _busy = false;
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    // زمان‌سنج: هر ثانیه فقط همین پنل دوباره ساخته می‌شود
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && widget.positions.any((p) => p.isScalp && !p.isPending)) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
 
   double get _risk {
     final notional = _margin * _lev;
     return notional * _slPct / 100 + (notional * _fee).ceil() + notional * _fee;
   }
 
+  /// ورود با لمس (دستی)
   Future<void> _go(String side) async {
+    final p = widget.price;
+    if (p == null) return;
+    final isLong = side == 'long';
+    final sl = isLong ? p * (1 - _slPct / 100) : p * (1 + _slPct / 100);
+    final tp = isLong ? p * (1 + _slPct * _rr / 100) : p * (1 - _slPct * _rr / 100);
+    await _open(side, sl, tp, 's');
+  }
+
+  /// ورود با پیشنهاد همیار (حد ضرر و سود از تحلیل می‌آید؛ اهرم و مبلغ از همین پنل)
+  Future<void> openBot(String side, double sl, double tp) => _open(side, sl, tp, 'b');
+
+  Future<void> _open(String side, double sl, double tp, String prefix) async {
     final p = widget.price;
     if (p == null || _busy || !widget.feedOk) return;
     final bal = widget.balance;
@@ -57,9 +100,6 @@ class _TradeScalpPanelState extends State<TradeScalpPanel> {
       gToast(context, TT.err('no_coins'));
       return;
     }
-    final isLong = side == 'long';
-    final sl = isLong ? p * (1 - _slPct / 100) : p * (1 + _slPct / 100);
-    final tp = isLong ? p * (1 + _slPct * _rr / 100) : p * (1 - _slPct * _rr / 100);
     setState(() => _busy = true);
     final r = await TradeApi.post('/api/trade/open', <String, dynamic>{
       'sym': widget.sym,
@@ -69,7 +109,7 @@ class _TradeScalpPanelState extends State<TradeScalpPanel> {
       'sl': sl,
       'tp': tp,
       'type': 'market',
-      'client_id': TradeApi.newId(),
+      'client_id': TradeApi.newId(prefix),
     });
     if (!mounted) return;
     setState(() => _busy = false);
@@ -79,9 +119,14 @@ class _TradeScalpPanelState extends State<TradeScalpPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final open = <TradePos>[for (final p in widget.positions) if (p.sym == widget.sym && !p.isPending) p];
-    final done = widget.history.where((h) => h.reason == 'sl' || h.reason == 'tp' || h.reason == 'manual' || h.reason == 'liq').toList();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final open = <TradePos>[for (final p in widget.positions) if (p.isScalp && !p.isPending) p];
+    final done = widget.history.where((h) => h.isScalp && (h.reason == 'sl' || h.reason == 'tp' || h.reason == 'manual' || h.reason == 'liq')).toList();
     final wins = done.where((h) => h.pnl > 0).length;
+    final held = done.where((h) => h.heldMs > 0).toList();
+    final avgMs = held.isEmpty ? 0 : (held.fold<int>(0, (a, h) => a + h.heldMs) / held.length).round();
+    final net = done.fold<double>(0, (a, h) => a + h.pnl - h.feeOpen);
+    final capLeft = widget.dailyCap > 0 ? (widget.dailyCap - widget.dailyNet).clamp(0.0, widget.dailyCap).toDouble() : null;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: gPanel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gGold.withValues(alpha: 0.5))),
@@ -105,6 +150,11 @@ class _TradeScalpPanelState extends State<TradeScalpPanel> {
           Wrap(spacing: 8, children: [for (final v in const <double>[1, 1.5, 2]) _chip('1 : $v', _rr == v, () => setState(() => _rr = v))]),
           const SizedBox(height: 8),
           Text('${TT.t('scalp_risk')}: ${fmtNum(_risk, 0)} CYR', style: const TextStyle(color: gMuted, fontSize: 12.5)),
+          if (capLeft != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('${TT.t('daily_cap_left')}: ${fmtNum(capLeft, 0)} / ${fmtNum(widget.dailyCap, 0)} CYR', style: const TextStyle(color: gMuted, fontSize: 12)),
+            ),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(child: _goBtn(TT.t('long'), gTeal, () => _go('long'))),
@@ -112,24 +162,58 @@ class _TradeScalpPanelState extends State<TradeScalpPanel> {
             Expanded(child: _goBtn(TT.t('short'), _red, () => _go('short'))),
           ]),
           if (done.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text('${TT.t('scalp_stats')}: ${done.length} · ${TT.t('scalp_win')} ${(wins / done.length * 100).toStringAsFixed(0)}%', style: const TextStyle(color: gMuted, fontSize: 12)),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: gBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: gLine)),
+              child: Column(children: [
+                _stat(TT.t('scalp_count'), '${done.length}'),
+                _stat(TT.t('scalp_winrate'), '${(wins / done.length * 100).toStringAsFixed(0)}%  ($wins/${done.length})'),
+                _stat(TT.t('scalp_avg'), avgMs > 0 ? _mmss(avgMs) : '—'),
+                _stat(TT.t('scalp_net'), '${net >= 0 ? '+' : ''}${fmtNum(net, 1)} CYR', color: net >= 0 ? gTeal : _red),
+              ]),
+            ),
           ],
-          for (final p in open) _openRow(p),
+          if (open.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(side: const BorderSide(color: gGold, width: 1.6), foregroundColor: gGold),
+                onPressed: widget.feedOk ? () => widget.onCloseAll(open) : null,
+                icon: const Icon(Icons.flash_on_rounded),
+                label: Text('${TT.t('quick_close')} (${open.length})', style: const TextStyle(fontWeight: FontWeight.w900)),
+              ),
+            ),
+          ],
+          for (final p in open) _openRow(p, now),
         ],
       ),
     );
   }
 
-  Widget _openRow(TradePos p) {
+  Widget _stat(String k, String v, {Color? color}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(k, style: const TextStyle(color: gMuted, fontSize: 12)),
+          Text(v, style: TextStyle(color: color ?? Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
+        ]),
+      );
+
+  Widget _openRow(TradePos p, int now) {
     final m = widget.marks[p.sym];
     final up = m == null ? null : p.upnl(m);
+    final since = p.openTs > 0 ? now - p.openTs : 0;
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(color: gBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: gLine)),
       child: Row(children: [
         Text(p.isLong ? 'LONG' : 'SHORT', style: TextStyle(color: p.isLong ? gTeal : _red, fontWeight: FontWeight.w900, fontSize: 12)),
+        if (p.isBot) const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: Text('🤖', style: TextStyle(fontSize: 12))),
+        const SizedBox(width: 6),
+        Text('⏱ ${_mmss(since)}', style: const TextStyle(color: gMuted, fontSize: 12)),
         const SizedBox(width: 8),
         Expanded(
           child: Text(up == null ? '—' : '${up >= 0 ? '+' : ''}${fmtNum(up, 1)}', style: TextStyle(color: (up ?? 0) >= 0 ? gTeal : _red, fontWeight: FontWeight.w900)),
