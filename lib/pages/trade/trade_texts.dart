@@ -131,7 +131,7 @@ class TT {
     's_pool': ['ظرفیت باقی‌مانده‌ی استخر', 'Pool capacity left'],
     // کارت‌ها
     'c_trade': ['ترید آزمایشی', 'Demo Trade'],
-    'c_trade_sub': ['بیت‌کوین، اتریوم، دوج‌کوین، تون با موجودی مجازی', 'BTC, ETH, DOGE, TON with a virtual balance'],
+    'c_trade_sub': ['بیت‌کوین، اتریوم، دوج‌کوین، گرام با موجودی مجازی', 'BTC, ETH, DOGE, GRAM with a virtual balance'],
     'c_stake': ['استیک سکه', 'Coin Staking'],
     'c_stake_sub': ['قفل سکه و پاداش خودکار', 'Lock coins, earn automated rewards'],
     'new': ['جدید', 'NEW'],
