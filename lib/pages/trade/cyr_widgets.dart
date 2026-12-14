@@ -1,0 +1,131 @@
+import 'package:flutter/material.dart';
+
+import '../groups/group_ui.dart';
+import 'cyr_coin_info_page.dart';
+import 'cyr_market.dart';
+
+/// عکس سکه‌ی CYR (بدون فایل تصویری؛ با گرادیان) برای کارت‌ها و پس‌زمینه‌ی موجودی.
+class CyrCoin extends StatelessWidget {
+  const CyrCoin({super.key, this.size = 56});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const RadialGradient(center: Alignment(-0.35, -0.4), colors: [Color(0xfffff3a8), Color(0xfff5b82e), Color(0xffb9770e)], stops: [0, 0.55, 1]),
+        border: Border.all(color: const Color(0xffffd978), width: size * 0.05),
+        boxShadow: [BoxShadow(color: const Color(0xfff5b82e).withValues(alpha: 0.35), blurRadius: size * 0.25)],
+      ),
+      child: Container(
+        width: size * 0.78,
+        height: size * 0.78,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xffc68a1a), width: size * 0.02)),
+        child: Text('CYR', style: TextStyle(color: const Color(0xff7a4a00), fontWeight: FontWeight.w900, fontSize: size * 0.27)),
+      ),
+    );
+  }
+}
+
+/// کارت قیمت زنده‌ی CYR (بالای گردونه‌ی شانس): دلار و تومان.
+class CyrPriceCard extends StatefulWidget {
+  const CyrPriceCard({super.key});
+  @override
+  State<CyrPriceCard> createState() => _CyrPriceCardState();
+}
+
+class _CyrPriceCardState extends State<CyrPriceCard> {
+  final CyrMarket m = CyrMarket.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    m.addListener(_u);
+    m.start();
+  }
+
+  void _u() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    m.removeListener(_u);
+    m.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CyrCoinInfoPage())),
+      child: Container(
+      margin: const EdgeInsets.only(top: 12, bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(color: gPanel, borderRadius: BorderRadius.circular(20), border: Border.all(color: gLine, width: 1.4)),
+      child: Row(
+        children: [
+          const CyrCoin(size: 38),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  const Text('قیمت زنده سکه CYR', style: TextStyle(color: gMuted, fontSize: 12.5)),
+                  const SizedBox(width: 6),
+                  Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: m.live ? gTeal : gMuted)),
+                ]),
+                const SizedBox(height: 2),
+                Text(CyrMarket.usd(m.cyrUsd), textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+                Text('≈ ${CyrMarket.toman(m.cyrTomanEach)}', style: const TextStyle(color: gMuted, fontSize: 12.5)),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_left_rounded, color: gMuted),
+        ],
+      ),
+    ));
+  }
+}
+
+/// خط ارزش دلاری و تومانی موجودی، زیر تعداد سکه در کارت اصلی.
+class CyrBalanceFiat extends StatefulWidget {
+  const CyrBalanceFiat({super.key, required this.coins});
+  final int coins;
+  @override
+  State<CyrBalanceFiat> createState() => _CyrBalanceFiatState();
+}
+
+class _CyrBalanceFiatState extends State<CyrBalanceFiat> {
+  final CyrMarket m = CyrMarket.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    m.addListener(_u);
+    m.start();
+  }
+
+  void _u() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    m.removeListener(_u);
+    m.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text('≈ ${CyrMarket.usd(m.usdOf(widget.coins))}  ·  ≈ ${CyrMarket.toman(m.tomanOf(widget.coins))}', style: const TextStyle(color: gMuted, fontSize: 12.5));
+  }
+}
