@@ -6,14 +6,17 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../groups/group_ui.dart';
 import 'trade_api.dart';
+import 'trade_bot.dart';
 import 'trade_chart.dart';
+import 'trade_draft.dart';
 import 'trade_models.dart';
 import 'trade_order_panel.dart';
+import 'trade_scalp_panel.dart';
 import 'trade_texts.dart';
 
 const Color _red = Color(0xffff5b6e);
 const List<String> _syms = <String>['BTC', 'ETH', 'DOGE', 'TON'];
-const List<String> _tfsAdv = <String>['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
+const List<String> _tfsAdv = <String>['1m', '5m', '15m', '30m', '1h', '4h', '12h', '1d'];
 const List<String> _tfsSimple = <String>['15m', '1h', '1d'];
 const String _prefAdv = 'cyrus_trade_adv_v1';
 
@@ -41,6 +44,10 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
   late final TabController _tab = TabController(length: 5, vsync: this);
   Timer? _timer;
   bool _busy = false;
+
+  final TradeDraft _draft = TradeDraft();
+  bool _scalp = false;
+  BotAdvice? _advice;
 
   String _sym = 'BTC';
   String _tf = '15m';
@@ -79,6 +86,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
 
   @override
   void dispose() {
+    _draft.dispose();
     _timer?.cancel();
     _tab.dispose();
     super.dispose();
@@ -103,10 +111,15 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       if (!v) {
         _rsi = false;
         _macd = false;
+        _scalp = false;
+        _advice = null;
         if (!_tfsSimple.contains(_tf)) _tf = '15m';
       }
     });
-    if (!v) _poll();
+    if (!v) {
+      if (_draft.tp != null) _draft.setTp(null);
+      _poll();
+    }
     try {
       final p = await SharedPreferences.getInstance();
       await p.setBool(_prefAdv, v);
@@ -124,6 +137,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
     setState(() {
       if (pr.ok) {
         _tick = PriceTick((pr.data!['price'] as num).toDouble(), '${pr.data!['source']}', (pr.data!['ts'] as num).toInt());
+        _draft.livePrice = _tick!.price;
       }
       if (kl.ok) {
         _candles = parseCandles(kl.data!['candles']);
@@ -131,7 +145,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       }
       _feedBad = !pr.ok;
     });
-    if (_tab.index == 1 || _tab.index == 3) _loadPositions();
+    if (_tab.index == 1 || _tab.index == 3 || (_scalp && _pos.isNotEmpty)) _loadPositions();
   }
 
   Future<void> _loadPositions() async {
@@ -160,7 +174,9 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
   }
 
   void _pick(String sym, String tf) {
+    if (sym != _sym) _draft.clearLines();
     setState(() {
+      _advice = null;
       _sym = sym;
       _tf = tf;
       _candles = <Candle>[];
@@ -315,6 +331,13 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
             ),
           const SizedBox(height: 10),
           Wrap(spacing: 8, children: [for (final t in tfs) _chip(t, _tf == t, () => _pick(_sym, t))]),
+          if (_adv) ...[
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, children: [
+              _chip(TT.t('mode_normal'), !_scalp, () => _setScalp(false)),
+              _chip('⚡ ${TT.t('mode_scalp')}', _scalp, () => _setScalp(true)),
+            ]),
+          ],
           const SizedBox(height: 6),
           Wrap(spacing: 8, children: [
             _chip(TT.t('candles'), !_line, () => setState(() => _line = false)),
@@ -340,23 +363,168 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
                 showRsi: _adv && _rsi,
                 showMacd: _adv && _macd,
                 lines: lines,
+                draft: _scalp ? null : _draft,
               ),
             ),
           ),
+          if (!_scalp) ...[
+            const SizedBox(height: 8),
+            _lineBar(),
+          ],
+          if (_adv) ...[
+            const SizedBox(height: 12),
+            _botCard(),
+          ],
           const SizedBox(height: 14),
-          TradeOrderPanel(
-            sym: _sym,
-            price: price,
-            feedOk: _feedOk,
-            advanced: _adv,
-            balance: _wallet?.balance,
-            onPlaced: () {
-              _loadPositions();
-              _tab.animateTo(1);
-            },
-          ),
+          if (_scalp)
+            TradeScalpPanel(
+              sym: _sym,
+              price: price,
+              feedOk: _feedOk,
+              balance: _wallet?.balance,
+              positions: _pos,
+              marks: _marks,
+              history: _hist,
+              onChanged: () {
+                _loadPositions();
+                _loadHistory();
+              },
+              onClose: (p) async {
+                await _close(p);
+                _loadHistory();
+              },
+            )
+          else
+            TradeOrderPanel(
+              sym: _sym,
+              price: price,
+              feedOk: _feedOk,
+              advanced: _adv,
+              balance: _wallet?.balance,
+              draft: _draft,
+              onPlaced: () {
+                _loadPositions();
+                _tab.animateTo(1);
+              },
+            ),
           const SizedBox(height: 10),
           Text(TT.t('disclaimer'), textAlign: TextAlign.center, style: const TextStyle(color: gMuted, fontSize: 11)),
+        ],
+      ),
+    );
+  }
+
+  void _setScalp(bool v) {
+    setState(() {
+      _scalp = v;
+      _advice = null;
+    });
+    if (v) {
+      if (_tf != '1m' && _tf != '5m') _pick(_sym, '1m');
+      _loadHistory();
+      _loadPositions();
+    }
+  }
+
+  void _toggleSl() {
+    if (_draft.sl != null) {
+      _draft.setSl(null);
+      return;
+    }
+    final e = _draft.entry;
+    if (e == null) {
+      gToast(context, TT.err('feed_down'));
+      return;
+    }
+    _draft.setSl(_draft.clampSl(_draft.defaultSl(e)));
+  }
+
+  void _toggleTp() {
+    if (_draft.tp != null) {
+      _draft.setTp(null);
+      return;
+    }
+    final e = _draft.entry;
+    if (e == null) {
+      gToast(context, TT.err('feed_down'));
+      return;
+    }
+    _draft.setTp(_draft.clampTp(_draft.defaultTp(e)));
+  }
+
+  Widget _lineBar() {
+    return AnimatedBuilder(
+      animation: _draft,
+      builder: (context, _) {
+        final hasSl = _draft.sl != null;
+        final hasTp = _draft.tp != null;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              _chip('🔴 ${TT.t('sl_line')}', hasSl, _toggleSl),
+              if (_adv) _chip('🟢 ${TT.t('tp_line')}', hasTp, _toggleTp),
+              if (hasSl || hasTp) _chip(_draft.locked ? '✏️ ${TT.t('edit_lines')}' : '✓ ${TT.t('confirm_lines')}', _draft.locked, () => _draft.setLocked(!_draft.locked)),
+            ]),
+            if ((hasSl || hasTp) && !_draft.locked)
+              Padding(padding: const EdgeInsets.only(top: 4), child: Text(TT.t('drag_hint'), style: const TextStyle(color: gMuted, fontSize: 11.5))),
+          ],
+        );
+      },
+    );
+  }
+
+  void _runBot() {
+    final a = analyzeCandles(_candles, scalp: _scalp);
+    if (a == null) {
+      gToast(context, TT.t('bot_need'));
+      return;
+    }
+    setState(() => _advice = a);
+  }
+
+  Widget _botCard() {
+    final a = _advice;
+    final sideTxt = a == null ? '' : (a.side == null ? TT.t('bot_wait') : (a.side == 'long' ? TT.t('bot_long') : TT.t('bot_short')));
+    final sideCol = a?.side == 'long' ? gTeal : (a?.side == 'short' ? _red : gMuted);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: gPanel, borderRadius: BorderRadius.circular(16), border: Border.all(color: gLine)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Text('🤖 ${TT.t('bot_title')}', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 15)),
+            const Spacer(),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: const Color(0xff1a1300), visualDensity: VisualDensity.compact),
+              onPressed: _runBot,
+              child: Text(TT.t('bot_run'), style: const TextStyle(fontWeight: FontWeight.w900)),
+            ),
+          ]),
+          if (a == null)
+            Padding(padding: const EdgeInsets.only(top: 6), child: Text(TT.t('bot_hint'), style: const TextStyle(color: gMuted, fontSize: 12, height: 1.6))),
+          if (a != null) ...[
+            const SizedBox(height: 8),
+            Text('$sideTxt  ·  ${a.confidence}%', style: TextStyle(color: sideCol, fontWeight: FontWeight.w900, fontSize: 16)),
+            const SizedBox(height: 4),
+            for (final r in a.reasons) Text('• $r', style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.7)),
+            if (a.side != null) ...[
+              const SizedBox(height: 6),
+              Text('SL ${fmtPrice(a.sl)}  ·  TP ${fmtPrice(a.tp)}  ·  R:R 1:${a.rr.toStringAsFixed(1)}', style: const TextStyle(color: gMuted, fontSize: 12.5)),
+              if (!_scalp)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(side: const BorderSide(color: gGold), foregroundColor: gGold),
+                    onPressed: () => _draft.apply(a.side!, a.sl, a.tp),
+                    child: Text(TT.t('bot_apply')),
+                  ),
+                ),
+            ],
+            const SizedBox(height: 6),
+            Text(TT.t('bot_note'), style: const TextStyle(color: gMuted, fontSize: 11)),
+          ],
         ],
       ),
     );
