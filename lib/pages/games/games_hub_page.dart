@@ -35,6 +35,7 @@ import 'pantomime_page.dart';
 import 'radio_page.dart';
 import 'tv_cast_card.dart';
 import 'vehicle_icons.dart';
+import '../trade/trade_entry_cards.dart';
 
 /// صفحه‌ی «بازی و سرگرمی»: کیف سکه و سطح، جایزه‌ی روزانه، هدف‌ها، انتخاب بازی و حالت.
 class GamesHubPage extends StatefulWidget {
@@ -876,6 +877,7 @@ class _GamesHubPageState extends State<GamesHubPage> {
                 const SizedBox(height: 12),
                 const InviteEntryCard(),
                 const SizedBox(height: 12),
+                const TradeEntryCards(),
                 _goalsCard(),
                 const SizedBox(height: 12),
                 const TvCastCard(),
