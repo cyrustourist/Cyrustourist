@@ -3147,16 +3147,17 @@ class _LudoPodium extends StatefulWidget {
 }
 
 class _LudoPodiumState extends State<_LudoPodium> {
+  // ADMIN 90: برنده (یا بازی چندنفره‌ی هم‌گوشی) آتش‌بازی + آهنگ شادی + بارش سکه می‌بیند؛ بقیه فقط یک فانفار کوتاه
+  bool get _iWon => widget.meIndex < 0 || (widget.order.isNotEmpty && widget.order.first == widget.meIndex);
+
   @override
   void initState() {
     super.initState();
-    // آهنگ شادی پیروزی
-    Future<void>.delayed(const Duration(milliseconds: 900), () {
-      if (mounted) GameFx.win();
-    });
-    Future<void>.delayed(const Duration(milliseconds: 1900), () {
-      if (mounted) GameFx.win();
-    });
+    if (!_iWon) {
+      Future<void>.delayed(const Duration(milliseconds: 900), () {
+        if (mounted) GameFx.win();
+      });
+    }
   }
 
   Widget _avatar(int k, double s) {
@@ -3216,6 +3217,7 @@ class _LudoPodiumState extends State<_LudoPodium> {
       children: [
         Positioned.fill(child: Container(color: const Color(0xb3050b24))),
         const Positioned.fill(child: IgnorePointer(child: _LudoConfetti())),
+        if (_iWon) const Positioned.fill(child: IgnorePointer(child: LudoVictoryFx())),
         Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(18),
@@ -3458,6 +3460,52 @@ class _LudoPageState extends State<LudoPage> {
   Timer? _tm;
   String _tk = '';
 
+  // جان‌ها (بازی با ربات): بازیکن ۳ جان دارد؛ هر بار تمام‌شدن مهلت نوبت یک جان کم می‌شود و با تمام‌شدن جان‌ها از بازی بیرون می‌رود
+  static const int _maxLives = 3;
+  late List<int> lives = List<int>.filled(seats.length, _maxLives);
+  int _lifeLeft = -1;
+  bool _outWarn = false;
+  Timer? _lifeTm;
+
+  void _flashLife(int left) {
+    GameFx.hit();
+    _lifeTm?.cancel();
+    setState(() => _lifeLeft = left);
+    _lifeTm = Timer(const Duration(milliseconds: 3600), () {
+      if (mounted) setState(() => _lifeLeft = -1);
+    });
+  }
+
+  int _progress(int pl) => toks[pl].fold<int>(0, (a, b) => a + b);
+
+  /// یک جان کم می‌شود. true = جان‌ها تمام شد، بازیکن بیرون رفت و بازی تمام شد.
+  bool _loseLifeLocal() {
+    if (!isBot || finished || lives.isEmpty) return false;
+    final left = max(0, lives[0] - 1);
+    setState(() => lives[0] = left);
+    if (left > 0) {
+      _flashLife(left);
+      return false;
+    }
+    _gen++;
+    final rest = <int>[for (var k = 1; k < seats.length; k++) k]..sort((a, b) => _progress(b).compareTo(_progress(a)));
+    order
+      ..clear()
+      ..addAll(rest)
+      ..add(0);
+    GameFx.hit();
+    setState(() {
+      winner = order.first;
+      busy = false;
+      awaiting = false;
+      movable = <int>[];
+      _outWarn = true;
+      _lifeLeft = -1;
+    });
+    _finish();
+    return true;
+  }
+
   bool get isBot => widget.mode == DiceMode.bot;
   bool get finished => winner >= 0;
   late final List<List<String>> _bots = isBot ? _pickBots(seats.length - 1, _rnd) : <List<String>>[];
@@ -3479,6 +3527,7 @@ class _LudoPageState extends State<LudoPage> {
   @override
   void dispose() {
     _tm?.cancel();
+    _lifeTm?.cancel();
     super.dispose();
   }
 
@@ -3495,6 +3544,7 @@ class _LudoPageState extends State<LudoPage> {
     setState(() => _tl--);
     if (_tl <= 0) {
       _tl = 30;
+      if (isBot && turn == 0 && _loseLifeLocal()) return;
       if (awaiting) {
         final i = _Ludo.botPick(toks, seats, turn, pendingRoll, BotLevel.easy, _rnd);
         _onTokenTap(turn, i);
@@ -3566,6 +3616,9 @@ class _LudoPageState extends State<LudoPage> {
       resultReady = false;
       order.clear();
       _tl = 30;
+      lives = List<int>.filled(seats.length, _maxLives);
+      _lifeLeft = -1;
+      _outWarn = false;
     });
   }
 
@@ -3680,25 +3733,18 @@ class _LudoPageState extends State<LudoPage> {
     await Future<void>.delayed(const Duration(milliseconds: 650));
     if (!mounted || gen != _gen) return;
     if (_home(who) == 4) {
+      // ADMIN 90: بازی با اولین برنده تمام می‌شود؛ بقیه به ترتیب پیشرفت رتبه می‌گیرند
       order.add(who);
-      final alive = <int>[for (var k = 0; k < seats.length; k++) if (!_Ludo.done(toks, k)) k];
+      final rest = <int>[for (var k = 0; k < seats.length; k++) if (!order.contains(k)) k]..sort((a, b) => _progress(b).compareTo(_progress(a)));
+      order.addAll(rest);
       GameFx.win();
-      if (alive.length <= 1) {
-        if (alive.length == 1) order.add(alive.first);
-        setState(() {
-          winner = order.first;
-          busy = false;
-        });
-        _finish();
-        return;
-      }
       setState(() {
-        turn = _Ludo.nextTurn(toks, who);
-        yardTries = 0;
+        winner = order.first;
         busy = false;
-        msg = '🏁 ${names[who]} · ${GameT.fa ? 'رتبه ${order.length}' : 'rank ${order.length}'}';
+        awaiting = false;
+        movable = <int>[];
       });
-      _maybeBot(gen);
+      _finish();
       return;
     }
     final extra = r == 6 || cap > 0 || toks[who][i] == 57;
@@ -3784,6 +3830,7 @@ class _LudoPageState extends State<LudoPage> {
             mine: humanTurn,
             avatars: avatars,
             meIndex: isBot ? 0 : -1,
+            lives: isBot ? lives : const <int>[],
             board: _buildLudoBoard(
               w: w,
               h: h,
@@ -3801,17 +3848,25 @@ class _LudoPageState extends State<LudoPage> {
             ),
           ),
           overlay: finished
-              ? _LudoPodium(
-                  order: order.isEmpty ? <int>[winner] : order,
-                  names: n,
-                  colors: <Color>[for (final s in seats) _ludoSeatColors[s]],
-                  avatars: avatars,
-                  meIndex: isBot ? 0 : -1,
-                  gained: gained,
-                  onAgain: _restart,
-                  onBack: () => Navigator.of(context).pop(),
+              ? Stack(
+                  fit: StackFit.expand,
+                  children: <Widget>[
+                    Positioned.fill(
+                      child: _LudoPodium(
+                        order: order.isEmpty ? <int>[winner] : order,
+                        names: n,
+                        colors: <Color>[for (final s in seats) _ludoSeatColors[s]],
+                        avatars: avatars,
+                        meIndex: isBot ? 0 : -1,
+                        gained: gained,
+                        onAgain: _restart,
+                        onBack: () => Navigator.of(context).pop(),
+                      ),
+                    ),
+                    if (_outWarn) LudoOutBanner(stake: 0, onClose: () => setState(() => _outWarn = false)),
+                  ],
                 )
-              : null,
+              : (_lifeLeft >= 0 ? LudoLifeAlert(left: _lifeLeft) : null),
         ),
       ),
     ),
@@ -4104,6 +4159,8 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   final List<int> outOrder = <int>[]; // اخراج‌شده‌ها به ترتیب خروج
   final Map<int, int> _dropAt = <int, int>{};
   bool _outBannerClosed = false;
+  int _lifeLeft = -1; // هشدار از دست رفتن جان (۳٫۶ ثانیه نمایش)
+  Timer? _lifeTm;
   // بلیت تاس: میزبان با هر تاسِ پذیرفته‌شده بلیت را بالا می‌برد؛ کلیک تکراری یا کهنهٔ مهمان رد می‌شود
   int _rollTicket = 0; // میزبان
   int _rollTk = 0; // مهمان: آخرین بلیتی که دیده
@@ -4176,6 +4233,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     LudoPrefs.name.removeListener(_profChanged);
     LudoPrefs.avatar.removeListener(_profChanged);
     _clock?.cancel();
+    _lifeTm?.cancel();
     if (stage == 'join' && joined && code.isNotEmpty) {
       _send(<String, dynamic>{'g': 'lu_leave', 'to': hostUid, 'code': code});
     }
@@ -4594,6 +4652,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       _afterElimination(pl);
       return;
     }
+    _noteLife(pl);
     if (ph == 'roll') {
       _hostRoll(pl);
     } else if (ph == 'pick') {
@@ -4805,6 +4864,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     if (!l.contains(_mesh.myUid)) return;
     final prevMsg = msgKey;
     final prevSeq = seq;
+    final prevLife = (me >= 0 && me < lives.length) ? lives[me] : -1;
     if (widget.online) _ow?.quiet();
     setState(() {
       seq = sq;
@@ -4853,6 +4913,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         GameFx.move();
       }
     }
+    if (prevLife > 0 && me >= 0 && me < lives.length && lives[me] > 0 && lives[me] < prevLife) _flashLife(lives[me]);
     if (winner >= 0) {
       GameFx.win();
       _report();
@@ -4909,7 +4970,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     msgKey = '';
     winner = -1;
     order.clear();
-    lives = widget.online ? List<int>.filled(ids.length, _maxLives) : <int>[];
+    lives = List<int>.filled(ids.length, _maxLives);
     outOrder.clear();
     _dropAt.clear();
     _outBannerClosed = false;
@@ -5017,12 +5078,27 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
 
   /// میزبان: یک جان کم می‌شود. true = جان‌ها تمام شد و بازیکن از بازی بیرون رفت (مهره‌هایش برداشته می‌شود).
   bool _loseLife(int pl) {
-    if (!widget.online || !_humanSeat(pl) || _isOut(pl) || pl >= lives.length || winner >= 0) return false;
+    if (!_humanSeat(pl) || _isOut(pl) || pl >= lives.length || winner >= 0) return false;
     lives[pl] = max(0, lives[pl] - 1);
     if (lives[pl] > 0) return false;
     outOrder.add(pl);
     toks[pl] = <int>[0, 0, 0, 0];
     return true;
+  }
+
+  /// هشدار برای خودِ بازیکن وقتی یک جانش کم شد.
+  void _noteLife(int pl) {
+    if (pl != me || pl < 0 || pl >= lives.length) return;
+    _flashLife(lives[pl]);
+  }
+
+  void _flashLife(int left) {
+    GameFx.hit();
+    _lifeTm?.cancel();
+    setState(() => _lifeLeft = left);
+    _lifeTm = Timer(const Duration(milliseconds: 3600), () {
+      if (mounted) setState(() => _lifeLeft = -1);
+    });
   }
 
   void _finishAll(List<int> alive) {
@@ -5061,7 +5137,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   void _maybeAuto() {
     if (!isHost || stage != 'play' || winner >= 0 || busy || ph != 'roll' || turn >= ids.length) return;
     if (!_gone(turn)) return;
-    if (widget.online && _humanSeat(turn)) {
+    if (_humanSeat(turn)) {
       // بازیکن واقعیِ قطع‌شده: هر ۹ ثانیه یک جان کم می‌شود
       final now = DateTime.now().millisecondsSinceEpoch;
       if (now - (_dropAt[turn] ?? 0) > 9000) {
@@ -5071,6 +5147,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
           _afterElimination(pl0);
           return;
         }
+        _noteLife(pl0);
         _push();
       }
     }
@@ -5168,20 +5245,12 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     await Future<void>.delayed(const Duration(milliseconds: 650));
     if (!mounted || gen != _gen) return;
     if (toks[who].every((p) => p == 57)) {
+      // ADMIN 90: بازی با اولین برنده تمام می‌شود؛ بقیه به ترتیب پیشرفت و در آخر اخراجی‌ها رتبه می‌گیرند
       order.add(who);
-      final alive = _alive();
+      int prog(int k) => toks[k].fold<int>(0, (a, b) => a + b);
+      final alive = _alive()..sort((a, b) => prog(b).compareTo(prog(a)));
       GameFx.win();
-      if (alive.length <= 1) {
-        _finishAll(alive);
-        return;
-      }
-      turn = _nextTurn(who);
-      yardTries = 0;
-      ph = 'roll';
-      msgKey = '';
-      busy = false;
-      _push();
-      _maybeAuto();
+      _finishAll(alive);
       return;
     }
     final extra = r == 6 || cap > 0 || toks[who][i] == 57;
@@ -5478,12 +5547,12 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         mine: turn == me,
         meIndex: me,
         avatars: avs,
-        lives: widget.online ? lives : const <int>[],
+        lives: lives,
         out: outOrder,
         onMyPieces: () => _showPieceShop(context),
         board: _buildLudoBoard(w: w, h: h, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0, meIndex: me, hide: outOrder),
       ),
-      overlay: winner < 0 && widget.online && me >= 0 && outOrder.contains(me) && !_outBannerClosed
+      overlay: winner < 0 && me >= 0 && outOrder.contains(me) && !_outBannerClosed
           ? LudoOutBanner(stake: (_ow?.stake ?? 0) > 0 ? _ow!.stake : _stake, onClose: () => setState(() => _outBannerClosed = true))
           : winner < 0 && widget.online && me >= 0 && order.contains(me) && !_bannerClosed
           ? Stack(
@@ -5515,7 +5584,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
                 ),
               ),
             )
-          : null,
+          : (_lifeLeft >= 0 ? LudoLifeAlert(left: _lifeLeft) : null),
     );
   }
 
