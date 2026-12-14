@@ -333,3 +333,54 @@ class LudoResultCard extends StatelessWidget {
     );
   }
 }
+
+/// بازیکنی که سه جانش تمام شده: پیام خروج از بازی (بازی برای بقیه ادامه دارد).
+class LudoOutBanner extends StatelessWidget {
+  const LudoOutBanner({super.key, required this.stake, required this.onClose});
+  final int stake;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final fa = GameT.fa;
+    return SafeArea(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+          child: GestureDetector(
+            onTap: onClose,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 420),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xff5a1620), Color(0xff2a0a10)]),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xffff5a5f), width: 2.5),
+                boxShadow: const <BoxShadow>[BoxShadow(color: Color(0xaa000000), blurRadius: 18, offset: Offset(0, 6))],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [for (var i = 0; i < 3; i++) const Padding(padding: EdgeInsets.symmetric(horizontal: 3), child: Icon(Icons.favorite_border_rounded, color: Color(0x99ffffff), size: 28))]),
+                  const SizedBox(height: 6),
+                  Text(
+                    fa ? 'سه جان شما تمام شد و از بازی خارج شدید' : 'You lost all 3 lives and are out of the game',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15.5, height: 1.7),
+                  ),
+                  if (stake > 0)
+                    Text(
+                      fa ? '🪙 ${ludoFmt(stake)} سکهٔ ورودی شما به استخر نقدینگی رفت' : '🪙 Your ${ludoFmt(stake)} entry coins went to the liquidity pool',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.7),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
