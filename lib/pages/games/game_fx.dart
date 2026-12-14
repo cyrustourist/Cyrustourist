@@ -59,6 +59,7 @@ class GameFx {
     <String>['fireworks', 'آتش‌بازی'],
     <String>['trumpet', 'شیپور پیروزی'],
     <String>['chime', 'زنگ شادی'],
+    <String>['joy', 'آهنگ شادی'],
     <String>['off', 'بدون صدا'],
   ];
 
@@ -131,6 +132,21 @@ class GameFx {
     if (winSound != 'off') _go(_wav('win:$winSound'));
     HapticFeedback.vibrate();
     Future<void>.delayed(const Duration(milliseconds: 220), HapticFeedback.heavyImpact);
+  }
+
+  /// آهنگ شادیِ برنده (فقط وقتی صدای برد خاموش نباشد)
+  static void joy() {
+    if (!on || winSound == 'off') return;
+    _go(_wav('win:joy'));
+    HapticFeedback.vibrate();
+    Future<void>.delayed(const Duration(milliseconds: 220), HapticFeedback.heavyImpact);
+  }
+
+  /// صدای ترکیدن آتش‌بازی
+  static void boom() {
+    if (!on || winSound == 'off') return;
+    _go(_wav('fx:boom'));
+    HapticFeedback.mediumImpact();
   }
 
   // ------------------------------------------------------------------ پخش
@@ -273,6 +289,32 @@ class GameFx {
         for (var i = 0; i < n.length; i++) {
           tone(i * .12, i == n.length - 1 ? .5 : .2, n[i], .45);
           tone(i * .12, i == n.length - 1 ? .5 : .2, n[i] * 2, .12);
+        }
+        break;
+      case 'win:joy':
+        // آهنگ شادی (ملودی عمومی «سرود شادی»)
+        const jm = <double>[659, 659, 698, 784, 784, 698, 659, 587, 523, 523, 587, 659, 659, 587, 587, 659, 659, 698, 784, 784, 698, 659, 587, 523, 523, 587, 659, 587, 523, 523];
+        const jd = <double>[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5, .5, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1.5, .5, 2];
+        var jt = 0.0;
+        for (var i = 0; i < jm.length; i++) {
+          final d = jd[i] * .2;
+          tone(jt, d * 1.05, jm[i], .42);
+          tone(jt, d * 1.05, jm[i] * 2, .12);
+          if (i % 4 == 0) tone(jt, d * 3.6, jm[i] / 2, .2);
+          jt += d;
+        }
+        tone(jt, .9, 1047, .35);
+        tone(jt, .9, 784, .25);
+        tone(jt, .9, 523, .25);
+        for (var i = 0; i < 60; i++) {
+          noise(jt - .2 + i * .035 + r.nextDouble() * .02, .02 + r.nextDouble() * .02, .22 + r.nextDouble() * .3, .9);
+        }
+        break;
+      case 'fx:boom':
+        noise(0, .4, .75, .12);
+        tone(0, .35, 170, .5, f2: 45);
+        for (var i = 0; i < 14; i++) {
+          noise(.12 + i * .045 + r.nextDouble() * .03, .02, .2 + r.nextDouble() * .25, .9);
         }
         break;
       case 'win:applause':
