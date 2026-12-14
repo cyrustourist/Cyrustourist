@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../groups/group_ui.dart';
 import 'trade_api.dart';
+import 'trade_draft.dart';
 import 'trade_models.dart';
 import 'trade_texts.dart';
 
@@ -22,6 +23,7 @@ class TradeOrderPanel extends StatefulWidget {
     required this.advanced,
     required this.balance,
     required this.onPlaced,
+    required this.draft,
   });
 
   final String sym;
@@ -29,6 +31,7 @@ class TradeOrderPanel extends StatefulWidget {
   final bool feedOk, advanced;
   final double? balance;
   final VoidCallback onPlaced;
+  final TradeDraft draft;
 
   @override
   State<TradeOrderPanel> createState() => _TradeOrderPanelState();
@@ -46,7 +49,42 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    widget.draft.margin = double.tryParse(_margin.text) ?? 0;
+    widget.draft.addListener(_sync);
+  }
+
+  /// نمودار (کشیدن خط) یا همیار چیزی را در پیش‌نویس عوض کرده؛ فیلدها را هماهنگ کن.
+  void _sync() {
+    if (!mounted) return;
+    final d = widget.draft;
+    if (_side != d.side) {
+      _side = d.side;
+      _cid = null;
+    }
+    _syncText(_sl, d.sl);
+    _syncText(_tp, d.tp);
+    setState(() {});
+  }
+
+  bool _syncText(TextEditingController c, double? v) {
+    final cur = double.tryParse(c.text);
+    if (v == null) {
+      if (cur == null) return false;
+      c.text = '';
+      _cid = null;
+      return true;
+    }
+    if (cur != null && (cur - v).abs() < 1e-9) return false;
+    c.text = fmtPrice(v).replaceAll(',', '');
+    _cid = null;
+    return true;
+  }
+
+  @override
   void dispose() {
+    widget.draft.removeListener(_sync);
     _margin.dispose();
     _sl.dispose();
     _tp.dispose();
@@ -67,16 +105,23 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
     final p = _entry;
     if (p == null) return;
     final v = _side == 'long' ? p * 0.98 : p * 1.02;
-    _sl.text = fmtPrice(v).replaceAll(',', '');
+    final c = widget.draft.clampSl(v);
+    _sl.text = fmtPrice(c).replaceAll(',', '');
     _touch();
+    widget.draft.setSl(c);
   }
 
   Future<void> _submit() async {
-    final margin = double.tryParse(_margin.text) ?? 0;
+    final margin = (double.tryParse(_margin.text) ?? 0).roundToDouble();
     final sl = double.tryParse(_sl.text);
     final tp = _tp.text.trim().isEmpty ? null : double.tryParse(_tp.text);
     if (margin < _minMargin) {
       gToast(context, TT.err('min_margin'));
+      return;
+    }
+    final bal0 = widget.balance;
+    if (bal0 != null && margin > bal0) {
+      gToast(context, TT.err('no_coins'));
       return;
     }
     if (sl == null) {
@@ -86,6 +131,18 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
     final entry = _entry;
     if (entry == null) {
       gToast(context, TT.err('feed_down'));
+      return;
+    }
+    if (sl > 0) {
+      final lq = _liq(entry);
+      final slOk = _side == 'long' ? (sl < entry && sl > lq) : (sl > entry && sl < lq);
+      if (!slOk) {
+        gToast(context, TT.err('sl_side'));
+        return;
+      }
+    }
+    if (tp != null && (_side == 'long' ? tp <= entry : tp >= entry)) {
+      gToast(context, TT.err('tp_side'));
       return;
     }
     final ok = await showDialog<bool>(
@@ -100,6 +157,7 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
             '${TT.t('margin')}: ${fmtNum(margin, 0)}\n'
             '${TT.t('entry')}: ${fmtPrice(entry)}\n'
             '${TT.t('sl')}: ${fmtPrice(sl)}\n'
+            '${tp == null ? '' : '${TT.t('tp')}: ${fmtPrice(tp)}\n'}'
             '${TT.t('liq')}: ${fmtPrice(_liq(entry))}',
             style: const TextStyle(color: Colors.white, height: 1.8),
           ),
@@ -128,6 +186,7 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
     setState(() => _busy = false);
     if (r.ok) {
       _cid = null;
+      widget.draft.clearLines();
       gToast(context, '✅ ${TT.t('placed')}');
       widget.onPlaced();
     } else {
@@ -142,6 +201,7 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
     final maxLev = widget.advanced ? 10 : 4;
     final levs = <int>[for (final l in const <int>[2, 4, 8, 10]) if (l <= maxLev) l];
     if (!levs.contains(_lev)) _lev = levs.last;
+    widget.draft.lev = _lev;
     final margin = double.tryParse(_margin.text) ?? 0;
     final entry = _entry;
     final sl = double.tryParse(_sl.text);
@@ -189,23 +249,24 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
           const SizedBox(height: 12),
           Text(TT.t('lev'), style: const TextStyle(color: gMuted, fontSize: 12)),
           const SizedBox(height: 6),
-          Wrap(spacing: 8, children: [for (final l in levs) _chip('x$l', _lev == l, () => _touch(() => _lev = l))]),
+          Wrap(spacing: 8, children: [for (final l in levs) _chip('x$l', _lev == l, () { _touch(() => _lev = l); widget.draft.setLev(l); })]),
           if (!widget.advanced) Padding(padding: const EdgeInsets.only(top: 4), child: Text(TT.t('lev_note'), style: const TextStyle(color: gMuted, fontSize: 11))),
           if (widget.advanced) ...[
             const SizedBox(height: 12),
             Text(TT.t('otype'), style: const TextStyle(color: gMuted, fontSize: 12)),
             const SizedBox(height: 6),
             Wrap(spacing: 8, children: [
-              _chip(TT.t('market'), _type == 'market', () => _touch(() => _type = 'market')),
-              _chip(TT.t('limit'), _type == 'limit', () => _touch(() => _type = 'limit')),
+              _chip(TT.t('market'), _type == 'market', () { _touch(() => _type = 'market'); widget.draft.setLimit(null); }),
+              _chip(TT.t('limit'), _type == 'limit', () { _touch(() => _type = 'limit'); widget.draft.setLimit(double.tryParse(_limit.text)); }),
             ]),
-            if (_type == 'limit') _field(_limit, TT.t('limit_price')),
+            if (_type == 'limit') _field(_limit, TT.t('limit_price'), onChanged: (v) => widget.draft.setLimit(double.tryParse(v))),
           ],
-          _field(_margin, '${TT.t('margin')} · ${TT.t('min_margin')} 250'),
-          Wrap(spacing: 8, children: [for (final v in const <String>['250', '1000', '5000']) _chip(v, false, () { _margin.text = v; _touch(); })]),
-          _field(_sl, TT.t('sl'), suffix: TextButton(onPressed: _autoSl, child: Text(TT.t('sl2'), style: const TextStyle(color: gGold, fontSize: 12)))),
-          if (widget.advanced) _field(_tp, TT.t('tp')),
+          _field(_margin, '${TT.t('margin')} · ${TT.t('min_margin')} 250', onChanged: (v) => widget.draft.margin = double.tryParse(v) ?? 0),
+          Wrap(spacing: 8, children: [for (final v in const <String>['250', '1000', '5000']) _chip(v, false, () { _margin.text = v; _touch(); widget.draft.setMargin(double.parse(v)); })]),
+          _field(_sl, TT.t('sl'), onChanged: (v) => widget.draft.sl = double.tryParse(v), suffix: TextButton(onPressed: _autoSl, child: Text(TT.t('sl2'), style: const TextStyle(color: gGold, fontSize: 12)))),
+          if (widget.advanced) _field(_tp, TT.t('tp'), onChanged: (v) => widget.draft.tp = double.tryParse(v)),
           if (preview != null) preview,
+          if (entry != null && entry > 0 && margin > 0) _lineTable(),
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
@@ -223,11 +284,62 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
     );
   }
 
+  Widget _lineTable() {
+    final d = widget.draft;
+    final slV = double.tryParse(_sl.text);
+    final tpV = _tp.text.trim().isEmpty ? null : double.tryParse(_tp.text);
+    if (slV == null && tpV == null) return const SizedBox.shrink();
+    d.margin = double.tryParse(_margin.text) ?? 0;
+    final rows = <Widget>[];
+    Widget row(String name, Color c, double price) {
+      final r = d.resultAt(price);
+      if (r == null) return const SizedBox.shrink();
+      final good = r.net >= 0;
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            SizedBox(width: 34, child: Text(name, style: TextStyle(color: c, fontWeight: FontWeight.w900, fontSize: 13))),
+            Expanded(child: Text('${fmtPrice(price)}  (${r.move >= 0 ? '+' : ''}${r.move.toStringAsFixed(2)}%)', style: const TextStyle(color: Colors.white, fontSize: 12.5))),
+            Text('${good ? '+' : ''}${fmtNum(r.net, 0)}  (${r.pctOfMargin.toStringAsFixed(0)}%)', style: TextStyle(color: good ? gTeal : _red, fontWeight: FontWeight.w900, fontSize: 12.5)),
+          ],
+        ),
+      );
+    }
+
+    if (slV != null) rows.add(row('SL', _red, slV));
+    if (tpV != null) rows.add(row('TP', gTeal, tpV));
+    final e = d.entry;
+    if (slV != null && tpV != null && e != null && (e - slV).abs() > 0) {
+      final rr = (tpV - e).abs() / (e - slV).abs();
+      rows.add(Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(TT.t('rr'), style: const TextStyle(color: gMuted, fontSize: 12.5)),
+          Text('1 : ${rr.toStringAsFixed(2)}', style: TextStyle(color: rr >= 1.5 ? gTeal : (rr < 1 ? _red : Colors.white), fontWeight: FontWeight.w900, fontSize: 13)),
+        ]),
+      ));
+    }
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: gBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: d.locked ? gGold : gLine, width: d.locked ? 1.6 : 1)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(d.locked ? '✓ ${TT.t('table_final')}' : TT.t('table_live'), style: TextStyle(color: d.locked ? gGold : gMuted, fontSize: 12, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          ...rows,
+        ],
+      ),
+    );
+  }
+
   Widget _sideBtn(String s, String label, Color c) {
     final on = _side == s;
     return InkWell(
       borderRadius: BorderRadius.circular(12),
-      onTap: () => _touch(() => _side = s),
+      onTap: () { _touch(() => _side = s); widget.draft.setSide(s); },
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
         alignment: Alignment.center,
@@ -252,13 +364,18 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
         showCheckmark: false,
       );
 
-  Widget _field(TextEditingController c, String label, {Widget? suffix}) => Padding(
+  Widget _field(TextEditingController c, String label, {Widget? suffix, ValueChanged<String>? onChanged}) => Padding(
         padding: const EdgeInsets.only(top: 12),
         child: TextField(
           controller: c,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-          onChanged: (_) => _touch(),
+          onChanged: (v) {
+            _touch();
+            if (onChanged != null) onChanged(v);
+            if (c == _sl || c == _tp) widget.draft.locked = false;
+            widget.draft.touch();
+          },
           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
           decoration: InputDecoration(
             labelText: label,
