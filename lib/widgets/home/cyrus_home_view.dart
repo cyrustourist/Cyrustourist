@@ -10,6 +10,7 @@ import '../../pages/groups/groups_hub_page.dart';
 import '../cyrus_ad_banner.dart';
 import '../stories/stories_bar.dart';
 import 'cyrus_home_style.dart';
+import 'bitcoin_coin_3d.dart';
 import 'games_key_icons.dart';
 
 /// ==========================================================
@@ -500,13 +501,21 @@ class _CyrusHomeViewState extends State<CyrusHomeView>
           child: Row(
             textDirection: TextDirection.ltr,
             children: [
-              // آیکون‌ها نزدیک خط وسط کلید (به‌جای لبهٔ چپ)
+              // آیکون‌ها به سمت چپ رفته‌اند تا کنار خط وسط جا برای سکه‌ی بیت‌کوین باز شود
               const Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Padding(
-                    padding: EdgeInsets.only(right: 6),
-                    child: GamesKeyIcons(),
+                child: Padding(
+                  padding: EdgeInsets.only(left: 2, right: 4),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        GamesKeyIcons(),
+                        SizedBox(width: 10),
+                        BitcoinCoin3D(size: 38),
+                      ],
+                    ),
                   ),
                 ),
               ),
