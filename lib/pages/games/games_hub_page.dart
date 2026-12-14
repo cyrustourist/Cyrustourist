@@ -714,7 +714,16 @@ class _GamesHubPageState extends State<GamesHubPage> {
                   Opacity(opacity: 0.22, child: const CyrCoin(size: 58)),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Text('${_totalCoins()}', style: const TextStyle(color: gGold, fontSize: 30, fontWeight: FontWeight.w900)),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text('${_totalCoins()}', textDirection: TextDirection.ltr, style: const TextStyle(color: gGold, fontSize: 30, fontWeight: FontWeight.w900)),
+                        const SizedBox(width: 6),
+                        const Text('CYR', textDirection: TextDirection.ltr, style: TextStyle(color: gGold, fontSize: 17, fontWeight: FontWeight.w900)),
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -737,7 +746,7 @@ class _GamesHubPageState extends State<GamesHubPage> {
             child: LinearProgressIndicator(value: _w.levelProgress, minHeight: 8, backgroundColor: gBg, color: gTeal),
           ),
           const SizedBox(height: 4),
-          Text(_w.nextXp == null ? '${_w.xp + WheelStore.instance.xp} XP' : '${_w.xp + WheelStore.instance.xp} / ${_w.nextXp} XP', style: const TextStyle(color: gMuted, fontSize: 11.5)),
+          Text(_w.nextXp == null ? '${_w.xp + WheelStore.instance.xp} XP' : '${_w.xp + WheelStore.instance.xp} / ${_w.nextXp} XP', textDirection: TextDirection.ltr, style: const TextStyle(color: gMuted, fontSize: 11.5)),
           const SizedBox(height: 12),
           Row(
             children: [
