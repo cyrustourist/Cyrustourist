@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/referral_service.dart';
 import '../games/game_api.dart';
@@ -25,7 +26,39 @@ class CyrWalletPage extends StatefulWidget {
 class _CyrWalletPageState extends State<CyrWalletPage> {
   static const double feeRate = 0.0001; // ۰٫۰۱٪ از خود CYR
   static const List<String> allSyms = <String>['BTC', 'ETH', 'TON', 'DOGE'];
-  static const Map<String, String> names = <String, String>{'BTC': 'بیت‌کوین', 'ETH': 'اتریوم', 'TON': 'تون‌کوین', 'DOGE': 'دوج‌کوین'};
+  static const Map<String, String> names = <String, String>{'BTC': 'بیت‌کوین', 'ETH': 'اتریوم', 'TON': 'گرام', 'DOGE': 'دوج‌کوین'};
+  /// نماد نمایشی (کد داخلی TON برای قیمت زنده همان می‌ماند)
+  static const Map<String, String> labels = <String, String>{'TON': 'GRAM'};
+  static String label(String s) => labels[s] ?? s;
+  /// صفحه هر ارز در CoinMarketCap
+  static const Map<String, String> cmcUrls = <String, String>{
+    'BTC': 'https://coinmarketcap.com/currencies/bitcoin/',
+    'ETH': 'https://coinmarketcap.com/currencies/ethereum/',
+    'DOGE': 'https://coinmarketcap.com/currencies/dogecoin/',
+    'TON': 'https://coinmarketcap.com/currencies/toncoin/',
+  };
+
+  Future<void> _openCmc(String s) async {
+    final u = cmcUrls[s];
+    if (u == null) return;
+    try {
+      final ok = await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+      if (!ok && mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('باز کردن لینک ممکن نشد')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('باز کردن لینک ممکن نشد')));
+    }
+  }
+
+  Widget _coinLead(String s) {
+    if (s == 'TON') return const _GramLogo(size: 42);
+    return Container(
+      width: 42,
+      height: 42,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: colors[s], shape: BoxShape.circle),
+      child: Text(s.substring(0, s.length > 3 ? 3 : s.length), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+    );
+  }
   static const Map<String, Color> colors = <String, Color>{'BTC': Color(0xfff7931a), 'ETH': Color(0xff627eea), 'TON': Color(0xff0098ea), 'DOGE': Color(0xffc2a633)};
 
   final CyrMarket m = CyrMarket.instance;
@@ -309,7 +342,7 @@ class _CyrWalletPageState extends State<CyrWalletPage> {
         Wrap(spacing: 8, children: [
           for (final s in allSyms)
             ChoiceChip(
-              label: Text(s),
+              label: Text(label(s)),
               selected: to == s,
               selectedColor: gGold,
               labelStyle: TextStyle(color: to == s ? gBg : Colors.white, fontWeight: FontWeight.w800),
@@ -318,7 +351,7 @@ class _CyrWalletPageState extends State<CyrWalletPage> {
             ),
         ]),
         const SizedBox(height: 12),
-        Text('کارمزد ۰٫۰۱٪: ${fee.toStringAsFixed(2)} CYR (از خود CYR کسر می‌شود)\nدریافت تقریبی: ${price > 0 ? out.toStringAsPrecision(6) : '—'} $to', textDirection: TextDirection.rtl, style: const TextStyle(color: Colors.white, height: 1.9)),
+        Text('کارمزد ۰٫۰۱٪: ${fee.toStringAsFixed(2)} CYR (از خود CYR کسر می‌شود)\nدریافت تقریبی: ${price > 0 ? out.toStringAsPrecision(6) : '—'} ${label(to)}', textDirection: TextDirection.rtl, style: const TextStyle(color: Colors.white, height: 1.9)),
       ]);
     }));
   }
@@ -334,7 +367,7 @@ class _CyrWalletPageState extends State<CyrWalletPage> {
             value: watch.contains(s),
             activeColor: gGold,
             checkColor: gBg,
-            title: Text('${names[s]} ($s)', style: const TextStyle(color: Colors.white)),
+            title: Text('${names[s]} (${label(s)})', style: const TextStyle(color: Colors.white)),
             onChanged: (v) {
               setS(() {});
               setState(() {
@@ -484,18 +517,15 @@ class _CyrWalletPageState extends State<CyrWalletPage> {
                     child: _row(const CyrCoin(size: 42), 'سکه CYR', CyrMarket.usd(m.cyrUsd), '$coins', CyrMarket.usd(m.usdOf(coins))),
                   ),
                   for (final s in watch)
-                    _row(
-                      Container(
-                        width: 42,
-                        height: 42,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: colors[s], shape: BoxShape.circle),
-                        child: Text(s.substring(0, s.length > 3 ? 3 : s.length), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                    InkWell(
+                      onTap: () => _openCmc(s),
+                      child: _row(
+                        _coinLead(s),
+                        names[s] ?? s,
+                        m.prices[s] == null ? '—' : CyrMarket.usd(m.prices[s]!),
+                        'نمایشی',
+                        '',
                       ),
-                      names[s] ?? s,
-                      m.prices[s] == null ? '—' : CyrMarket.usd(m.prices[s]!),
-                      'نمایشی',
-                      '',
                     ),
                 ]),
               ),
@@ -505,6 +535,27 @@ class _CyrWalletPageState extends State<CyrWalletPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// لوگوی گرام: دایره‌ی گرادیانی با حرف G و حلقه‌ی روشن
+class _GramLogo extends StatelessWidget {
+  final double size;
+  const _GramLogo({this.size = 42});
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xff19d3a2), Color(0xff0a6cff)]),
+        border: Border.all(color: Colors.white.withOpacity(0.85), width: size * 0.05),
+        boxShadow: [BoxShadow(color: const Color(0xff19d3a2).withOpacity(0.35), blurRadius: size * 0.3)],
+      ),
+      child: Text('G', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: size * 0.55, height: 1.0)),
     );
   }
 }
