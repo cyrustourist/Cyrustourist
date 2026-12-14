@@ -135,6 +135,19 @@ class TT {
     'c_stake': ['استیک سکه', 'Coin Staking'],
     'c_stake_sub': ['قفل سکه و پاداش خودکار', 'Lock coins, earn automated rewards'],
     'new': ['جدید', 'NEW'],
+    // کارت‌ها و منوی بازی سکه (صفحه‌ی بازی و سرگرمی)
+    'g_live': ['قیمت زنده سکه CYR', 'Live CYR price'],
+    'g_game': ['بازی سکه دیجیتال ترید', 'Digital Coin Trading Game'],
+    'g_game_sub': ['کیف پول، بازار زنده و آموزش', 'Wallet, live market and learning'],
+    'h_wallet': ['ولت', 'Wallet'],
+    'h_wallet_sub': ['ارسال، دریافت، سواپ دمو و استیک', 'Send, receive, demo swap and stake'],
+    'h_market': ['بازار زنده', 'Live market'],
+    'h_market_sub': ['نمودار و ترید آزمایشی با موجودی مجازی', 'Charts and demo trading with a virtual balance'],
+    'h_learn': ['آموزش', 'Learn'],
+    'h_learn_sub': ['اصطلاحات بازار ارز دیجیتال', 'Crypto market terms'],
+    'h_cmc': ['بررسی و پایش بازار زنده', 'Check the live market'],
+    'h_cmc_sub': ['باز شدن CoinMarketCap در مرورگر', 'Opens CoinMarketCap in the browser'],
+    'h_link_fail': ['باز کردن لینک ممکن نشد', 'Could not open the link'],
   };
 
   static const List<List<String>> _lessonsFa = [
