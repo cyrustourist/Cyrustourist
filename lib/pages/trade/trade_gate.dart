@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../services/account_service.dart';
-import '../../services/badge_service.dart';
 import '../groups/group_ui.dart';
 import '../profile/my_profile_page.dart';
 import 'trade_hub_page.dart';
@@ -10,19 +9,8 @@ import 'trade_texts.dart';
 /// ورود به «بازار زنده/ترید»:
 /// - اگر شناسه کاربری تأیید شده (جی‌میل یا شماره همراه) → مستقیم وارد می‌شود.
 /// - اگر تأیید نشده → هشدار «شناسه را با جی‌میل یا شماره همراه تأیید کنید» و رفتن به صفحهٔ پروفایل.
-/// - وضعیت تأیید از سرور خوانده می‌شود، نه از نام‌کاربریِ ذخیره‌شده روی گوشی؛
-///   پس روی گوشی‌هایی که پروفایل محلی خالی است ولی حساب تأیید شده، صفحهٔ پروفایل بی‌جهت باز نمی‌شود.
-/// null = ارتباط با سرور برقرار نشد.
-Future<bool?> _isVerified() async {
-  var info = await AccountService.me();
-  if (info == null) {
-    // کاربر تازه هنوز روی سرور ثبت نشده؛ یک‌بار ثبت و دوباره بررسی
-    await BadgeService.registerUser();
-    info = await AccountService.me();
-  }
-  if (info == null) return null;
-  return info.phoneVerified || info.emailVerified;
-}
+/// - فقط اگر سرور واقعاً جواب نداد پیام اتصال نشان داده می‌شود (null).
+Future<bool?> _isVerified() => AccountService.isVerified();
 
 Future<bool?> _askVerify(BuildContext context) {
   return showDialog<bool>(
