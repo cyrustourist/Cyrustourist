@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../services/account_service.dart';
 import '../groups/group_ui.dart';
+import '../profile/my_profile_page.dart';
 import 'trade_api.dart';
 import 'trade_bot.dart';
 import 'trade_chart.dart';
@@ -13,6 +15,7 @@ import 'trade_draft.dart';
 import 'cyr_coin_info_page.dart';
 import 'cyr_widgets.dart';
 import 'trade_equity.dart';
+import 'trade_feed.dart';
 import 'trade_hold_picker.dart';
 import 'trade_lessons.dart';
 import 'trade_lock_card.dart';
@@ -103,10 +106,11 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
     TradeTheme.i.addListener(_onTheme);
     TradeTheme.i.load();
     _loadPrefs();
+    _fromCache();
     _loadLock();
     _poll();
     _loadPositions();
-    _timer = Timer.periodic(const Duration(seconds: 6), (_) => _poll());
+    _timer = Timer.periodic(const Duration(seconds: 4), (_) => _poll());
   }
 
   void _onTheme() {
@@ -157,24 +161,54 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
     } catch (_) {}
   }
 
+  /// آخرین قیمت و نمودارِ ذخیره‌شده را همان لحظه نشان می‌دهد تا صفحه خالی/در حال بارگذاری نماند.
+  void _fromCache() {
+    final ck = TradeFeed.cachedCandles(_sym, _tf);
+    if (ck != null) {
+      _candles = ck.candles;
+      _source = ck.source;
+    }
+    final cp = TradeFeed.cachedPrice(_sym);
+    if (cp != null) {
+      _tick = PriceTick(cp.price, cp.source, cp.ts);
+      _draft.livePrice = cp.price;
+    }
+  }
+
+  /// قیمت و نمودار مستقیم از صرافی‌ها داخل خود اپ می‌آید (بدون ورکر)؛ فقط اگر همهٔ صرافی‌ها در
+  /// دسترس نبودند، آخرین راه، مسیر قدیمی سرور امتحان می‌شود.
   Future<void> _poll() async {
     if (!mounted || _busy) return;
     _busy = true;
     final sym = _sym, tf = _tf;
-    final pr = await TradeApi.get('/api/trade/price', <String, String>{'sym': sym});
-    final kl = await TradeApi.get('/api/trade/klines', <String, String>{'sym': sym, 'tf': tf, 'limit': '300'});
+    FeedPrice? fp;
+    FeedCandles? fk;
+    try {
+      final rs = await Future.wait<Object?>(<Future<Object?>>[TradeFeed.price(sym), TradeFeed.klines(sym, tf)]);
+      fp = rs[0] as FeedPrice?;
+      fk = rs[1] as FeedCandles?;
+    } catch (_) {}
+    if (fp == null && fk == null) {
+      final pr = await TradeApi.get('/api/trade/price', <String, String>{'sym': sym});
+      final kl = await TradeApi.get('/api/trade/klines', <String, String>{'sym': sym, 'tf': tf, 'limit': '300'});
+      if (pr.ok) fp = FeedPrice((pr.data!['price'] as num).toDouble(), '${pr.data!['source']}', (pr.data!['ts'] as num).toInt());
+      if (kl.ok) fk = FeedCandles(parseCandles(kl.data!['candles']), '${kl.data!['source']}');
+    }
+    if (fp == null && fk != null && fk.candles.isNotEmpty) {
+      fp = FeedPrice(fk.candles.last.c, fk.source, DateTime.now().millisecondsSinceEpoch);
+    }
     _busy = false;
     if (!mounted || sym != _sym || tf != _tf) return;
     setState(() {
-      if (pr.ok) {
-        _tick = PriceTick((pr.data!['price'] as num).toDouble(), '${pr.data!['source']}', (pr.data!['ts'] as num).toInt());
-        _draft.livePrice = _tick!.price;
+      if (fp != null) {
+        _tick = PriceTick(fp.price, fp.source, fp.ts);
+        _draft.livePrice = fp.price;
       }
-      if (kl.ok) {
-        _candles = parseCandles(kl.data!['candles']);
-        _source = '${kl.data!['source']}';
+      if (fk != null) {
+        _candles = fk.candles;
+        _source = fk.source;
       }
-      _feedBad = !pr.ok;
+      _feedBad = fp == null;
     });
     if (_tab.index == 1 || _tab.index == 3 || _auto || (_scalp && _pos.isNotEmpty) || _pos.any((p) => _endOf(p) > 0)) await _loadPositions();
     _autoStep();
@@ -245,6 +279,59 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       setState(() => _auto = false);
       gToast(context, TT.err(r.error));
     }
+  }
+
+  /// قبل از ثبت هر سفارش: ۱) شناسه کاربری تأییدشده (جی‌میل یا شماره همراه) ۲) فعال‌سازی با ۱۰۰۰ سکه.
+  /// دیدن بازار، نمودار و امکانات آزاد است؛ فقط ثبت سفارش این دو شرط را دارد.
+  Future<bool> _orderGate() async {
+    var verified = await AccountService.isVerified();
+    if (!mounted) return false;
+    if (verified == null) {
+      gToast(context, TT.t('e_net'));
+      return false;
+    }
+    if (verified != true) {
+      final go = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => Directionality(
+          textDirection: gDir,
+          child: AlertDialog(
+            backgroundColor: gPanel,
+            title: Text(TT.fa ? 'تأیید شناسه کاربری لازم است' : 'Verify your user ID', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
+            content: Text(
+              TT.fa
+                  ? 'برای ثبت سفارش، شناسه کاربری را با جی‌میل یا شماره همراه تأیید کنید.'
+                  : 'To place an order, verify your user ID with Gmail or your mobile number.',
+              style: const TextStyle(color: Colors.white, height: 1.8),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(TT.t('cancel'), style: const TextStyle(color: gMuted))),
+              TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(TT.fa ? 'تأیید شناسه' : 'Verify ID', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900))),
+            ],
+          ),
+        ),
+      );
+      if (go != true || !mounted) return false;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyProfilePage()));
+      if (!mounted) return false;
+      verified = await AccountService.isVerified();
+      if (!mounted) return false;
+      if (verified != true) {
+        if (verified == null) gToast(context, TT.t('e_net'));
+        return false;
+      }
+    }
+    if (_lock == null) await _loadLock();
+    if (!mounted) return false;
+    if (_lock == null) {
+      gToast(context, TT.t('e_net'));
+      return false;
+    }
+    if (!_unlocked) {
+      await _unlock(); // پنجرهٔ تأیید ۱۰۰۰ سکه و فعال‌سازی
+      if (!mounted) return false;
+    }
+    return _unlocked;
   }
 
   Future<void> _loadLock() async {
@@ -330,6 +417,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       _tf = tf;
       _candles = <Candle>[];
       _tick = null;
+      _fromCache();
     });
     _busy = false;
     _poll();
@@ -467,9 +555,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
     final price = _tick?.price;
     final chartH = (MediaQuery.of(context).size.height * TradeTheme.i.chartFactor).clamp(TradeTheme.i.chartMin, TradeTheme.i.chartMax).toDouble();
     final kb = MediaQuery.of(context).viewInsets.bottom > 60;
-    final panel = !_unlocked
-        ? _lockArea()
-        : _scalp
+    final panel = _scalp
             ? TradeScalpPanel(
                 key: _scalpKey,
                 sym: _sym,
@@ -491,6 +577,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
                 },
                 onCloseAll: _closeAll,
                 draft: _draft,
+                gate: _orderGate,
               )
             : TradeOrderPanel(
                 sym: _sym,
@@ -499,6 +586,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
                 advanced: _adv,
                 balance: _wallet?.balance,
                 draft: _draft,
+                gate: _orderGate,
                 onPlaced: () {
                   _loadPositions();
                   _tab.animateTo(1);
@@ -506,7 +594,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
               );
     // وقتی کیبورد باز است: نمودار پنهان می‌شود و قیمت و بخش ورودی بالا می‌آید تا زیر کیبورد نرود.
     // (Offstage ساختار درخت را ثابت نگه می‌دارد تا فیلدِ در حال تایپ فوکوس خود را از دست ندهد.)
-    final kbMode = kb && _unlocked;
+    final kbMode = kb;
     return RefreshIndicator(
       color: gGold,
       onRefresh: _poll,
@@ -564,7 +652,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
             ),
           const SizedBox(height: 10),
           Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tfs) _chip(t, _tf == t, () => _pick(_sym, t))]),
-          if (_adv && _unlocked) ...[
+          if (_adv) ...[
             const SizedBox(height: 6),
             Wrap(spacing: 8, runSpacing: 8, children: [
               _chip(TT.t('mode_normal'), !_scalp, () => _setScalp(false)),
@@ -603,15 +691,15 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
                 onTouch: (v) {
                   if (_chartTouch != v && mounted) setState(() => _chartTouch = v);
                 },
-                draft: !_unlocked ? null : _draft,
+                draft: _draft,
               ),
             ),
           ),
-          if (_unlocked) ...[
+          ...[
             const SizedBox(height: 8),
             _lineBar(),
           ],
-          if (_adv && _unlocked) ...[
+          if (_adv) ...[
             const SizedBox(height: 12),
             _botCard(),
           ],
@@ -625,18 +713,6 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
         ],
       ),
     );
-  }
-
-  Widget _lockArea() {
-    final l = _lock;
-    if (l == null) {
-      return Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(color: gPanel, borderRadius: BorderRadius.circular(18), border: Border.all(color: gLine)),
-        child: Center(child: TextButton(onPressed: _loadLock, child: Text(TT.t('retry'), style: const TextStyle(color: gGold)))),
-      );
-    }
-    return TradeLockCard(info: l, busy: _lockBusy, onUnlock: _unlock, onRefresh: _loadLock);
   }
 
   void _enterFull() {
@@ -719,13 +795,13 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
                       onTouch: (v) {
                         if (_chartTouch != v && mounted) setState(() => _chartTouch = v);
                       },
-                      draft: _unlocked ? _draft : null,
+                      draft: _draft,
                     ),
                   ),
                 );
               }),
             ),
-            if (_unlocked) Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: _lineBar()),
+            Padding(padding: const EdgeInsets.fromLTRB(12, 0, 12, 8), child: _lineBar()),
           ],
         ),
       ),
@@ -877,7 +953,9 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
             Switch(
               value: _auto,
               activeColor: gGold,
-              onChanged: (v) {
+              onChanged: (v) async {
+                if (v && !await _orderGate()) return;
+                if (!mounted) return;
                 setState(() {
                   _auto = v;
                   if (v) _autoCount = 0;
