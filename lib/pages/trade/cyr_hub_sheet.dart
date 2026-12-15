@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
-
 import '../groups/group_ui.dart';
+import 'cyr_exchanges_page.dart';
 import 'cyr_learn_page.dart';
 import 'cyr_wallet_page.dart';
 import 'cyr_widgets.dart';
@@ -69,19 +68,7 @@ Future<void> showCyrHub(BuildContext context) {
                   openTradeWithProfile(context);
                 }),
                 tile(Icons.school_rounded, TT.t('h_learn'), TT.t('h_learn_sub'), const CyrLearnPage()),
-                tile(Icons.public_rounded, TT.t('h_cmc'), TT.t('h_cmc_sub'), null, onTap: () async {
-                  Navigator.of(sheetCtx).pop();
-                  try {
-                    final ok = await launchUrl(Uri.parse('https://coinmarketcap.com/'), mode: LaunchMode.externalApplication);
-                    if (!ok && context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(TT.t('h_link_fail'))));
-                    }
-                  } catch (_) {
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(TT.t('h_link_fail'))));
-                    }
-                  }
-                }),
+                tile(Icons.public_rounded, TT.t('h_cmc'), TT.t('h_cmc_sub'), const CyrExchangesPage()),
               ],
             ),
           ),
