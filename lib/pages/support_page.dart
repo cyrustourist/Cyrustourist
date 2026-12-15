@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/language/app_language.dart';
 import 'support_online_chat_page.dart';
+import 'support_bot_page.dart';
 
 String _t(String fa, String en, String ar) {
   switch (LanguageManager.current) {
@@ -418,6 +419,24 @@ class SupportPage extends StatelessWidget {
                 ),
 
                 const SizedBox(height: 4),
+
+                _actionCard(
+                  context: context,
+                  icon: Icons.smart_toy_rounded,
+                  title: _t(
+                    'دستیار هوشمند',
+                    'Smart Assistant',
+                    'المساعد الذكي',
+                  ),
+                  subtitle: _t(
+                    'پاسخ فوری به سؤال‌ها: قیمت سکه، نحوهٔ واریز، کد معرف و …',
+                    'Instant answers: coin prices, payment steps, referral code and more',
+                    'إجابات فورية: أسعار العملات وطريقة الدفع ورمز الإحالة والمزيد',
+                  ),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SupportBotPage()),
+                  ),
+                ),
 
                 _actionCard(
                   context: context,
