@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../games/game_api.dart';
 import '../games/game_wheel.dart';
 import 'trade_api.dart';
+import 'trade_feed.dart';
 
 /// موتور زنده‌ی قیمت (داخل خود اپ اندروید): هر ۳۰ ثانیه از ورکر می‌خواند، بدون وابستگی به سایت دیگر.
 /// قیمت سکه‌ی CYR و نرخ دلار به تومان از تنظیمات ورکر می‌آید؛ تا رسیدن پاسخ، مقدار پیش‌فرض نمایش داده می‌شود.
@@ -40,18 +41,22 @@ class CyrMarket extends ChangeNotifier {
   }
 
   Future<void> refresh() async {
+    // قیمت ارزها مستقیم از صرافی‌ها داخل اپ (بدون ورکر)
+    var any = false;
+    await Future.wait(<String>['BTC', 'ETH', 'TON', 'DOGE'].map((s) async {
+      final x = await TradeFeed.price(s);
+      if (x != null) {
+        prices[s] = x.price;
+        any = true;
+      }
+    }));
+    if (any) {
+      live = true;
+      notifyListeners();
+    }
+    // فقط قیمت سکهٔ CYR و نرخ دلار به تومان (تنظیم پنل) از ورکر می‌آید
     final r = await TradeApi.get('/api/wallet/rates');
     if (!r.ok) {
-      // ورکر هنوز مسیر ولت ندارد: قیمت‌ها از همان مسیر موجود ترید آزمایشی گرفته می‌شود (CYR و تومان پیش‌فرض می‌ماند).
-      var any = false;
-      await Future.wait(<String>['BTC', 'ETH', 'TON', 'DOGE'].map((s) async {
-        final x = await TradeApi.get('/api/trade/price', <String, String>{'sym': s});
-        final v = x.ok ? (x.data!['price'] as num?)?.toDouble() : null;
-        if (v != null && v > 0) {
-          prices[s] = v;
-          any = true;
-        }
-      }));
       live = any;
       notifyListeners();
       return;
@@ -64,7 +69,7 @@ class CyrMarket extends ChangeNotifier {
     final p = d['prices'];
     if (p is Map) {
       p.forEach((k, v) {
-        if (v is num && v > 0) prices['$k'] = v.toDouble();
+        if (v is num && v > 0 && !prices.containsKey('$k')) prices['$k'] = v.toDouble();
       });
     }
     live = true;
