@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../groups/group_ui.dart';
+import 'cyr_candle_page.dart';
 
 class _Term {
   const _Term(this.title, this.short, this.detail);
@@ -70,6 +71,34 @@ class _CyrLearnPageState extends State<CyrLearnPage> {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
           children: [
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CyrCandlePage())),
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xff143247), Color(0xff0e2a1f)]),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: gGold, width: 1.4),
+                    boxShadow: [BoxShadow(color: gGold.withValues(alpha: 0.18), blurRadius: 16)],
+                  ),
+                  child: Row(children: [
+                    const CyrCandleBadge(),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('کندل‌شناسی', style: TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 18)),
+                        SizedBox(height: 3),
+                        Text('انواع کندل‌ها، الگوهای کندلی و الگوهای نموداری (فنجان، سر و شانه و...) با تصویر رنگی', style: TextStyle(color: gMuted, fontSize: 12.5, height: 1.6)),
+                      ]),
+                    ),
+                    const Icon(Icons.chevron_left_rounded, color: gGold),
+                  ]),
+                ),
+              ),
+            ),
             TextField(
               onChanged: (v) => setState(() => q = v.trim().toLowerCase()),
               style: const TextStyle(color: Colors.white),
