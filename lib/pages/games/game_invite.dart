@@ -39,7 +39,8 @@ class InviteStore extends ChangeNotifier {
   /// لینک بازار با کد معرف (همان لینک بازار برنامه، با شناسه‌ی کاربر)
   String get link {
     final base = PublicLinkService.bazaarUrl;
-    final c = code.isEmpty ? 'share' : code;
+    if (code.isEmpty) return ''; // بدون کد واقعیِ تأییدشده لینک ساخته نمی‌شود
+    final c = code;
     return base.contains('ref=') ? base.replaceFirst(RegExp(r'ref=[^&]*'), 'ref=$c') : '$base&ref=$c';
   }
 
@@ -73,6 +74,8 @@ class InviteStore extends ChangeNotifier {
 
   /// کد و آمار را از ورکر می‌گیرد (اگر کد نبود همان‌جا ساخته می‌شود).
   Future<bool> refreshCode() async {
+    // /api/ref/me اگر کد نباشد می‌سازد؛ پس تا شناسه تأیید نشده به سرور نمی‌رویم (کد فیک ذخیره نشود)
+    if (!await AccountService.isVerifiedQuick()) return false;
     final ok = await ReferralService.instance.refresh();
     if (ok) {
       final rs = ReferralService.instance;
@@ -161,8 +164,11 @@ class _InvitePageState extends State<InvitePage> {
     super.initState();
     st.addListener(_u);
     ReferralService.instance.addListener(_u);
-    st.load().then((_) {
-      st.refreshCode();
+    st.load().then((_) async {
+      final v = await AccountService.isVerifiedQuick();
+      if (!mounted) return;
+      setState(() => _v = v);
+      if (v) _fresh = await st.refreshCode();
       if (mounted) {
         _fc.text = ReferralService.instance.appliedCode.isNotEmpty ? ReferralService.instance.appliedCode : st.friendCode;
         setState(() {});
@@ -182,17 +188,15 @@ class _InvitePageState extends State<InvitePage> {
     super.dispose();
   }
 
-  bool _verifiedOk = false;
+  /// وضعیت تأیید شناسه (برای نمایش کد/لینک): فقط وقتی true است کد واقعی دیده می‌شود.
+  bool _v = false;
 
-  /// true = شناسه با جیمیل/شماره تأیید شده، false = تأیید نشده، null = اتصال به سرور برقرار نشد.
-  Future<bool?> _checkVerified() async {
-    if (_verifiedOk) return true;
-    final a = await AccountService.me();
-    if (a == null) return null;
-    final ok = a.phoneVerified || a.emailVerified;
-    if (ok) _verifiedOk = true;
-    return ok;
-  }
+  /// کد این‌بار از سرور تازه گرفته شده (کش قدیمیِ پیش از تأیید قابل اتکا نیست).
+  bool _fresh = false;
+
+  /// کدی که نمایش داده می‌شود؛ تا شناسه تأیید نشده خالی است (حتی اگر کش قدیمی روی گوشی مانده باشد).
+  String get _code => _v ? st.code : '';
+  String get _link => _v ? st.link : '';
 
   Future<bool> _askVerify() async {
     final r = await showDialog<bool>(
@@ -223,9 +227,10 @@ class _InvitePageState extends State<InvitePage> {
   /// هر کاری که به حساب واقعی نیاز دارد (کپی، اشتراک، ثبت کد، ذخیرهٔ سکه) از این‌جا رد می‌شود:
   /// اگر شناسه تأیید نشده باشد، صفحهٔ شناسه کاربری باز می‌شود و بعد از تأیید همان کار انجام می‌شود.
   Future<void> _gated(Future<void> Function() action) async {
-    var v = await _checkVerified();
+    var v = await AccountService.isVerified();
     if (!mounted) return;
     if (v == null) {
+      // فقط وقتی سرور واقعاً جواب نداد
       gToast(context, 'اتصال به سرور برقرار نشد؛ اینترنت را بررسی کن');
       return;
     }
@@ -234,14 +239,23 @@ class _InvitePageState extends State<InvitePage> {
       if (!go || !mounted) return;
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyProfilePage()));
       if (!mounted) return;
-      v = await _checkVerified();
-      if (v == true) {
-        await ReferralService.instance.refresh();
-        await st.refreshCode();
-        if (_fc.text.isEmpty && ReferralService.instance.appliedCode.isNotEmpty) _fc.text = ReferralService.instance.appliedCode;
+      v = await AccountService.isVerified();
+      if (!mounted) return;
+      if (v == null) {
+        gToast(context, 'اتصال به سرور برقرار نشد؛ اینترنت را بررسی کن');
+        return;
       }
-      if (v != true || !mounted) return;
+      if (v != true) return;
     }
+    // تأیید شد: کد دقیق حساب باید از سرور آمده باشد تا گزینه‌ها باز شوند
+    setState(() => _v = true);
+    if (!_fresh) _fresh = await st.refreshCode();
+    if (!mounted) return;
+    if (!_fresh || st.code.isEmpty) {
+      gToast(context, 'کد معرف از سرور نیامد؛ اینترنت را بررسی کن و دوباره بزن');
+      return;
+    }
+    if (_fc.text.isEmpty && ReferralService.instance.appliedCode.isNotEmpty) _fc.text = ReferralService.instance.appliedCode;
     await action();
   }
 
@@ -421,15 +435,8 @@ class _InvitePageState extends State<InvitePage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    _box('کد معرف تو', st.code.isEmpty ? '… (اینترنت لازم است؛ برای تلاش دوباره بزن)' : st.code, () => _gated(() async {
-                      if (st.code.isEmpty) {
-                        final ok = await st.refreshCode();
-                        if (!ok && mounted) gToast(context, 'اتصال برقرار نشد؛ اینترنت را بررسی کن');
-                        return;
-                      }
-                      await _copy(st.code, 'کد معرف');
-                    })),
-                    _box('لینک بازار', st.link, () => _gated(() => _copy(st.link, 'لینک')), ltr: true),
+                    _box('کد معرف تو', _code.isEmpty ? (_v ? '… (برای تلاش دوباره بزن)' : 'بعد از تأیید شناسه کاربری ساخته می‌شود') : _code, () => _gated(() => _copy(st.code, 'کد معرف'))),
+                    _box('لینک بازار', _link.isEmpty ? 'بعد از تأیید شناسه کاربری و ساخت کد معرف' : _link, () => _gated(() => _copy(st.link, 'لینک')), ltr: _link.isNotEmpty),
                     const SizedBox(height: 4),
                     FilledButton.icon(
                       style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg, padding: const EdgeInsets.symmetric(vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
