@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../groups/group_ui.dart';
 import 'trade_api.dart';
 import 'trade_draft.dart';
+import 'trade_hold_picker.dart';
 import 'trade_models.dart';
 import 'trade_texts.dart';
 
@@ -39,7 +40,6 @@ class TradeOrderPanel extends StatefulWidget {
 
 class _TradeOrderPanelState extends State<TradeOrderPanel> {
   String _side = 'long';
-  String _type = 'market';
   int _lev = 2;
   final TextEditingController _margin = TextEditingController(text: '1000');
   final TextEditingController _sl = TextEditingController();
@@ -65,6 +65,7 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
     }
     _syncText(_sl, d.sl);
     _syncText(_tp, d.tp);
+    _syncText(_limit, d.limitEntry);
     setState(() {});
   }
 
@@ -97,7 +98,10 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
     setState(() => f?.call());
   }
 
-  double? get _entry => _type == 'limit' ? double.tryParse(_limit.text) : widget.price;
+  /// سفارش حدی = خط سفید «اوردر» روی نمودار (در حالت ساده و پیشرفته)
+  bool get _isLimit => widget.draft.limitOn;
+
+  double? get _entry => _isLimit ? (widget.draft.limitEntry ?? double.tryParse(_limit.text)) : widget.price;
 
   double _liq(double entry) => _side == 'long' ? entry * (1 - 1 / _lev + _mmr) : entry * (1 + 1 / _lev - _mmr);
 
@@ -130,7 +134,13 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
     }
     final entry = _entry;
     if (entry == null) {
-      gToast(context, TT.err('feed_down'));
+      // قیمت زنده هست؛ اگر نبودش مربوط به قیمت اوردر است، نه قطع داده
+      gToast(context, _isLimit ? TT.err('limit_req') : TT.err('feed_down'));
+      return;
+    }
+    final live = widget.price;
+    if (_isLimit && live != null && (_side == 'long' ? entry >= live : entry <= live)) {
+      gToast(context, TT.err('limit_side'));
       return;
     }
     if (sl > 0) {
@@ -155,10 +165,11 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
           content: Text(
             '${widget.sym} · ${_side == 'long' ? TT.t('long') : TT.t('short')} · x$_lev\n'
             '${TT.t('margin')}: ${fmtNum(margin, 0)}\n'
-            '${TT.t('entry')}: ${fmtPrice(entry)}\n'
+            '${_isLimit ? '${TT.t('order_line')} · ' : ''}${TT.t('entry')}: ${fmtPrice(entry)}\n'
             '${TT.t('sl')}: ${fmtPrice(sl)}\n'
             '${tp == null ? '' : '${TT.t('tp')}: ${fmtPrice(tp)}\n'}'
-            '${TT.t('liq')}: ${fmtPrice(_liq(entry))}',
+            '${TT.t('liq')}: ${fmtPrice(_liq(entry))}'
+            '${widget.draft.holdMin > 0 ? '\n${TT.t('hold')}: ${holdLabel(widget.draft.holdMin)}' : ''}',
             style: const TextStyle(color: Colors.white, height: 1.8),
           ),
           actions: [
@@ -178,13 +189,16 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
       'margin': margin,
       'sl': sl,
       'tp': tp,
-      'type': _type,
-      if (_type == 'limit') 'limit': entry,
+      'type': _isLimit ? 'limit' : 'market',
+      if (_isLimit) 'limit': entry,
+      if (widget.draft.holdMin > 0) 'hold_min': widget.draft.holdMin,
       'client_id': _cid,
     });
     if (!mounted) return;
     setState(() => _busy = false);
     if (r.ok) {
+      final pid = '${(r.data?['position'] as Map?)?['id'] ?? ''}';
+      await TradeHold.save(pid, widget.draft.holdMin * 60000);
       _cid = null;
       widget.draft.clearLines();
       gToast(context, '✅ ${TT.t('placed')}');
@@ -251,20 +265,30 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
           const SizedBox(height: 6),
           Wrap(spacing: 8, children: [for (final l in levs) _chip('x$l', _lev == l, () { _touch(() => _lev = l); widget.draft.setLev(l); })]),
           if (!widget.advanced) Padding(padding: const EdgeInsets.only(top: 4), child: Text(TT.t('lev_note'), style: const TextStyle(color: gMuted, fontSize: 11))),
-          if (widget.advanced) ...[
-            const SizedBox(height: 12),
-            Text(TT.t('otype'), style: const TextStyle(color: gMuted, fontSize: 12)),
-            const SizedBox(height: 6),
-            Wrap(spacing: 8, children: [
-              _chip(TT.t('market'), _type == 'market', () { _touch(() => _type = 'market'); widget.draft.setLimit(null); }),
-              _chip(TT.t('limit'), _type == 'limit', () { _touch(() => _type = 'limit'); widget.draft.setLimit(double.tryParse(_limit.text)); }),
-            ]),
-            if (_type == 'limit') _field(_limit, TT.t('limit_price'), onChanged: (v) => widget.draft.setLimit(double.tryParse(v))),
-          ],
+          const SizedBox(height: 12),
+          Text(TT.t('otype'), style: const TextStyle(color: gMuted, fontSize: 12)),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, children: [
+            _chip(TT.t('market'), !_isLimit, () { _touch(); widget.draft.setLimit(null); }),
+            _chip('⚪ ${TT.t('order_line')} (${TT.t('limit')})', _isLimit, () {
+              _touch();
+              if (widget.price == null) {
+                gToast(context, TT.err('feed_down'));
+                return;
+              }
+              widget.draft.setLimit(widget.draft.clampLimit(widget.draft.defaultLimit()));
+            }),
+          ]),
+          if (_isLimit) _field(_limit, TT.t('limit_price'), onChanged: (v) {
+            final x = double.tryParse(v);
+            widget.draft.limitEntry = x;
+          }),
+          if (_isLimit) Padding(padding: const EdgeInsets.only(top: 4), child: Text(TT.t('order_hint'), style: const TextStyle(color: gMuted, fontSize: 11, height: 1.6))),
           _field(_margin, '${TT.t('margin')} · ${TT.t('min_margin')} 250', onChanged: (v) => widget.draft.margin = double.tryParse(v) ?? 0),
           Wrap(spacing: 8, children: [for (final v in const <String>['250', '1000', '5000']) _chip(v, false, () { _margin.text = v; _touch(); widget.draft.setMargin(double.parse(v)); })]),
           _field(_sl, TT.t('sl'), onChanged: (v) => widget.draft.sl = double.tryParse(v), suffix: TextButton(onPressed: _autoSl, child: Text(TT.t('sl2'), style: const TextStyle(color: gGold, fontSize: 12)))),
-          if (widget.advanced) _field(_tp, TT.t('tp'), onChanged: (v) => widget.draft.tp = double.tryParse(v)),
+          _field(_tp, TT.t('tp'), onChanged: (v) => widget.draft.tp = double.tryParse(v)),
+          TradeHoldPicker(draft: widget.draft),
           if (preview != null) preview,
           if (entry != null && entry > 0 && margin > 0) _lineTable(),
           const SizedBox(height: 14),
