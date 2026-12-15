@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../groups/group_ui.dart';
 import 'trade_api.dart';
+import 'trade_draft.dart';
+import 'trade_hold_picker.dart';
 import 'trade_models.dart';
 import 'trade_texts.dart';
 
@@ -33,6 +35,7 @@ class TradeScalpPanel extends StatefulWidget {
     required this.onChanged,
     required this.onClose,
     required this.onCloseAll,
+    required this.draft,
   });
 
   final String sym;
@@ -46,6 +49,9 @@ class TradeScalpPanel extends StatefulWidget {
   final VoidCallback onChanged;
   final Future<void> Function(TradePos) onClose;
   final Future<void> Function(List<TradePos>) onCloseAll;
+
+  /// خط سفید «اوردر» روی نمودار و مدت معامله از همین پیش‌نویس می‌آید
+  final TradeDraft draft;
 
   @override
   State<TradeScalpPanel> createState() => TradeScalpPanelState();
@@ -81,18 +87,32 @@ class TradeScalpPanelState extends State<TradeScalpPanel> {
 
   /// ورود با لمس (دستی)
   Future<void> _go(String side) async {
-    final p = widget.price;
-    if (p == null) return;
+    final live = widget.price;
+    if (live == null) return;
     final isLong = side == 'long';
+    final lim = widget.draft.limitEntry;
+    var p = live;
+    if (widget.draft.limitOn && lim == null) {
+      gToast(context, TT.err('limit_req'));
+      return;
+    }
+    if (lim != null) {
+      // اوردر: ورود در قیمت خط سفید (خرید پایین‌تر، فروش بالاتر از قیمت فعلی)
+      if (isLong ? lim >= live : lim <= live) {
+        gToast(context, TT.err('limit_side'));
+        return;
+      }
+      p = lim;
+    }
     final sl = isLong ? p * (1 - _slPct / 100) : p * (1 + _slPct / 100);
     final tp = isLong ? p * (1 + _slPct * _rr / 100) : p * (1 - _slPct * _rr / 100);
-    await _open(side, sl, tp, 's');
+    await _open(side, sl, tp, 's', limit: lim);
   }
 
   /// ورود با پیشنهاد همیار (حد ضرر و سود از تحلیل می‌آید؛ اهرم و مبلغ از همین پنل)
   Future<void> openBot(String side, double sl, double tp) => _open(side, sl, tp, 'b');
 
-  Future<void> _open(String side, double sl, double tp, String prefix) async {
+  Future<void> _open(String side, double sl, double tp, String prefix, {double? limit}) async {
     final p = widget.price;
     if (p == null || _busy || !widget.feedOk) return;
     final bal = widget.balance;
@@ -108,13 +128,20 @@ class TradeScalpPanelState extends State<TradeScalpPanel> {
       'margin': _margin,
       'sl': sl,
       'tp': tp,
-      'type': 'market',
+      'type': limit == null ? 'market' : 'limit',
+      if (limit != null) 'limit': limit,
+      if (widget.draft.holdMin > 0) 'hold_min': widget.draft.holdMin,
       'client_id': TradeApi.newId(prefix),
     });
     if (!mounted) return;
     setState(() => _busy = false);
     gToast(context, r.ok ? '✅ ${TT.t('placed')}' : TT.err(r.error));
-    if (r.ok) widget.onChanged();
+    if (r.ok) {
+      final pid = '${(r.data?['position'] as Map?)?['id'] ?? ''}';
+      await TradeHold.save(pid, widget.draft.holdMin * 60000);
+      if (limit != null) widget.draft.setLimit(null);
+      widget.onChanged();
+    }
   }
 
   @override
@@ -155,6 +182,25 @@ class TradeScalpPanelState extends State<TradeScalpPanel> {
               padding: const EdgeInsets.only(top: 4),
               child: Text('${TT.t('daily_cap_left')}: ${fmtNum(capLeft, 0)} / ${fmtNum(widget.dailyCap, 0)} CYR', style: const TextStyle(color: gMuted, fontSize: 12)),
             ),
+          AnimatedBuilder(
+            animation: widget.draft,
+            builder: (context, _) {
+              final lim = widget.draft.limitEntry;
+              if (!widget.draft.limitOn || lim == null) return const SizedBox.shrink();
+              return Container(
+                margin: const EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(color: gBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.white54)),
+                child: Row(children: [
+                  const Text('⚪', style: TextStyle(fontSize: 14)),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('${TT.t('order_line')}: ${fmtPrice(lim)}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13))),
+                  TextButton(onPressed: () => widget.draft.setLimit(null), child: Text(TT.t('order_clear'), style: const TextStyle(color: gGold, fontSize: 12))),
+                ]),
+              );
+            },
+          ),
+          TradeHoldPicker(draft: widget.draft),
           const SizedBox(height: 10),
           Row(children: [
             Expanded(child: _goBtn(TT.t('long'), gTeal, () => _go('long'))),
