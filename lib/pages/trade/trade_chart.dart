@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 
 import '../groups/group_ui.dart';
 import 'trade_draft.dart';
+import 'trade_draw.dart';
 import 'trade_indicators.dart';
 import 'trade_models.dart';
+import 'trade_theme.dart';
 
-const Color _up = Color(0xff29e0ad);
-const Color _down = Color(0xffff5b6e);
+Color get _up => TradeTheme.i.up;
+Color get _down => TradeTheme.i.down;
 const double _chartH = 260;
 const double _axisW = 52;
 const int _minVisible = 15;
@@ -130,7 +132,11 @@ class TradeChart extends StatefulWidget {
     this.onTouch,
     this.height = _chartH,
     this.onFullscreen,
+    this.symbol,
   });
+
+  /// نماد (برای نگه‌داشتن ترسیم‌های هر نماد)
+  final String? symbol;
 
   /// ارتفاع بخش اصلی نمودار (بدون RSI/MACD)
   final double height;
@@ -155,6 +161,7 @@ class TradeChart extends StatefulWidget {
 
 class _TradeChartState extends State<TradeChart> {
   final _ViewState _view = _ViewState();
+  late DrawStore _store;
 
   String? _drag; // 'sl' | 'tp' هنگام کشیدن دسته
   double _dragStartPrice = 0;
@@ -181,6 +188,19 @@ class _TradeChartState extends State<TradeChart> {
   double _anchorIdx = 0; // شماره‌ی شمعی که زیر نقطه‌ی کانونی بود
   double _startVisible = 60;
   double _startDist = 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _store = DrawStore.of(widget.symbol ?? '_');
+    DrawUi.i.load();
+  }
+
+  @override
+  void didUpdateWidget(covariant TradeChart old) {
+    super.didUpdateWidget(old);
+    if (old.symbol != widget.symbol) _store = DrawStore.of(widget.symbol ?? '_');
+  }
 
   @override
   void dispose() {
@@ -223,6 +243,33 @@ class _TradeChartState extends State<TradeChart> {
     _view.yZoom = 1;
     _view.yPan = 0;
     _view.set(60, 0);
+  }
+
+  DrawGeo _geo(List<ChartLine> lines) {
+    final cs = widget.candles;
+    final w = _view.win(cs.length);
+    final sc = _view.scaleFor(cs, w.from, w.to, lines);
+    return DrawGeo(c: cs, from: w.from, to: w.to, w: _plotW, h: _plotH(widget.showVol, widget.height), lo: sc.lo, hi: sc.hi);
+  }
+
+  void _freeze(List<ChartLine> lines) {
+    final cs = widget.candles;
+    final w = _view.win(cs.length);
+    _view.frozen = _view.calc(cs, w.from, w.to, lines);
+    _view.ping();
+  }
+
+  void _unfreeze() {
+    _view.frozen = null;
+    _view.ping();
+  }
+
+  double _priceStep() {
+    final cs = widget.candles;
+    if (cs.isEmpty) return 0;
+    final w = _view.win(cs.length);
+    final sc = _view.scaleFor(cs, w.from, w.to, const <ChartLine>[]);
+    return (sc.hi - sc.lo) * 0.01;
   }
 
   List<ChartLine> _draftLines() {
@@ -349,7 +396,12 @@ class _TradeChartState extends State<TradeChart> {
             IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.add_circle_outline, color: gMuted, size: 20), onPressed: () => _zoom(-15)),
           ],
         ),
-        LayoutBuilder(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            DrawToolbar(store: _store, height: widget.height),
+            Expanded(
+              child: LayoutBuilder(
           builder: (context, box) {
             _plotW = math.max(50.0, box.maxWidth - _axisW);
             return SizedBox(
@@ -361,6 +413,19 @@ class _TradeChartState extends State<TradeChart> {
                     child: RepaintBoundary(
                       child: CustomPaint(
                         painter: _MainPainter(_view, cs, widget.line, widget.showMa, widget.showVol, _ma20, _ma50, allLines, widget.price),
+                      ),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: DrawPainter(
+                            store: _store,
+                            geoOf: () => _geo(allLines),
+                            repaint: Listenable.merge(<Listenable>[_view, _store, DrawUi.i]),
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -392,6 +457,34 @@ class _TradeChartState extends State<TradeChart> {
                       onDoubleTap: _view.resetY,
                     ),
                   ),
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    right: _axisW,
+                    child: AnimatedBuilder(
+                      animation: DrawUi.i,
+                      builder: (context, _) {
+                        if (DrawUi.i.tool == DrawTool.pan) return const SizedBox.shrink();
+                        return DrawTouchLayer(
+                          store: _store,
+                          geoOf: () => _geo(allLines),
+                          onTouch: (v) => widget.onTouch?.call(v),
+                          freeze: () => _freeze(allLines),
+                          unfreeze: _unfreeze,
+                        );
+                      },
+                    ),
+                  ),
+                  Positioned(
+                    left: 6,
+                    top: 4,
+                    right: _axisW + 8,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: DrawHud(store: _store, priceStep: _priceStep),
+                    ),
+                  ),
                   if (widget.draft != null)
                     Positioned.fill(
                       child: AnimatedBuilder(
@@ -408,10 +501,13 @@ class _TradeChartState extends State<TradeChart> {
             );
           },
         ),
+            ),
+          ],
+        ),
         if (widget.showRsi)
-          SizedBox(height: 70, width: double.infinity, child: RepaintBoundary(child: CustomPaint(painter: _RsiPainter(_view, _rs, cs.length)))),
+          Padding(padding: const EdgeInsets.only(left: kDrawBarW + 3), child: SizedBox(height: 70, width: double.infinity, child: RepaintBoundary(child: CustomPaint(painter: _RsiPainter(_view, _rs, cs.length))))),
         if (widget.showMacd)
-          SizedBox(height: 80, width: double.infinity, child: RepaintBoundary(child: CustomPaint(painter: _MacdPainter(_view, _mc, cs.length)))),
+          Padding(padding: const EdgeInsets.only(left: kDrawBarW + 3), child: SizedBox(height: 80, width: double.infinity, child: RepaintBoundary(child: CustomPaint(painter: _MacdPainter(_view, _mc, cs.length))))),
       ],
     );
   }
