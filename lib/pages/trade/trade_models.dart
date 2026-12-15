@@ -56,6 +56,8 @@ class TradePos {
         lev = _i(j['lev']),
         createdAt = _i(j['created_at']),
         closeTs = _i(j['close_ts']),
+        holdMs = _i(j['hold_ms']),
+        closeAt = _i(j['close_at']),
         margin = _d(j['margin']),
         qty = _d(j['qty']),
         entry = _d(j['entry']),
@@ -71,6 +73,9 @@ class TradePos {
   final String clientId;
   final int openTs;
   final int lev, createdAt, closeTs;
+
+  /// مدت بستن خودکار (میلی‌ثانیه؛ ۰ = دستی) و زمان بسته‌شدن خودکار طبق سرور (۰ اگر سرور پشتیبانی نکند)
+  final int holdMs, closeAt;
   final double margin, qty, entry, limitPrice, sl, tp, liq, feeOpen, closePrice, pnl;
 
   bool get isLong => side == 'long';
