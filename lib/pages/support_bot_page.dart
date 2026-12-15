@@ -1,16 +1,11 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../config/api_config.dart';
+import '../services/support_bot_engine.dart';
 
-/// «دستیار هوشمند پشتیبانی» — چت پاسخ‌گو (مثل ChatGPT) متصل به ورکر: POST /api/bot/chat
-/// - قیمت سکه، شمارهٔ کارت مدیر، مراحل خرید، کد معرف و … را از اعداد زندهٔ سرور می‌گیرد.
-/// - نیازی به ورود یا پازل ندارد؛ برای پیگیری واریز، کاربر به پشتیبانی انسانی ارجاع می‌شود.
-/// - فقط به dart:io و پکیج‌های موجود در پروژه (url_launcher) وابسته است.
+/// «دستیار هوشمند پشتیبانی» — کاملاً داخل اپ (SupportBotEngine)، بدون ورکر و بدون اینترنت.
+/// سؤال‌ها را پیش‌بینی می‌کند و فوری پاسخ می‌دهد؛ برای موارد دیگر کاربر به پشتیبانی انسانی ارجاع می‌شود.
 class SupportBotPage extends StatefulWidget {
   const SupportBotPage({super.key});
 
@@ -36,14 +31,8 @@ class _SupportBotPageState extends State<SupportBotPage> {
   final List<_BotMsg> _msgs = <_BotMsg>[];
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
-  List<String> _chips = <String>[
-    'قیمت سکه چند است؟',
-    'کجا واریز کنم؟',
-    'مراحل خرید سکه',
-    'بعد از واریز چه کنم؟',
-    'سکه CYR چیست؟',
-  ];
-  String _phone = '09153448818';
+  List<String> _chips = List<String>.of(SupportBotEngine.start);
+  final String _phone = '09153448818';
   bool _busy = false;
 
   @override
@@ -51,9 +40,8 @@ class _SupportBotPageState extends State<SupportBotPage> {
     super.initState();
     _msgs.add(_BotMsg(
       true,
-      'سلام! 👋 من دستیار هوشمند پشتیبانی سایروس توریست هستم. دربارهٔ قیمت و خرید سکه CYR، نحوهٔ واریز، کد معرف و بازی‌ها بپرسید.',
+      'سلام! 👋 من دستیار هوشمند پشتیبانی سایروس توریست هستم. دربارهٔ اپ، سکه CYR و قیمت آن، ثبت‌نام، ولت، بازار زنده و بازی‌ها بپرسید.',
     ));
-    _loadConfig();
   }
 
   @override
@@ -61,39 +49,6 @@ class _SupportBotPageState extends State<SupportBotPage> {
     _input.dispose();
     _scroll.dispose();
     super.dispose();
-  }
-
-  Future<Map<String, dynamic>?> _request(String method, String path, [Map<String, dynamic>? body]) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-    try {
-      final req = method == 'POST'
-          ? await client.postUrl(ApiConfig.uri(path))
-          : await client.getUrl(ApiConfig.uri(path));
-      req.headers.set('Accept', 'application/json');
-      if (body != null) {
-        req.headers.set('Content-Type', 'application/json; charset=utf-8');
-        req.add(utf8.encode(jsonEncode(body)));
-      }
-      final res = await req.close().timeout(const Duration(seconds: 25));
-      final text = await res.transform(utf8.decoder).join();
-      final j = jsonDecode(text);
-      return j is Map<String, dynamic> ? j : null;
-    } catch (_) {
-      return null;
-    } finally {
-      client.close(force: true);
-    }
-  }
-
-  Future<void> _loadConfig() async {
-    final j = await _request('GET', '/api/bot/config');
-    if (!mounted || j == null || j['success'] != true) return;
-    setState(() {
-      final s = j['suggestions'];
-      if (s is List && s.isNotEmpty) _chips = s.map((e) => '$e').take(6).toList();
-      final c = j['contact'];
-      if (c is Map && c['phone'] is String && (c['phone'] as String).isNotEmpty) _phone = c['phone'] as String;
-    });
   }
 
   void _toBottom() {
@@ -110,35 +65,20 @@ class _SupportBotPageState extends State<SupportBotPage> {
   Future<void> _send([String? preset]) async {
     final text = (preset ?? _input.text).trim();
     if (text.isEmpty || _busy) return;
-    final history = _msgs
-        .skip(1) // سلام اولیهٔ محلی
-        .toList()
-        .reversed
-        .take(8)
-        .toList()
-        .reversed
-        .map((m) => <String, String>{'role': m.fromBot ? 'bot' : 'user', 'text': m.text})
-        .toList();
     setState(() {
       _msgs.add(_BotMsg(false, text));
       _input.clear();
       _busy = true;
     });
     _toBottom();
-
-    final j = await _request('POST', '/api/bot/chat', <String, dynamic>{'message': text, 'history': history});
+    // پاسخ کاملاً محلی است؛ مکث کوتاه فقط برای حس گفت‌وگو
+    await Future<void>.delayed(const Duration(milliseconds: 450));
     if (!mounted) return;
+    final r = SupportBotEngine.answer(text);
     setState(() {
       _busy = false;
-      if (j != null && j['success'] == true && j['reply'] is String) {
-        _msgs.add(_BotMsg(true, j['reply'] as String));
-        final s = j['suggestions'];
-        if (s is List) _chips = s.map((e) => '$e').take(5).toList();
-      } else {
-        var m = (j != null && j['message'] is String) ? j['message'] as String : 'اتصال برقرار نشد. اینترنت خود را بررسی کنید و دوباره تلاش کنید.';
-        if (m.toLowerCase().contains('endpoint not found')) m = 'دستیار هوشمند هنوز روی سرور فعال نشده است. لطفاً کمی بعد دوباره تلاش کنید.';
-        _msgs.add(_BotMsg(true, m));
-      }
+      _msgs.add(_BotMsg(true, r.text));
+      if (r.suggestions.isNotEmpty) _chips = r.suggestions.take(5).toList();
     });
     _toBottom();
   }
@@ -258,7 +198,7 @@ class _SupportBotPageState extends State<SupportBotPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('دستیار هوشمند پشتیبانی', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
-                  Text('قیمت سکه · واریز · کد معرف', style: TextStyle(fontSize: 11.5, color: Color(0xff8fb0c0))),
+                  Text('آفلاین · قیمت سکه · ثبت‌نام · راهنما', style: TextStyle(fontSize: 11.5, color: Color(0xff8fb0c0))),
                 ],
               ),
             ],
