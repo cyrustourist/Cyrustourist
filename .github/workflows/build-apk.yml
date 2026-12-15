@@ -445,6 +445,14 @@ jobs:
                 2>&1 | tee "$LOG_FILE"
               BUILD_EXIT=${PIPESTATUS[0]}
               [ "$BUILD_EXIT" -eq 0 ] && break
+              # Gradle خطای «پلاگین پیدا نشد» را کش می‌کند؛ بدون پاک‌کردن، تلاش‌های بعدی
+              # همان خطا را در ۳ ثانیه برمی‌گردانند. کش منفی را پاک می‌کنیم.
+              echo "Clearing Gradle dependency/plugin cache before retry..."
+              ( cd android && ./gradlew --stop ) >/dev/null 2>&1 || true
+              rm -rf "$HOME/.gradle/caches/modules-2" \
+                     "$HOME/.gradle/caches/jars-"* \
+                     "$HOME/.gradle/caches/transforms-"* \
+                     "$HOME/.gradle/daemon" || true
               # مخزن پلاگین Gradle گاهی چند دقیقه قطع است؛ فاصله‌ی تلاش‌ها بیشتر می‌شود
               sleep $((ATTEMPT * 45))
             done
