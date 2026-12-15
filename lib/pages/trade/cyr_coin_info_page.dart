@@ -177,7 +177,7 @@ class _CyrCoinInfoPageState extends State<CyrCoinInfoPage> {
                       CustomPaint(size: const Size(200, 200), painter: _DonutPainter(segs)),
                       Column(mainAxisSize: MainAxisSize.min, children: [
                         const Text('عرضه کل', style: TextStyle(color: gMuted, fontSize: 12)),
-                        Text('۱ میلیارد', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+                        Text(CyrMarket.num0(supply), textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
                       ]),
                     ]),
                   ),
