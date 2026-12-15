@@ -82,6 +82,18 @@ class _CyrPriceCardState extends State<CyrPriceCard> {
     super.dispose();
   }
 
+  Widget _analysisLine(CyrAnalysis a) {
+    final up = a.trend > 0, down = a.trend < 0;
+    final col = up ? gTeal : (down ? const Color(0xffff5b6e) : gMuted);
+    final label = up ? 'صعودی' : (down ? 'نزولی' : 'ثابت');
+    final arrow = up ? '▲' : (down ? '▼' : '■');
+    final sign = a.changePct >= 0 ? '+' : '';
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Text('$arrow تحلیل سبک: $label · $sign${a.changePct.toStringAsFixed(2)}٪ · نوسان ${a.volPct.toStringAsFixed(2)}٪', style: TextStyle(color: col, fontSize: 11.5, fontWeight: FontWeight.w700)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return InkWell(
@@ -107,6 +119,7 @@ class _CyrPriceCardState extends State<CyrPriceCard> {
                 const SizedBox(height: 2),
                 Text(CyrMarket.usd(m.cyrUsd), textDirection: TextDirection.ltr, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
                 Text('≈ ${CyrMarket.toman(m.cyrTomanEach)}', style: const TextStyle(color: gMuted, fontSize: 12.5)),
+                if (m.analysis != null) _analysisLine(m.analysis!),
               ],
             ),
           ),
