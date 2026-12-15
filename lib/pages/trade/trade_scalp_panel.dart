@@ -37,7 +37,11 @@ class TradeScalpPanel extends StatefulWidget {
     required this.onClose,
     required this.onCloseAll,
     required this.draft,
+    this.gate,
   });
+
+  /// بررسی شناسه تأییدشده و ۱۰۰۰ سکه؛ فقط هنگام ثبت سفارش صدا زده می‌شود.
+  final Future<bool> Function()? gate;
 
   final String sym;
   final double? price;
@@ -116,6 +120,9 @@ class TradeScalpPanelState extends State<TradeScalpPanel> {
   Future<void> _open(String side, double sl, double tp, String prefix, {double? limit}) async {
     final p = widget.price;
     if (p == null || _busy || !widget.feedOk) return;
+    final g = widget.gate;
+    if (g != null && !await g()) return;
+    if (!mounted) return;
     final bal = widget.balance;
     if (bal != null && _margin > bal) {
       gToast(context, TT.err('no_coins'));
