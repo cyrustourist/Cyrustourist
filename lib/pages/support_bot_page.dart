@@ -31,6 +31,8 @@ class _SupportBotPageState extends State<SupportBotPage> {
   static const Color _gold = Color(0xffffd36a);
   static const Color _line = Color(0xff1d3a4d);
 
+  static const String _font = 'Vazirmatn';
+
   final List<_BotMsg> _msgs = <_BotMsg>[];
   final TextEditingController _input = TextEditingController();
   final ScrollController _scroll = ScrollController();
@@ -133,7 +135,8 @@ class _SupportBotPageState extends State<SupportBotPage> {
         final s = j['suggestions'];
         if (s is List) _chips = s.map((e) => '$e').take(5).toList();
       } else {
-        final m = (j != null && j['message'] is String) ? j['message'] as String : 'اتصال برقرار نشد. اینترنت خود را بررسی کنید و دوباره تلاش کنید.';
+        var m = (j != null && j['message'] is String) ? j['message'] as String : 'اتصال برقرار نشد. اینترنت خود را بررسی کنید و دوباره تلاش کنید.';
+        if (m.toLowerCase().contains('endpoint not found')) m = 'دستیار هوشمند هنوز روی سرور فعال نشده است. لطفاً کمی بعد دوباره تلاش کنید.';
         _msgs.add(_BotMsg(true, m));
       }
     });
@@ -232,9 +235,15 @@ class _SupportBotPageState extends State<SupportBotPage> {
 
   @override
   Widget build(BuildContext context) {
+    final base = Theme.of(context);
     return Directionality(
       textDirection: TextDirection.rtl,
-      child: Scaffold(
+      child: Theme(
+        data: base.copyWith(
+          textTheme: base.textTheme.apply(fontFamily: _font),
+          primaryTextTheme: base.primaryTextTheme.apply(fontFamily: _font),
+        ),
+        child: Scaffold(
         backgroundColor: _bg,
         appBar: AppBar(
           backgroundColor: _panel,
@@ -280,11 +289,22 @@ class _SupportBotPageState extends State<SupportBotPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                   itemCount: _chips.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (_, i) => ActionChip(
-                    label: Text(_chips[i], style: const TextStyle(color: Color(0xffffe39a), fontSize: 13)),
-                    backgroundColor: Colors.transparent,
-                    side: const BorderSide(color: _line),
-                    onPressed: _busy ? null : () => _send(_chips[i]),
+                  itemBuilder: (_, i) => Material(
+                    color: _panelLight,
+                    shape: const StadiumBorder(side: BorderSide(color: _gold, width: 1)),
+                    child: InkWell(
+                      customBorder: const StadiumBorder(),
+                      onTap: _busy ? null : () => _send(_chips[i]),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        child: Center(
+                          child: Text(
+                            _chips[i],
+                            style: TextStyle(color: _busy ? const Color(0xff8fb0c0) : const Color(0xffffe39a), fontSize: 13.5, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -339,6 +359,7 @@ class _SupportBotPageState extends State<SupportBotPage> {
             ],
           ),
         ),
+      ),
       ),
     );
   }
