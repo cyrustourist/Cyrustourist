@@ -65,6 +65,34 @@ class AccountService {
     );
   }
 
+  static bool _verifiedCache = false;
+
+  /// بررسی سبک و بدون ثبت‌نام: true فقط وقتی حساب روی سرور با جیمیل/شماره تأیید شده باشد.
+  /// اتصال‌نبودن، کاربرِ هنوز ثبت‌نشده و حساب تأییدنشده همگی false می‌دهند (هیچ چیزی روی سرور ساخته نمی‌شود).
+  static Future<bool> isVerifiedQuick() async {
+    if (_verifiedCache) return true;
+    final a = await me();
+    final ok = a != null && (a.phoneVerified || a.emailVerified);
+    if (ok) _verifiedCache = true;
+    return ok;
+  }
+
+  /// true = تأیید شده، false = تأیید نشده (یا هنوز ثبت نشده)، null = واقعاً اتصال به سرور برقرار نشد.
+  /// کاربر تازه که هنوز روی سرور نیست یک‌بار ثبت می‌شود؛ پاسخ «نیست» دیگر به‌اشتباه «قطع اینترنت» حساب نمی‌شود.
+  static Future<bool?> isVerified() async {
+    if (_verifiedCache) return true;
+    var a = await me();
+    if (a == null) {
+      final r = await BadgeService.registerUser();
+      if (r.code == 'net') return null; // سرور جواب نداد
+      a = await me();
+      if (a == null) return false; // سرور جواب داد ولی حسابی تأیید‌شده ندارد
+    }
+    final ok = a.phoneVerified || a.emailVerified;
+    if (ok) _verifiedCache = true;
+    return ok;
+  }
+
   /// بعد از ورود به یک حساب موجود (گوگل/شماره)، پروفایل همان حساب جایگزین پروفایل محلی می‌شود
   /// تا اطلاعات خالی این گوشی روی حساب اصلی نوشته نشود.
   static Future<void> pullProfile() async {
