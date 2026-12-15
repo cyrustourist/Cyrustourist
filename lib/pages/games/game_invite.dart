@@ -7,10 +7,12 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../services/account_service.dart';
 import '../../services/public_link_service.dart';
 import '../../services/referral_service.dart';
 import '../../widgets/gift_celebration.dart';
 import '../groups/group_ui.dart';
+import '../profile/my_profile_page.dart';
 import 'game_texts.dart';
 import 'game_wheel.dart';
 
@@ -178,6 +180,69 @@ class _InvitePageState extends State<InvitePage> {
     ReferralService.instance.removeListener(_u);
     _fc.dispose();
     super.dispose();
+  }
+
+  bool _verifiedOk = false;
+
+  /// true = شناسه با جیمیل/شماره تأیید شده، false = تأیید نشده، null = اتصال به سرور برقرار نشد.
+  Future<bool?> _checkVerified() async {
+    if (_verifiedOk) return true;
+    final a = await AccountService.me();
+    if (a == null) return null;
+    final ok = a.phoneVerified || a.emailVerified;
+    if (ok) _verifiedOk = true;
+    return ok;
+  }
+
+  Future<bool> _askVerify() async {
+    final r = await showDialog<bool>(
+      context: context,
+      builder: (c) => Directionality(
+        textDirection: gDir,
+        child: AlertDialog(
+          backgroundColor: gPanel,
+          title: const Text('تکمیل شناسه کاربری', style: TextStyle(color: gGold, fontWeight: FontWeight.w900)),
+          content: const Text(
+            'برای کپی و اشتراک‌گذاری کد معرف، ثبت کد دوست و ذخیرهٔ سکه‌ها، ابتدا شناسه کاربری را با جیمیل یا شماره همراه تأیید کن.',
+            style: TextStyle(color: Colors.white, height: 1.8),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('بعداً', style: TextStyle(color: gMuted))),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg),
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('تکمیل شناسه کاربری', style: TextStyle(fontWeight: FontWeight.w900)),
+            ),
+          ],
+        ),
+      ),
+    );
+    return r == true;
+  }
+
+  /// هر کاری که به حساب واقعی نیاز دارد (کپی، اشتراک، ثبت کد، ذخیرهٔ سکه) از این‌جا رد می‌شود:
+  /// اگر شناسه تأیید نشده باشد، صفحهٔ شناسه کاربری باز می‌شود و بعد از تأیید همان کار انجام می‌شود.
+  Future<void> _gated(Future<void> Function() action) async {
+    var v = await _checkVerified();
+    if (!mounted) return;
+    if (v == null) {
+      gToast(context, 'اتصال به سرور برقرار نشد؛ اینترنت را بررسی کن');
+      return;
+    }
+    if (v == false) {
+      final go = await _askVerify();
+      if (!go || !mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const MyProfilePage()));
+      if (!mounted) return;
+      v = await _checkVerified();
+      if (v == true) {
+        await ReferralService.instance.refresh();
+        await st.refreshCode();
+        if (_fc.text.isEmpty && ReferralService.instance.appliedCode.isNotEmpty) _fc.text = ReferralService.instance.appliedCode;
+      }
+      if (v != true || !mounted) return;
+    }
+    await action();
   }
 
   Future<void> _copy(String t, String what) async {
@@ -356,26 +421,26 @@ class _InvitePageState extends State<InvitePage> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    _box('کد معرف تو', st.code.isEmpty ? '… (اینترنت لازم است؛ برای تلاش دوباره بزن)' : st.code, () async {
+                    _box('کد معرف تو', st.code.isEmpty ? '… (اینترنت لازم است؛ برای تلاش دوباره بزن)' : st.code, () => _gated(() async {
                       if (st.code.isEmpty) {
                         final ok = await st.refreshCode();
                         if (!ok && mounted) gToast(context, 'اتصال برقرار نشد؛ اینترنت را بررسی کن');
                         return;
                       }
                       await _copy(st.code, 'کد معرف');
-                    }),
-                    _box('لینک بازار', st.link, () => _copy(st.link, 'لینک'), ltr: true),
+                    })),
+                    _box('لینک بازار', st.link, () => _gated(() => _copy(st.link, 'لینک')), ltr: true),
                     const SizedBox(height: 4),
                     FilledButton.icon(
                       style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg, padding: const EdgeInsets.symmetric(vertical: 15), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                      onPressed: st.loaded ? _share : null,
+                      onPressed: st.loaded ? () => _gated(_share) : null,
                       icon: const Icon(Icons.share_rounded),
                       label: Text(st.rewardReady ? GameT.t('inv_btn_reward', {'c': InviteStore.coinsText, 'r': GameT.fa ? wFa(ReferralService.instance.rewardInviter) : '${ReferralService.instance.rewardInviter}'}) : GameT.t('inv_btn'), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
                     ),
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(side: const BorderSide(color: gLine), padding: const EdgeInsets.symmetric(vertical: 13), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                      onPressed: st.loaded ? _qr : null,
+                      onPressed: st.loaded ? () => _gated(() async => _qr()) : null,
                       icon: const Icon(Icons.qr_code_2_rounded, color: gGold),
                       label: const Text('نمایش QR برای اسکن', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                     ),
@@ -414,7 +479,7 @@ class _InvitePageState extends State<InvitePage> {
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(side: const BorderSide(color: gTeal, width: 1.6), padding: const EdgeInsets.symmetric(vertical: 13), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                      onPressed: _saving ? null : _saveCoins,
+                      onPressed: _saving ? null : () => _gated(_saveCoins),
                       icon: _saving ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.2, color: gTeal)) : const Icon(Icons.savings_rounded, color: gTeal),
                       label: Text(st.pendingShares > 0 ? 'ذخیره سکه‌ها (${wFa(st.pendingShares)} در انتظار)' : 'ذخیره سکه‌ها', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                     ),
@@ -443,7 +508,7 @@ class _InvitePageState extends State<InvitePage> {
                         const SizedBox(width: 8),
                         FilledButton(
                           style: FilledButton.styleFrom(backgroundColor: gTeal, foregroundColor: gBg, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16)),
-                          onPressed: ReferralService.instance.appliedCode.isNotEmpty ? null : _apply,
+                          onPressed: ReferralService.instance.appliedCode.isNotEmpty ? null : () => _gated(_apply),
                           child: _applying
                               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4, color: gBg))
                               : Text(ReferralService.instance.appliedCode.isNotEmpty ? '✓ ثبت‌شده' : 'ثبت', style: const TextStyle(fontWeight: FontWeight.w900)),
