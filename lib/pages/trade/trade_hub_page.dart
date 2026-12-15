@@ -20,6 +20,7 @@ import 'trade_models.dart';
 import 'trade_order_panel.dart';
 import 'trade_scalp_panel.dart';
 import 'trade_texts.dart';
+import 'trade_theme.dart';
 
 const Color _red = Color(0xffff5b6e);
 const List<String> _syms = <String>['BTC', 'ETH', 'DOGE', 'TON'];
@@ -99,6 +100,8 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
     });
     TradeHold.load();
     _holdTimer = Timer.periodic(const Duration(seconds: 1), (_) => _expireCheck());
+    TradeTheme.i.addListener(_onTheme);
+    TradeTheme.i.load();
     _loadPrefs();
     _loadLock();
     _poll();
@@ -106,8 +109,13 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
     _timer = Timer.periodic(const Duration(seconds: 6), (_) => _poll());
   }
 
+  void _onTheme() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    TradeTheme.i.removeListener(_onTheme);
     if (_full) {
       SystemChrome.setPreferredOrientations(<DeviceOrientation>[]);
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -457,7 +465,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
     final tfs = _adv ? _tfsAdv : _tfsSimple;
     final lines = _posLines();
     final price = _tick?.price;
-    final chartH = (MediaQuery.of(context).size.height * 0.46).clamp(320.0, 480.0).toDouble();
+    final chartH = (MediaQuery.of(context).size.height * TradeTheme.i.chartFactor).clamp(TradeTheme.i.chartMin, TradeTheme.i.chartMax).toDouble();
     final kb = MediaQuery.of(context).viewInsets.bottom > 60;
     final panel = !_unlocked
         ? _lockArea()
@@ -527,6 +535,12 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
           Wrap(spacing: 8, runSpacing: 4, children: [
             for (final s in _syms) _chip(s == 'TON' ? 'GRAM' : s, _sym == s, () => _pick(s, _tf)),
             _cyrChip(),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: TT.t('th_title'),
+              icon: Icon(Icons.palette_rounded, color: TradeTheme.i.key, size: 26),
+              onPressed: () => showTradeThemeSheet(context),
+            ),
           ]),
           const SizedBox(height: 10),
           Row(
@@ -549,16 +563,16 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
               child: Text('${TT.t('source')}: ${_tick!.source}${_source.isNotEmpty && _source != _tick!.source ? ' / $_source' : ''} · ${TT.t('updated')}: ${_hms(_tick!.ts)}', style: const TextStyle(color: gMuted, fontSize: 11)),
             ),
           const SizedBox(height: 10),
-          Wrap(spacing: 8, children: [for (final t in tfs) _chip(t, _tf == t, () => _pick(_sym, t))]),
+          Wrap(spacing: 8, runSpacing: 8, children: [for (final t in tfs) _chip(t, _tf == t, () => _pick(_sym, t))]),
           if (_adv && _unlocked) ...[
             const SizedBox(height: 6),
-            Wrap(spacing: 8, children: [
+            Wrap(spacing: 8, runSpacing: 8, children: [
               _chip(TT.t('mode_normal'), !_scalp, () => _setScalp(false)),
               _chip('⚡ ${TT.t('mode_scalp')}', _scalp, () => _setScalp(true)),
             ]),
           ],
           const SizedBox(height: 6),
-          Wrap(spacing: 8, children: [
+          Wrap(spacing: 8, runSpacing: 8, children: [
             _chip(TT.t('candles'), !_line, () => setState(() => _line = false)),
             _chip(TT.t('line'), _line, () => setState(() => _line = true)),
             if (_adv) ...[
@@ -583,6 +597,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
                 showMacd: _adv && _macd,
                 lines: lines,
                 price: price,
+                symbol: _sym,
                 height: chartH,
                 onFullscreen: _enterFull,
                 onTouch: (v) {
@@ -666,6 +681,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
                 const SizedBox(width: 8),
                 Text('● ${_feedOk ? TT.t('feed_ok') : TT.t('feed_down')}', style: TextStyle(color: _feedOk ? gTeal : _red, fontSize: 11, fontWeight: FontWeight.w700)),
                 const Spacer(),
+                IconButton(icon: Icon(Icons.palette_rounded, color: TradeTheme.i.key, size: 24), onPressed: () => showTradeThemeSheet(context)),
                 IconButton(icon: const Icon(Icons.fullscreen_exit_rounded, color: gGold, size: 28), onPressed: _exitFull),
               ]),
             ),
@@ -698,6 +714,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
                       showMacd: _adv && _macd,
                       lines: _posLines(),
                       price: price,
+                      symbol: _sym,
                       height: h,
                       onTouch: (v) {
                         if (_chartTouch != v && mounted) setState(() => _chartTouch = v);
@@ -1154,17 +1171,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
     );
   }
 
-  Widget _chip(String label, bool on, VoidCallback f) => ChoiceChip(
-        label: Text(label),
-        selected: on,
-        onSelected: (_) => f(),
-        selectedColor: gGold.withValues(alpha: 0.25),
-        backgroundColor: gPanel,
-        labelStyle: TextStyle(color: on ? gGold : gMuted, fontWeight: FontWeight.w700, fontSize: 12.5),
-        side: BorderSide(color: on ? gGold : gLine),
-        showCheckmark: false,
-        visualDensity: VisualDensity.compact,
-      );
+  Widget _chip(String label, bool on, VoidCallback f) => tradeChip(label, on, f);
 
   Widget _tag(String s, Color c) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
