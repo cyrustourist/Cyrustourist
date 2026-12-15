@@ -224,8 +224,7 @@ class _WheelPainter extends CustomPainter {
         )..layout();
         tp.paint(canvas, Offset(-tp.width / 2, -rr * .74 - tp.height / 2));
         if (p.kind == 'c' && p.label.length <= 4) {
-          final coin = TextPainter(text: TextSpan(text: '🪙', style: TextStyle(fontSize: rr * .12)), textDirection: TextDirection.rtl)..layout();
-          coin.paint(canvas, Offset(-coin.width / 2, -rr * .5 - coin.height / 2));
+          _paintCyrCoin(canvas, Offset(0, -rr * .5), rr * .095);
         }
         canvas.restore();
       }
@@ -235,6 +234,43 @@ class _WheelPainter extends CustomPainter {
       canvas.drawCircle(Offset(cos(an), sin(an)) * (R - size.width * .02), size.width * .011, Paint()..color = j.isEven ? const Color(0xffffe08a) : Colors.white);
     }
     canvas.restore();
+  }
+
+  /// سکه‌ی CYR (همان طرح ویجت CyrCoin: گرادیان طلایی + حلقه + نوشتهٔ CYR) روی بوم گردونه.
+  void _paintCyrCoin(Canvas canvas, Offset c, double r) {
+    final rect = Rect.fromCircle(center: c, radius: r);
+    canvas.drawCircle(c + Offset(0, r * .08), r, Paint()..color = Colors.black26);
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..shader = const RadialGradient(
+          center: Alignment(-0.35, -0.4),
+          colors: <Color>[Color(0xfffff3a8), Color(0xfff5b82e), Color(0xffb9770e)],
+          stops: <double>[0, 0.55, 1],
+        ).createShader(rect),
+    );
+    canvas.drawCircle(
+      c,
+      r - r * .05,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * .1
+        ..color = const Color(0xffffd978),
+    );
+    canvas.drawCircle(
+      c,
+      r * .78,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = r * .05
+        ..color = const Color(0xffc68a1a),
+    );
+    final tp = TextPainter(
+      text: TextSpan(text: 'CYR', style: TextStyle(color: const Color(0xff7a4a00), fontWeight: FontWeight.w900, fontSize: r * .55)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
   }
 
   @override
