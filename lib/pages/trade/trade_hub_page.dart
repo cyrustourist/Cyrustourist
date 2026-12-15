@@ -10,6 +10,8 @@ import 'trade_api.dart';
 import 'trade_bot.dart';
 import 'trade_chart.dart';
 import 'trade_draft.dart';
+import 'cyr_coin_info_page.dart';
+import 'cyr_widgets.dart';
 import 'trade_equity.dart';
 import 'trade_hold_picker.dart';
 import 'trade_lessons.dart';
@@ -21,7 +23,7 @@ import 'trade_texts.dart';
 
 const Color _red = Color(0xffff5b6e);
 const List<String> _syms = <String>['BTC', 'ETH', 'DOGE', 'TON'];
-const List<String> _tfsAdv = <String>['1m', '5m', '15m', '30m', '1h', '4h', '1d'];
+const List<String> _tfsAdv = <String>['1m', '5m', '15m', '30m', '1h', '4h', '12h', '1d'];
 const List<String> _tfsSimple = <String>['15m', '1h', '1d'];
 const String _prefAdv = 'cyrus_trade_adv_v1';
 
@@ -400,6 +402,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
             if (_unlocked) const Padding(padding: EdgeInsetsDirectional.only(start: 6), child: Icon(Icons.verified_rounded, color: gTeal, size: 20)),
           ]),
           actions: [
+            IconButton(tooltip: 'CYR', icon: const CyrCoin(size: 26), onPressed: _openCyr),
             Padding(
               padding: const EdgeInsetsDirectional.only(end: 8),
               child: SegmentedButton<bool>(
@@ -521,7 +524,10 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-          Wrap(spacing: 8, children: [for (final s in _syms) _chip(s == 'TON' ? 'GRAM' : s, _sym == s, () => _pick(s, _tf))]),
+          Wrap(spacing: 8, runSpacing: 4, children: [
+            for (final s in _syms) _chip(s == 'TON' ? 'GRAM' : s, _sym == s, () => _pick(s, _tf)),
+            _cyrChip(),
+          ]),
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -760,6 +766,18 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
     }
     _draft.setLimit(_draft.clampLimit(_draft.defaultLimit()));
   }
+
+  /// کلید سکه‌ی CYR: عرضه، در گردش، سوخته‌شده، استیک، استخر و نمودارهای مخصوص CYR
+  void _openCyr() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CyrCoinInfoPage()));
+
+  Widget _cyrChip() => ActionChip(
+        avatar: const CyrCoin(size: 20),
+        label: Text('CYR ${TT.t('coin_info')}', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 12.5)),
+        onPressed: _openCyr,
+        backgroundColor: gPanel,
+        side: const BorderSide(color: gGold, width: 1.4),
+        visualDensity: VisualDensity.compact,
+      );
 
   Widget _lineBar() {
     return AnimatedBuilder(
