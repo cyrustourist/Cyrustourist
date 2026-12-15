@@ -24,7 +24,7 @@ import 'trade_theme.dart';
 
 const Color _red = Color(0xffff5b6e);
 const List<String> _syms = <String>['BTC', 'ETH', 'DOGE', 'TON'];
-const List<String> _tfsAdv = <String>['1m', '5m', '15m', '30m', '1h', '4h', '12h', '1d'];
+const List<String> _tfsAdv = <String>['1m', '5m', '15m', '30m', '1h', '4h', '12h', '1d', '1w', '1M', '1Y'];
 const List<String> _tfsSimple = <String>['15m', '1h', '1d'];
 const String _prefAdv = 'cyrus_trade_adv_v1';
 
