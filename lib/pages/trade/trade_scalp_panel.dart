@@ -148,7 +148,7 @@ class TradeScalpPanelState extends State<TradeScalpPanel> {
   Widget build(BuildContext context) {
     final now = DateTime.now().millisecondsSinceEpoch;
     final open = <TradePos>[for (final p in widget.positions) if (p.isScalp && !p.isPending) p];
-    final done = widget.history.where((h) => h.isScalp && (h.reason == 'sl' || h.reason == 'tp' || h.reason == 'manual' || h.reason == 'liq')).toList();
+    final done = widget.history.where((h) => h.isScalp && (h.reason == 'sl' || h.reason == 'tp' || h.reason == 'manual' || h.reason == 'liq' || h.reason == 'time')).toList();
     final wins = done.where((h) => h.pnl > 0).length;
     final held = done.where((h) => h.heldMs > 0).toList();
     final avgMs = held.isEmpty ? 0 : (held.fold<int>(0, (a, h) => a + h.heldMs) / held.length).round();
