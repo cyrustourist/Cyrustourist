@@ -41,7 +41,8 @@ _Scale _calcScale(List<Candle> c, int from, int to, List<ChartLine> lines) {
   final cLo = lo, cHi = hi;
   for (final l in lines) {
     // خطی که خیلی دور از قیمت‌هاست (مثلاً وسط تایپ) مقیاس نمودار را بهم نمی‌ریزد
-    if (l.price > 0 && l.price >= cLo * 0.7 && l.price <= cHi * 1.3) {
+    final span = (cHi - cLo) * 0.6 + cHi * 0.002;
+    if (l.price > 0 && l.price >= cLo - span && l.price <= cHi + span) {
       if (l.price < lo) lo = l.price;
       if (l.price > hi) hi = l.price;
     }
@@ -51,7 +52,7 @@ _Scale _calcScale(List<Candle> c, int from, int to, List<ChartLine> lines) {
   return _Scale(lo - pad, hi + pad);
 }
 
-double _plotH(bool vol) => _chartH - (vol ? _chartH * 0.16 : 0.0) - 4;
+double _plotH(bool vol, double ch) => ch - (vol ? ch * 0.16 : 0.0) - 4;
 
 /// پنجره‌ی دیده‌شده‌ی نمودار: [from, to)
 class _Win {
@@ -65,6 +66,8 @@ class _ViewState extends ChangeNotifier {
   double visible = 60; // تعداد شمع دیده‌شده
   double offset = 0; // تعداد شمع از آخر (۰ = آخرین)
   _Scale? frozen; // مقیاس قیمت هنگام کشیدن خط SL/TP ثابت می‌ماند
+  double yZoom = 1; // بزرگ‌نمایی عمودی (با کشیدن اعداد قیمت بالا و پایین)
+  double yPan = 0; // جابه‌جایی عمودی نما، به نسبت ارتفاع بازه
 
   void set(double v, double o) {
     visible = v;
@@ -73,6 +76,32 @@ class _ViewState extends ChangeNotifier {
   }
 
   void ping() => notifyListeners();
+
+  void zoomY(double factor) {
+    yZoom = (yZoom * factor).clamp(0.35, 12.0).toDouble();
+    notifyListeners();
+  }
+
+  void panY(double frac) {
+    yPan = (yPan + frac).clamp(-3.0, 3.0).toDouble();
+    notifyListeners();
+  }
+
+  void resetY() {
+    yZoom = 1;
+    yPan = 0;
+    notifyListeners();
+  }
+
+  /// مقیاس خودکار + زوم و جابه‌جایی عمودی کاربر
+  _Scale calc(List<Candle> c, int from, int to, List<ChartLine> lines) {
+    final b = _calcScale(c, from, to, lines);
+    final mid = (b.hi + b.lo) / 2 + yPan * (b.hi - b.lo);
+    final half = (b.hi - b.lo) / 2 / yZoom;
+    return _Scale(mid - half, mid + half);
+  }
+
+  _Scale scaleFor(List<Candle> c, int from, int to, List<ChartLine> lines) => frozen ?? calc(c, from, to, lines);
 
   _Win win(int n) {
     final vis = visible.round().clamp(1, math.max(1, n)).toInt();
@@ -99,7 +128,15 @@ class TradeChart extends StatefulWidget {
     this.draft,
     this.price,
     this.onTouch,
+    this.height = _chartH,
+    this.onFullscreen,
   });
+
+  /// ارتفاع بخش اصلی نمودار (بدون RSI/MACD)
+  final double height;
+
+  /// اگر داده شود، دکمه‌ی تمام‌صفحه نشان داده می‌شود
+  final VoidCallback? onFullscreen;
 
   final List<Candle> candles;
   final bool line, showMa, showVol, showRsi, showMacd;
@@ -182,7 +219,11 @@ class _TradeChartState extends State<TradeChart> {
     _view.set(v, _view.offset.clamp(0.0, math.max(0, n - v)).toDouble());
   }
 
-  void _reset() => _view.set(60, 0);
+  void _reset() {
+    _view.yZoom = 1;
+    _view.yPan = 0;
+    _view.set(60, 0);
+  }
 
   List<ChartLine> _draftLines() {
     final d = widget.draft;
@@ -191,6 +232,7 @@ class _TradeChartState extends State<TradeChart> {
     final out = <ChartLine>[];
     if (d.sl != null) out.add(ChartLine(d.sl!, _down, 'SL', thick: true, zoneFrom: e));
     if (d.tp != null) out.add(ChartLine(d.tp!, _up, 'TP', thick: true, zoneFrom: e));
+    if (d.limitEntry != null) out.add(ChartLine(d.limitEntry!, Colors.white, 'ORDER', thick: true));
     return out;
   }
 
@@ -291,7 +333,7 @@ class _TradeChartState extends State<TradeChart> {
   Widget _body(BuildContext context) {
     final cs = widget.candles;
     if (cs.isEmpty) {
-      return const SizedBox(height: _chartH, child: Center(child: CircularProgressIndicator(color: gGold)));
+      return SizedBox(height: widget.height, child: const Center(child: CircularProgressIndicator(color: gGold)));
     }
     _ensure();
     final allLines = <ChartLine>[...widget.lines, ..._draftLines()];
@@ -301,6 +343,7 @@ class _TradeChartState extends State<TradeChart> {
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
+            if (widget.onFullscreen != null) IconButton(visualDensity: VisualDensity.compact, tooltip: '[ ]', icon: const Icon(Icons.fullscreen_rounded, color: gGold, size: 24), onPressed: widget.onFullscreen),
             IconButton(visualDensity: VisualDensity.compact, tooltip: '⟲', icon: const Icon(Icons.fit_screen_rounded, color: gMuted, size: 20), onPressed: _reset),
             IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.remove_circle_outline, color: gMuted, size: 20), onPressed: () => _zoom(15)),
             IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.add_circle_outline, color: gMuted, size: 20), onPressed: () => _zoom(-15)),
@@ -310,22 +353,43 @@ class _TradeChartState extends State<TradeChart> {
           builder: (context, box) {
             _plotW = math.max(50.0, box.maxWidth - _axisW);
             return SizedBox(
-              height: _chartH,
+              height: widget.height,
               width: double.infinity,
               child: Stack(
                 children: [
                   Positioned.fill(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _MainPainter(_view, cs, widget.line, widget.showMa, widget.showVol, _ma20, _ma50, allLines, widget.price),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    right: _axisW,
                     child: Listener(
                       behavior: HitTestBehavior.opaque,
                       onPointerDown: _onDown,
                       onPointerMove: _onMove,
                       onPointerUp: _onEnd,
                       onPointerCancel: _onEnd,
-                      child: RepaintBoundary(
-                        child: CustomPaint(
-                          painter: _MainPainter(_view, cs, widget.line, widget.showMa, widget.showVol, _ma20, _ma50, allLines, widget.price),
-                        ),
-                      ),
+                    ),
+                  ),
+                  // ستون اعداد قیمت: کشیدن بالا/پایین = بزرگ‌نمایی عمودی، دو بار لمس = بازنشانی
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: _axisW + 8,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onVerticalDragStart: (_) => widget.onTouch?.call(true),
+                      onVerticalDragUpdate: (dd) => _view.zoomY(math.exp(dd.delta.dy / 120)),
+                      onVerticalDragEnd: (_) => widget.onTouch?.call(false),
+                      onVerticalDragCancel: () => widget.onTouch?.call(false),
+                      onDoubleTap: _view.resetY,
                     ),
                   ),
                   if (widget.draft != null)
@@ -334,7 +398,7 @@ class _TradeChartState extends State<TradeChart> {
                         animation: _view,
                         builder: (context, _) {
                           final w = _view.win(cs.length);
-                          final sc = _view.frozen ?? _calcScale(cs, w.from, w.to, allLines);
+                          final sc = _view.scaleFor(cs, w.from, w.to, allLines);
                           return Stack(children: _handles(sc, allLines));
                         },
                       ),
@@ -357,20 +421,21 @@ class _TradeChartState extends State<TradeChart> {
     final out = <Widget>[];
     if (d.sl != null) out.add(_handle('sl', d.sl!, _down, sc, allLines));
     if (d.tp != null) out.add(_handle('tp', d.tp!, _up, sc, allLines));
+    if (d.limitEntry != null) out.add(_handle('lim', d.limitEntry!, Colors.white, sc, allLines));
     return out;
   }
 
   Widget _handle(String kind, double price, Color color, _Scale sc, List<ChartLine> allLines) {
     final d = widget.draft!;
-    final h = _plotH(widget.showVol);
+    final h = _plotH(widget.showVol, widget.height);
     final y = h - (price - sc.lo) / (sc.hi - sc.lo) * h;
     final e = d.entry;
     final pct = (e == null || e <= 0) ? null : (price - e) / e * 100;
-    final label = '${kind == 'sl' ? 'SL' : 'TP'} ${fmtPrice(price)}${pct == null ? '' : '  ${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(2)}%'}';
-    final locked = d.locked;
+    final label = kind == 'lim' ? 'ORDER ${fmtPrice(price)}' : '${kind == 'sl' ? 'SL' : 'TP'} ${fmtPrice(price)}${pct == null ? '' : '  ${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(2)}%'}';
+    final locked = kind == 'lim' ? false : d.locked; // خط اوردر همیشه قابل کشیدن است
     return Positioned(
       left: 2,
-      top: (y - 15).clamp(0.0, _chartH - 30).toDouble(),
+      top: (y - 15).clamp(0.0, widget.height - 30).toDouble(),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onVerticalDragStart: locked
@@ -378,7 +443,7 @@ class _TradeChartState extends State<TradeChart> {
             : (_) {
                 final cs = widget.candles;
                 final w = _view.win(cs.length);
-                _view.frozen = _calcScale(cs, w.from, w.to, allLines);
+                _view.frozen = _view.calc(cs, w.from, w.to, allLines);
                 _drag = kind;
                 _dragStartPrice = price;
                 _dragAcc = 0;
@@ -391,11 +456,13 @@ class _TradeChartState extends State<TradeChart> {
                 if (fz == null || _drag != kind) return;
                 _dragAcc += dd.delta.dy;
                 var p = _dragStartPrice - _dragAcc / h * (fz.hi - fz.lo);
-                p = kind == 'sl' ? d.clampSl(p) : d.clampTp(p);
+                p = kind == 'sl' ? d.clampSl(p) : (kind == 'tp' ? d.clampTp(p) : d.clampLimit(p));
                 if (kind == 'sl') {
                   d.setSl(p);
-                } else {
+                } else if (kind == 'tp') {
                   d.setTp(p);
+                } else {
+                  d.setLimit(p);
                 }
               },
         onVerticalDragEnd: (_) {
@@ -454,7 +521,7 @@ class _MainPainter extends CustomPainter {
     final h = size.height - volH - 4;
     final win = view.win(c.length);
     final from = win.from, to = win.to;
-    final scale = view.frozen ?? _calcScale(c, from, to, lines);
+    final scale = view.scaleFor(c, from, to, lines);
     var vmax = 0.0;
     for (var i = from; i < to; i++) {
       if (c[i].v > vmax) vmax = c[i].v;
