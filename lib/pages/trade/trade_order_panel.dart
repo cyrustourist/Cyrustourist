@@ -26,8 +26,11 @@ class TradeOrderPanel extends StatefulWidget {
     required this.balance,
     required this.onPlaced,
     required this.draft,
+    this.gate,
   });
 
+  /// بررسی شناسه تأییدشده و ۱۰۰۰ سکه؛ فقط هنگام ثبت سفارش صدا زده می‌شود.
+  final Future<bool> Function()? gate;
   final String sym;
   final double? price;
   final bool feedOk, advanced;
@@ -117,6 +120,9 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
   }
 
   Future<void> _submit() async {
+    final g = widget.gate;
+    if (g != null && !await g()) return;
+    if (!mounted) return;
     final margin = (double.tryParse(_margin.text) ?? 0).roundToDouble();
     final sl = double.tryParse(_sl.text);
     final tp = _tp.text.trim().isEmpty ? null : double.tryParse(_tp.text);
