@@ -18,12 +18,15 @@ class TradeDraft extends ChangeNotifier {
   int lev = 2;
   double margin = 1000;
   double? limitEntry;
+  bool limitOn = false; // اوردر (خط سفید) روشن است؛ حتی وقتی کاربر متن قیمت را موقتاً پاک کرده
   double? livePrice;
   double? sl;
   double? tp;
   bool locked = false; // بعد از «تأیید خطوط» true می‌شود
+  int holdMin = 0; // مدت بستن خودکار به دقیقه؛ ۰ = دستی (حد ضرر همیشه فعال است)
 
   bool get isLong => side == 'long';
+  bool get hasLimit => limitOn;
   double? get entry => limitEntry ?? livePrice;
 
   double? get liq {
@@ -85,8 +88,33 @@ class TradeDraft extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// سفارش حدی (خط سفید «اوردر»): خرید باید پایین‌تر و فروش بالاتر از قیمت فعلی باشد
+  double defaultLimit() {
+    final p = livePrice ?? 0;
+    return isLong ? p * 0.997 : p * 1.003;
+  }
+
+  double clampLimit(double v) {
+    final p = livePrice;
+    if (p == null || p <= 0) return v;
+    final lo = isLong ? p * 0.5 : p * 1.0005;
+    final hi = isLong ? p * 0.9995 : p * 2;
+    return v.clamp(lo, hi).toDouble();
+  }
+
   void setLimit(double? v) {
     limitEntry = v;
+    limitOn = v != null;
+    // ورودی عوض شد؛ حد ضرر و حد سود دوباره با قاعده‌ی لیکوییدیشن هماهنگ می‌شوند
+    if (v != null) {
+      if (sl != null) sl = clampSl(sl!);
+      if (tp != null) tp = clampTp(tp!);
+    }
+    notifyListeners();
+  }
+
+  void setHold(int m) {
+    holdMin = m;
     notifyListeners();
   }
 
@@ -100,6 +128,7 @@ class TradeDraft extends ChangeNotifier {
   void setSide(String s) {
     if (side == s) return;
     side = s;
+    if (limitOn) limitEntry = clampLimit(defaultLimit());
     final e = entry;
     if (e != null) {
       if (sl != null) sl = clampSl(defaultSl(e));
@@ -112,6 +141,8 @@ class TradeDraft extends ChangeNotifier {
   void clearLines() {
     sl = null;
     tp = null;
+    limitEntry = null;
+    limitOn = false;
     locked = false;
     notifyListeners();
   }
