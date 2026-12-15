@@ -13,6 +13,7 @@ Color get _up => TradeTheme.i.up;
 Color get _down => TradeTheme.i.down;
 const double _chartH = 260;
 const double _axisW = 52;
+const double _chartRightGap = 14; // فاصله‌ی نمودار از لبهٔ راست کارت
 const int _minVisible = 15;
 
 /// خط افقی روی نمودار (ورود، حد ضرر، حد سود، لیکوییدیشن)
@@ -401,6 +402,8 @@ class _TradeChartState extends State<TradeChart> {
           children: [
             DrawToolbar(store: _store, height: widget.height),
             Expanded(
+              child: Padding(
+              padding: const EdgeInsets.only(right: _chartRightGap),
               child: LayoutBuilder(
           builder: (context, box) {
             _plotW = math.max(50.0, box.maxWidth - _axisW);
@@ -502,12 +505,13 @@ class _TradeChartState extends State<TradeChart> {
           },
         ),
             ),
+            ),
           ],
         ),
         if (widget.showRsi)
-          Padding(padding: const EdgeInsets.only(left: kDrawBarW + 3), child: SizedBox(height: 70, width: double.infinity, child: RepaintBoundary(child: CustomPaint(painter: _RsiPainter(_view, _rs, cs.length))))),
+          Padding(padding: const EdgeInsets.only(left: kDrawBarW + 3, right: _chartRightGap), child: SizedBox(height: 70, width: double.infinity, child: RepaintBoundary(child: CustomPaint(painter: _RsiPainter(_view, _rs, cs.length))))),
         if (widget.showMacd)
-          Padding(padding: const EdgeInsets.only(left: kDrawBarW + 3), child: SizedBox(height: 80, width: double.infinity, child: RepaintBoundary(child: CustomPaint(painter: _MacdPainter(_view, _mc, cs.length))))),
+          Padding(padding: const EdgeInsets.only(left: kDrawBarW + 3, right: _chartRightGap), child: SizedBox(height: 80, width: double.infinity, child: RepaintBoundary(child: CustomPaint(painter: _MacdPainter(_view, _mc, cs.length))))),
       ],
     );
   }
