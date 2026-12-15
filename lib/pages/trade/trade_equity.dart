@@ -18,7 +18,7 @@ class TradeEquityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final done = <TradePos>[
       for (final h in history.reversed)
-        if (h.reason == 'sl' || h.reason == 'tp' || h.reason == 'manual' || h.reason == 'liq') h,
+        if (h.reason == 'sl' || h.reason == 'tp' || h.reason == 'manual' || h.reason == 'liq' || h.reason == 'time') h,
     ];
     if (done.isEmpty) return const SizedBox.shrink();
     final curve = <double>[0];
