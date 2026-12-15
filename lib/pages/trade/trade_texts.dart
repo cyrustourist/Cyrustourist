@@ -46,6 +46,7 @@ class TT {
     'min_margin': ['حداقل ورود', 'Minimum'],
     'sl': ['حد ضرر (اجباری)', 'Stop loss (required)'],
     'tp': ['حد سود (اختیاری)', 'Take profit (optional)'],
+    'coin_info': ['اطلاعات سکه', 'coin info'],
     'order_line': ['اوردر', 'Order'],
     'order_hint': ['خط سفید = قیمت سفارش حدی. بکشید تا قیمت ورود را تعیین کنید؛ وقتی بازار به آن رسید معامله باز می‌شود.', 'White line = limit order price. Drag it to set your entry; the trade opens when the market reaches it.'],
     'order_clear': ['حذف اوردر', 'Remove order'],
