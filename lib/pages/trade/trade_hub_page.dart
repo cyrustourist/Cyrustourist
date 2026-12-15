@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/account_service.dart';
 import '../groups/group_ui.dart';
@@ -13,6 +12,7 @@ import 'trade_bot.dart';
 import 'trade_chart.dart';
 import 'trade_draft.dart';
 import 'cyr_coin_info_page.dart';
+import 'cyr_exchanges_page.dart';
 import 'cyr_widgets.dart';
 import 'trade_equity.dart';
 import 'trade_feed.dart';
@@ -1218,11 +1218,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
             ),
             icon: const Icon(Icons.public_rounded),
             label: Text(TT.t('live_market'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-            onPressed: () async {
-              try {
-                await launchUrl(Uri.parse('https://coinmarketcap.com/'), mode: LaunchMode.externalApplication);
-              } catch (_) {}
-            },
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CyrExchangesPage())),
           ),
         ),
         const SizedBox(height: 10),
