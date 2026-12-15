@@ -8,6 +8,7 @@ import 'trade_draft.dart';
 import 'trade_hold_picker.dart';
 import 'trade_models.dart';
 import 'trade_texts.dart';
+import 'trade_theme.dart';
 
 const Color _red = Color(0xffff5b6e);
 const double _fee = 0.0005;
@@ -278,14 +279,6 @@ class TradeScalpPanelState extends State<TradeScalpPanel> {
         ),
       );
 
-  Widget _chip(String label, bool on, VoidCallback f) => ChoiceChip(
-        label: Text(label),
-        selected: on,
-        onSelected: (_) => f(),
-        selectedColor: gGold.withValues(alpha: 0.25),
-        backgroundColor: gBg,
-        labelStyle: TextStyle(color: on ? gGold : gMuted, fontWeight: FontWeight.w700),
-        side: BorderSide(color: on ? gGold : gLine),
-        showCheckmark: false,
-      );
+  /// همان کلید زنده و خوانای بالای نمودار (رنگ پر وقتی انتخاب شده)
+  Widget _chip(String label, bool on, VoidCallback f) => tradeChip(label, on, f);
 }
