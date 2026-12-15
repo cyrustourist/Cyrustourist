@@ -5,13 +5,34 @@ import 'cyr_coin_info_page.dart';
 import 'cyr_market.dart';
 import 'trade_texts.dart';
 
-/// عکس سکه‌ی CYR (بدون فایل تصویری؛ با گرادیان) برای کارت‌ها و پس‌زمینه‌ی موجودی.
+/// عکس رسمی سکه‌ی CYR (assets/images/cyr_coin.webp، ۲۵۶×۲۵۶ و حدود ۲۸ کیلوبایت).
+/// اگر فایل عکس پیدا نشد، همان طرح گرادیانی قبلی نمایش داده می‌شود.
 class CyrCoin extends StatelessWidget {
   const CyrCoin({super.key, this.size = 56});
   final double size;
 
+  static const String asset = 'assets/images/cyr_coin.webp';
+
   @override
   Widget build(BuildContext context) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final px = (size * dpr).round().clamp(32, 256);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Image.asset(
+        asset,
+        width: size,
+        height: size,
+        cacheWidth: px,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => _fallback(),
+      ),
+    );
+  }
+
+  Widget _fallback() {
     return Container(
       width: size,
       height: size,
