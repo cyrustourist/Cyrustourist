@@ -2341,7 +2341,7 @@ class _LudoYardBadgeState extends State<_LudoYardBadge> with TickerProviderState
   }
 }
 
-Widget _ludoNamePlate(String name, double u) {
+Widget _ludoNamePlate(String name, double u, {bool big = false}) {
   return Container(
     padding: EdgeInsets.symmetric(horizontal: u * 0.4),
     decoration: BoxDecoration(
@@ -2351,7 +2351,7 @@ Widget _ludoNamePlate(String name, double u) {
     ),
     child: FittedBox(
       fit: BoxFit.scaleDown,
-      child: Text(name, maxLines: 1, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+      child: Text(name, maxLines: 1, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: big ? 18 : 12)),
     ),
   );
 }
@@ -2478,13 +2478,16 @@ Widget _ludoArenaBody({
         ),
       );
     }
+    // تخته‌های منظره‌دار: نام درشت‌تر، بیرون از خانهٔ رنگی (بالایی‌ها زیرش، پایینی‌ها بالایش)
+    final big = _Ludo.layout.scene != 0;
+    final yo = _Ludo.layout.yardOrigin(pos);
     kids.add(
       Positioned(
-        left: a.dx * u - 1.8 * u,
-        top: (a.dy + 1.55) * uy - 0.3 * u,
-        width: 3.6 * u,
-        height: 0.6 * u,
-        child: IgnorePointer(child: Center(child: _ludoNamePlate(names[k], u))),
+        left: big ? (yo.dx < 7 ? 0.05 * u : w - 4.05 * u) : a.dx * u - 1.8 * u,
+        top: big ? (yo.dy < 7 ? (yo.dy + 6 * _Ludo.yardK) * uy + 0.05 * u : yo.dy * uy - 1.05 * u) : (a.dy + 1.55) * uy - 0.3 * u,
+        width: big ? 4.0 * u : 3.6 * u,
+        height: big ? 1.0 * u : 0.6 * u,
+        child: IgnorePointer(child: Center(child: _ludoNamePlate(names[k], u, big: big))),
       ),
     );
     final hm = k < home.length ? home[k] : 0;
@@ -2500,6 +2503,23 @@ Widget _ludoArenaBody({
         ),
       );
     }
+  }
+  if (_Ludo.layout.scene != 0) {
+    // والت و مارکت CyrusTourist پایین صفحه (همان دکمه‌های تنظیمات)
+    kids.add(
+      Positioned(
+        key: const ValueKey<String>('scene-market'),
+        left: 3.9 * u,
+        width: 7.2 * u,
+        bottom: 0.2 * u,
+        height: 2.6 * u,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.bottomCenter,
+          child: SizedBox(width: 300, child: Directionality(textDirection: gDir, child: const _WalletMarketBar())),
+        ),
+      ),
+    );
   }
   return Directionality(
     textDirection: TextDirection.ltr,
@@ -3397,6 +3417,7 @@ Widget _buildLudoBoard({
     if (hide.contains(pl)) continue; // بازیکن اخراج‌شده: مهره‌هایش از صفحه برداشته می‌شود
     final p = toks[pl][i];
     var c = p == 0 ? _yardSlotScreen((seats[pl] + q) % 4, i) : rotU(_Ludo.unit(seats, pl, i, p));
+    if (p != 0) c = Offset(c.dx, 7.5 + (c.dy - 7.5) * _Ludo.layout.vk);
     final grp = groups[keys[id]]!;
     if (grp.length > 1) {
       final a = 2 * pi * grp.indexOf(id) / grp.length;
@@ -4001,7 +4022,12 @@ class _LudoPainter extends CustomPainter {
         dx = -dy;
         dy = t;
       }
-      return Offset((7.5 + dx) * ux, (7.5 + dy) * uy);
+      return Offset((7.5 + dx) * ux, (7.5 + dy * L.vk) * uy);
+    }
+
+    if (L.scene != 0) {
+      _paintScenicBoard(canvas, size, L, pt);
+      return;
     }
 
     // قاب
@@ -4115,8 +4141,148 @@ class _LudoPainter extends CustomPainter {
     );
   }
 
+  /// تخته‌های منظره‌دار: فقط ظاهر؛ خانه‌ها همان خانه‌های منطق بازی‌اند.
+  void _paintScenicBoard(Canvas canvas, Size size, LudoLayout L, Offset Function(double, double) pt) {
+    final w = size.width;
+    final h = size.height;
+    final ux = w / 15;
+    final uy = h / 15;
+    canvas.save();
+    canvas.clipRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(ux * 0.6)));
+    _paintLudoScene(canvas, size, L.scene);
+    canvas.restore();
+
+    // صفحهٔ چوبی بیضی
+    final c = Offset(w / 2, h / 2);
+    final disc = Rect.fromCenter(center: c, width: 14.7 * ux, height: 14.7 * L.vk * uy + 0.4 * ux);
+    canvas.drawOval(
+      disc.shift(Offset(0, ux * 0.35)),
+      Paint()
+        ..color = const Color(0x88000000)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, ux * 0.35),
+    );
+    canvas.drawOval(disc, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: <Color>[Color(0xffb8743c), Color(0xff6b3716)]).createShader(disc));
+    final face = disc.deflate(ux * 0.32);
+    canvas.drawOval(face, Paint()..shader = const RadialGradient(colors: <Color>[Color(0xfffff1d6), Color(0xffe4bd85)]).createShader(face));
+    canvas.save();
+    canvas.clipPath(Path()..addOval(face));
+    final grain = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = ux * 0.05
+      ..color = const Color(0x22804a1c);
+    for (var x = face.left + ux * 0.4; x < face.right; x += ux * 0.75) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(x, face.top)
+          ..cubicTo(x + ux * 0.5, face.top + face.height * 0.33, x - ux * 0.5, face.top + face.height * 0.66, x + ux * 0.15, face.bottom),
+        grain,
+      );
+    }
+    canvas.restore();
+
+    final hr = ux * L.cellR;
+    for (var i = 0; i < L.n; i++) {
+      final o = pt(L.track[i].dx, L.track[i].dy);
+      final owner = i % L.quarter == 0 ? i ~/ L.quarter : -1;
+      if (owner >= 0) {
+        _hole(canvas, o, hr, ring: _ludoSeatColors[owner], tint: const Color(0xfff7ead0), star: true, starColor: _ludoSeatColors[owner]);
+      } else {
+        _hole(canvas, o, hr, tint: const Color(0xffc9955c), solid: true, star: L.safe.contains(i), starColor: const Color(0xff5a2d0c));
+      }
+    }
+    for (var k = 0; k < 4; k++) {
+      for (var n = 0; n < L.laneLen; n++) {
+        _hole(canvas, pt(L.lane[k][n].dx, L.lane[k][n].dy), ux * L.laneR, tint: _ludoSeatColors[k], solid: true);
+      }
+    }
+    canvas.drawCircle(c, 1.65 * ux, Paint()..color = const Color(0xff7a421b));
+    canvas.drawCircle(c, 1.42 * ux, Paint()..color = const Color(0xfff6dfb4));
+  }
+
   @override
   bool shouldRepaint(covariant _LudoPainter old) => old.activeSeat != activeSeat || old.skin != skin || old.q != q || old.lk != lk || old.lid != lid;
+}
+
+/// منظرهٔ پشت تخته (با کد کشیده می‌شود؛ بدون عکس و بدون افزایش حجم برنامه).
+void _paintLudoScene(Canvas canvas, Size size, int scene) {
+  final w = size.width;
+  final h = size.height;
+  final rnd = Random(7);
+  void band(double top, double bottom, List<Color> colors) {
+    final r = Rect.fromLTRB(0, top * h, w, bottom * h);
+    canvas.drawRect(r, Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: colors).createShader(r));
+  }
+
+  void pine(double x, double y, double s, Color color) {
+    canvas.drawRect(Rect.fromLTWH(x - s * 0.08, y - s * 0.2, s * 0.16, s * 0.3), Paint()..color = const Color(0xff4a2a12));
+    for (var i = 0; i < 3; i++) {
+      final by = y - s * 0.15 - i * s * 0.35;
+      final half = s * (0.48 - i * 0.11);
+      canvas.drawPath(
+        Path()
+          ..moveTo(x - half, by)
+          ..lineTo(x, by - s * 0.6)
+          ..lineTo(x + half, by)
+          ..close(),
+        Paint()..color = Color.lerp(color, Colors.white, i * 0.08)!,
+      );
+    }
+  }
+
+  void trees(double from, double to, int count, Color color) {
+    for (var i = 0; i < count; i++) {
+      final t = i / count;
+      pine(rnd.nextDouble() * w, h * (from + (to - from) * t), w * (0.09 + 0.06 * t), Color.lerp(color, Colors.black, rnd.nextDouble() * 0.3)!);
+    }
+  }
+
+  if (scene == 1) {
+    band(0, 0.09, const <Color>[Color(0xff5ec8ff), Color(0xffd9f4ff)]);
+    final sun = Offset(w * 0.64, h * 0.042);
+    canvas.drawCircle(sun, w * 0.11, Paint()..shader = const RadialGradient(colors: <Color>[Color(0xaafff3b0), Color(0x00fff3b0)]).createShader(Rect.fromCircle(center: sun, radius: w * 0.11)));
+    canvas.drawCircle(sun, w * 0.048, Paint()..color = const Color(0xffffe066));
+    band(0.09, 0.24, const <Color>[Color(0xff0a6fb5), Color(0xff35c9d6)]);
+    final foam = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.008
+      ..strokeCap = StrokeCap.round
+      ..color = const Color(0x99ffffff);
+    for (var i = 0; i < 26; i++) {
+      final x = rnd.nextDouble() * w;
+      final y = h * (0.1 + rnd.nextDouble() * 0.12);
+      canvas.drawArc(Rect.fromLTWH(x, y, w * 0.07, w * 0.03), 3.4, 2.6, false, foam);
+    }
+    band(0.23, 0.74, const <Color>[Color(0xfff7dfa3), Color(0xffe2b870)]);
+    canvas.drawPath(
+      Path()
+        ..moveTo(0, h * 0.235)
+        ..quadraticBezierTo(w * 0.25, h * 0.215, w * 0.5, h * 0.235)
+        ..quadraticBezierTo(w * 0.75, h * 0.255, w, h * 0.232),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.022
+        ..color = Colors.white,
+    );
+    band(0.72, 1, const <Color>[Color(0xff3f9b4b), Color(0xff0c3d1f)]);
+    trees(0.75, 1.02, 60, const Color(0xff1f7a3a));
+  } else {
+    band(0, 0.26, const <Color>[Color(0xffffb76b), Color(0xffffe7b8)]);
+    for (var i = 0; i < 3; i++) {
+      final x = w * (0.2 + 0.32 * i);
+      canvas.drawPath(
+        Path()
+          ..moveTo(x - w * 0.34, h * 0.2)
+          ..lineTo(x, h * (0.045 + 0.025 * (i % 2)))
+          ..lineTo(x + w * 0.34, h * 0.2)
+          ..close(),
+        Paint()..color = Color.lerp(const Color(0xff5b7fa6), const Color(0xff2f4f74), i / 3)!,
+      );
+    }
+    band(0.19, 1, const <Color>[Color(0xff5cab4f), Color(0xff0a3319)]);
+    trees(0.17, 0.27, 34, const Color(0xff2c7d3f));
+    trees(0.3, 0.72, 46, const Color(0xff2f8a42));
+    trees(0.74, 1.02, 60, const Color(0xff1c6b33));
+  }
 }
 
 // ================================================================= منچ جمعی (گوشی‌های نزدیک، بدون اینترنت)
