@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 /// اندیکاتورها: میانگین متحرک، RSI و MACD (محاسبه روی گوشی، بدون کتابخانه‌ی اضافه).
 List<double?> sma(List<double> v, int n) {
   final out = List<double?>.filled(v.length, null);
@@ -56,4 +58,38 @@ MacdResult macd(List<double> c) {
   final s = ema(m, 9);
   final h = <double>[for (var i = 0; i < c.length; i++) m[i] - s[i]];
   return MacdResult(m, s, h);
+}
+
+class BollResult {
+  BollResult(this.up, this.mid, this.lo);
+  final List<double?> up, mid, lo;
+}
+
+/// باند بولینگر: میانگین ساده‌ی n کندل ± k برابر انحراف معیار
+BollResult bollinger(List<double> c, [int n = 20, double k = 2]) {
+  final up = List<double?>.filled(c.length, null);
+  final mid = List<double?>.filled(c.length, null);
+  final lo = List<double?>.filled(c.length, null);
+  for (var i = n - 1; i < c.length; i++) {
+    var sum = 0.0;
+    for (var j = i - n + 1; j <= i; j++) {
+      sum += c[j];
+    }
+    final m = sum / n;
+    var v = 0.0;
+    for (var j = i - n + 1; j <= i; j++) {
+      v += (c[j] - m) * (c[j] - m);
+    }
+    final sd = math.sqrt(v / n);
+    mid[i] = m;
+    up[i] = m + k * sd;
+    lo[i] = m - k * sd;
+  }
+  return BollResult(up, mid, lo);
+}
+
+/// EMA با نادیده گرفتن n-1 مقدار اول (که هنوز پایدار نیستند)
+List<double?> emaLine(List<double> c, int n) {
+  final e = ema(c, n);
+  return <double?>[for (var i = 0; i < e.length; i++) i < n - 1 ? null : e[i]];
 }
