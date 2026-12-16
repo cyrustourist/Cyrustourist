@@ -24,6 +24,8 @@ class LudoLayout {
     this.crossHalf = 7.15,
     this.outline = const <Offset>[],
     this.plateW = 1.0,
+    this.vk = 1.0,
+    this.scene = 0,
   });
 
   final String id;
@@ -53,6 +55,12 @@ class LudoLayout {
   final List<Offset> outline;
   final double plateW;
 
+  /// فشردگی عمودی مسیر روی صفحه (فقط ظاهر) تا بالا و پایین برای منظره جا باز شود.
+  final double vk;
+
+  /// ۰ = بدون منظره، ۱ = دریا و جنگل، ۲ = جنگل و کوه.
+  final int scene;
+
   int get n => track.length;
   int get quarter => track.length ~/ 4;
   int get laneLen => lane[0].length;
@@ -77,7 +85,7 @@ class LudoLayout {
 class LudoLayouts {
   LudoLayouts._();
 
-  static const List<int> prices = <int>[0, 80, 250, 450, 600];
+  static const List<int> prices = <int>[0, 80, 250, 450, 600, 0, 0];
 
   static final LudoLayout classic = _cross(
     id: 'classic', fa: 'کلاسیک صلیبی', en: 'Classic cross', price: 0, arm: 6,
@@ -95,8 +103,15 @@ class LudoLayouts {
     id: 'jungle', fa: 'مسیر جنگل', en: 'Jungle trail', price: 600, curve: _polar(_jungleR),
   );
 
+  static final LudoLayout beach = _radial(
+    id: 'beach', fa: 'ساحل و دریا', en: 'Beach and sea', price: 0, curve: _polar(_roundR), scene: 1,
+  );
+  static final LudoLayout woods = _radial(
+    id: 'woods', fa: 'جنگل سبز', en: 'Green forest', price: 0, curve: _polar(_roundR), scene: 2,
+  );
+
   /// ترتیب نمایش در فروشگاه.
-  static final List<LudoLayout> all = <LudoLayout>[classic, shortCross, star, mountain, jungle];
+  static final List<LudoLayout> all = <LudoLayout>[classic, shortCross, star, mountain, jungle, beach, woods];
 
   static LudoLayout byId(String id) {
     for (final l in all) {
@@ -226,7 +241,10 @@ class LudoLayouts {
   /// برگ‌های نرم جنگل.
   static double _jungleR(double th) => 5.5 + 1.1 * cos(4 * th) + 0.2 * cos(8 * th);
 
-  static LudoLayout _radial({required String id, required String fa, required String en, required int price, required List<Offset> curve, int n = 52}) {
+  /// حلقهٔ گرد برای تخته‌های منظره‌دار.
+  static double _roundR(double th) => 5.7 + 1.0 * cos(4 * th);
+
+  static LudoLayout _radial({required String id, required String fa, required String en, required int price, required List<Offset> curve, int n = 52, int scene = 0}) {
     final m = curve.length;
     final cum = <double>[0];
     for (var i = 0; i < m; i++) {
@@ -265,6 +283,7 @@ class LudoLayouts {
       cellR: spacing * 0.42, laneR: min(0.42, spacing * 0.5),
       yardK: 0.62,
       outline: curve, plateW: spacing * 1.25,
+      vk: scene == 0 ? 1.0 : 0.65, scene: scene,
     );
   }
 }
