@@ -51,6 +51,7 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
   final TextEditingController _limit = TextEditingController();
   String? _cid;
   bool _busy = false;
+  double _riskPct = 1; // درصدی از سرمایه که کاربر حاضر است در این معامله ریسک کند
 
   @override
   void initState() {
@@ -295,6 +296,7 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
           if (_isLimit) Padding(padding: const EdgeInsets.only(top: 4), child: Text(TT.t('order_hint'), style: const TextStyle(color: gMuted, fontSize: 11, height: 1.6))),
           _field(_margin, '${TT.t('margin')} · ${TT.t('min_margin')} 250', onChanged: (v) => widget.draft.margin = double.tryParse(v) ?? 0),
           Wrap(spacing: 8, children: [for (final v in const <String>['250', '1000', '5000']) _chip(v, false, () { _margin.text = v; _touch(); widget.draft.setMargin(double.parse(v)); })]),
+          _riskCalc(),
           _field(_sl, TT.t('sl'), onChanged: (v) => widget.draft.sl = double.tryParse(v), suffix: TextButton(onPressed: _autoSl, child: Text(TT.t('sl2'), style: const TextStyle(color: gGold, fontSize: 12)))),
           _field(_tp, TT.t('tp'), onChanged: (v) => widget.draft.tp = double.tryParse(v)),
           TradeHoldPicker(draft: widget.draft),
@@ -389,6 +391,80 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
 
   /// همان کلید زنده و خوانای بالای نمودار (رنگ پر وقتی انتخاب شده)
   Widget _chip(String label, bool on, VoidCallback f) => tradeChip(label, on, f);
+
+  /// مبلغ ورود (مارجین) که اگر قیمت دقیقاً به حد ضرر برسد، ضرر خالص (با کارمزدها) برابر مبلغ ریسک شود.
+  /// همان فرمول پیش‌نمایش ریسک: ضرر = مارجین × اهرم × (فاصله‌ی حد ضرر + کارمزد بازشدن + کارمزد بستن).
+  double? _marginForRisk(double risk, double entry, double sl) {
+    if (entry <= 0 || sl <= 0 || risk <= 0) return null;
+    final per = _lev * ((entry - sl).abs() / entry + _fee + _fee * sl / entry);
+    return per <= 0 ? null : risk / per;
+  }
+
+  /// محاسبه‌گر حجم از روی ریسک: «می‌خواهم ۱٪ سرمایه را ریسک کنم» ← مبلغ ورود پیشنهادی
+  Widget _riskCalc() {
+    final fa = TT.fa;
+    final bal = widget.balance;
+    final entry = _entry;
+    final sl = widget.draft.sl ?? double.tryParse(_sl.text);
+    final children = <Widget>[
+      Text(fa ? '🎯 محاسبه‌گر ریسک (آموزشی)' : '🎯 Risk calculator (educational)', style: const TextStyle(color: gGold, fontWeight: FontWeight.w800, fontSize: 13)),
+      const SizedBox(height: 6),
+      Wrap(spacing: 8, runSpacing: 6, children: [
+        for (final v in const <double>[0.5, 1, 2, 3]) _chip('${v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toString()}%', _riskPct == v, () => setState(() => _riskPct = v)),
+      ]),
+      const SizedBox(height: 6),
+    ];
+    Text hint(String t) => Text(t, style: const TextStyle(color: gMuted, fontSize: 11.5, height: 1.7));
+    if (bal == null || bal <= 0) {
+      children.add(hint(fa ? 'موجودی کیف پول هنوز نیامده است.' : 'Wallet balance is not loaded yet.'));
+    } else if (entry == null || sl == null) {
+      children.add(hint(fa ? 'اول حد ضرر را روی نمودار یا در فیلد حد ضرر بگذارید؛ بعد مبلغ پیشنهادی نشان داده می‌شود.' : 'Set the stop loss first (on the chart or in its field); the suggested amount then appears.'));
+    } else {
+      final risk = bal * _riskPct / 100;
+      final raw = _marginForRisk(risk, entry, sl);
+      if (raw == null) {
+        children.add(hint(fa ? 'با این حد ضرر محاسبه ممکن نیست.' : 'Cannot calculate with this stop loss.'));
+      } else {
+        var m = raw.floorToDouble();
+        String? note;
+        if (m > bal) {
+          m = bal.floorToDouble();
+          note = fa ? 'مبلغ لازم از موجودی بیشتر بود؛ تا سقف موجودی کم شد (ریسک واقعی کمتر از انتخاب شماست). برای مبلغ کمتر، حد ضرر را دورتر یا اهرم را پایین‌تر بگذارید.' : 'The needed amount exceeded your balance and was capped (real risk is below your choice).';
+        } else if (m < _minMargin) {
+          m = _minMargin;
+          note = fa ? 'مبلغ محاسبه‌شده کمتر از حداقل ۲۵۰ بود؛ حداقل گذاشته شد و ریسک واقعی بیشتر از انتخاب شماست. حد ضرر را نزدیک‌تر کنید.' : 'The calculated amount was below the 250 minimum; the minimum is used so real risk is above your choice. Move the stop loss closer.';
+        }
+        final per = _lev * ((entry - sl).abs() / entry + _fee + _fee * sl / entry);
+        final real = m * per;
+        final realPct = real / bal * 100;
+        children.add(Text(
+          fa ? 'مبلغ ورود پیشنهادی: ${fmtNum(m, 0)} CYR' : 'Suggested entry amount: ${fmtNum(m, 0)} CYR',
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+        ));
+        children.add(hint(fa
+            ? 'اگر قیمت به حد ضرر برسد حدود ${fmtNum(real, 1)} CYR (${realPct.toStringAsFixed(1)}٪ موجودی) از دست می‌روید؛ اهرم x$_lev.'
+            : 'If price hits the stop loss you lose about ${fmtNum(real, 1)} CYR (${realPct.toStringAsFixed(1)}% of balance); leverage x$_lev.'));
+        if (note != null) children.add(Padding(padding: const EdgeInsets.only(top: 4), child: Text(note, style: const TextStyle(color: _red, fontSize: 11.5, height: 1.7))));
+        children.add(Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton(
+            onPressed: () {
+              _margin.text = m.toStringAsFixed(0);
+              _touch();
+              widget.draft.setMargin(m);
+            },
+            child: Text(fa ? 'اعمال در مبلغ ورود' : 'Apply to entry amount', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
+          ),
+        ));
+      }
+    }
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: gBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: gLine)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+    );
+  }
 
   Widget _field(TextEditingController c, String label, {Widget? suffix, ValueChanged<String>? onChanged}) => Padding(
         padding: const EdgeInsets.only(top: 12),
