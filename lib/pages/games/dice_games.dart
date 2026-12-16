@@ -404,7 +404,7 @@ Widget _diceControls({
 List<int> _pawnStates(List<int> row, int fin) => <int>[for (final p in row) p == 0 ? 0 : (p >= fin ? 2 : 1)];
 
 /// نسبتِ بزرگ‌کردنِ ناحیهٔ لمسِ تاس از هر طرف (نسبت به اندازهٔ تاس)؛ در حالت «لمس بزرگ‌تر» ۰٫۵.
-double _dieHitPad() => LudoPrefs.hitScale > 1 ? 0.5 : 0.0;
+double _dieHitPad() => LudoPrefs.hitScale > 1 ? 0.6 : 0.35;
 
 /// تاسِ میانهٔ تخته: فقط با لمسِ خودِ تاس می‌اندازید. دورِ تاس یک نیم‌هلالِ طلاییِ چهار مهره‌ای (مهره‌های بازیکنِ نوبت) است.
 class _CenterDie extends StatefulWidget {
@@ -473,8 +473,8 @@ class _CenterDieState extends State<_CenterDie> with TickerProviderStateMixin {
         ignoring: !widget.enabled,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: LudoPrefs.instantTouch ? null : widget.onRoll,
-          onTapDown: LudoPrefs.instantTouch ? (_) => widget.onRoll() : null,
+          onTap: null,
+          onTapDown: (_) => widget.onRoll(),
           child: Center(
             child: SizedBox(
               width: s,
@@ -4503,6 +4503,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   @override
   void initState() {
     super.initState();
+    _Ludo.layout = LudoLayouts.byId(LudoPrefs.board.value);
     _Ludo.online = true;
     LudoPrefs.load();
     LudoTalk.reset();
@@ -4925,7 +4926,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     }
     if (key != _dlKey) {
       _dlKey = key;
-      dlMs = DateTime.now().millisecondsSinceEpoch + (ph == 'pick' ? 30 : 25) * 1000;
+      dlMs = DateTime.now().millisecondsSinceEpoch + (ph == 'pick' ? 40 : 35) * 1000;
     }
   }
 
@@ -4940,7 +4941,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   void _clockTick() {
     if (widget.online && stage == 'host') _lobbyTick();
     if (!mounted || stage != 'play') return;
-    if (isHost && winner < 0 && dlMs > 0 && DateTime.now().millisecondsSinceEpoch > dlMs && !busy) {
+    if (isHost && winner < 0 && dlMs > 0 && !_inSettings && DateTime.now().millisecondsSinceEpoch > dlMs && !busy) {
       _autoPlay();
       return;
     }
@@ -5146,6 +5147,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         'win': winner,
         'ord': order,
         'seq': seq,
+        'bd': _Ludo.layout.id,
         'tl': _tlNow(),
         'lv': lives,
         'out': outOrder,
@@ -5177,6 +5179,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       stage = 'play';
       lost = false;
       tl = (m['tl'] as num?)?.toInt() ?? 0;
+      if (m['bd'] != null) _Ludo.layout = LudoLayouts.byId(m['bd']);
       tlAt = DateTime.now().millisecondsSinceEpoch;
       _lastSnap = DateTime.now().millisecondsSinceEpoch;
       ids
@@ -5265,6 +5268,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   void _hostStart() {
     if (ids.length < (widget.online ? 1 : 2)) return;
     _gen++;
+    _Ludo.layout = LudoLayouts.byId(LudoPrefs.board.value);
     _fillBots();
     LudoTalk.reset();
     seats = _ludoSeats(ids.length);
@@ -5344,7 +5348,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       who: who,
       roll: r,
       cap: cap,
-      fin: 57,
+      fin: _Ludo.fin,
       before: before,
       after: toks,
       n: seats.length,
@@ -5580,7 +5584,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     }
     // مهمان: یک بلیت فقط یک بار فرستاده می‌شود (کلیک‌های پشت‌سرهم نادیده گرفته می‌شود)
     final now = DateTime.now().millisecondsSinceEpoch;
-    if (_rollSentTk == _rollTk && now - _rollSentAt < 4000) return;
+    if (_rollSentTk == _rollTk && now - _rollSentAt < 2500) return;
     _rollSentTk = _rollTk;
     _rollSentAt = now;
     final tk = _rollTk;
@@ -5590,11 +5594,11 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       msgKey = '';
     });
     _sendRollMsg(tk);
-    Future<void>.delayed(const Duration(milliseconds: 1500), () {
+    Future<void>.delayed(const Duration(milliseconds: 700), () {
       if (!mounted || _rollSentTk != tk || seq != seq0) return;
       _sendRollMsg(tk); // اگر پیام گم شده باشد یک بار دیگر (میزبان با همان بلیت فقط یک بار می‌پذیرد)
     });
-    Future<void>.delayed(const Duration(milliseconds: 4200), () {
+    Future<void>.delayed(const Duration(milliseconds: 2800), () {
       if (!mounted || _rollSentTk != tk || seq != seq0) return;
       setState(() {
         _rollSentTk = -1;
@@ -5816,12 +5820,26 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     );
   }
 
-  void _openLudoSettings() {
-    _showLudoSettings(
+  bool _inSettings = false;
+
+  Future<void> _openLudoSettings() async {
+    _inSettings = true; // میزبان: تا وقتی تنظیمات باز است نوبت رد نمی‌شود
+    await _showLudoSettings(
       context,
       onBoard: () => showSkinSheet(context, game: 'ludo', title: 'طرح صفحه منچ', names: <String>[for (final k in kLudoSkins) k.name], prices: <int>[for (final k in kLudoSkins) k.price], preview: ludoPreview, onChanged: () => setState(() {})),
       onChat: () => setState(() => chatOn = !chatOn),
     );
+    _inSettings = false;
+    if (!mounted) return;
+    _dlKey = ''; // مهلت نوبت از نو
+    _updateDeadline();
+    final next = LudoLayouts.byId(LudoPrefs.board.value);
+    final cur = _Ludo.layout;
+    final fits = (next.n == cur.n && next.laneLen == cur.laneLen) || toks.every((r) => r.every((p) => p == 0));
+    if (isHost && next.id != cur.id && fits) {
+      setState(() => _Ludo.layout = next);
+      _push();
+    }
   }
 
   Widget _playStage(BuildContext context) {
@@ -5838,7 +5856,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       msg: ms,
       ranks: _ludoRanksLine(order, pnames),
       tl: secs,
-      tlTotal: ph == 'pick' ? 30 : 25,
+      tlTotal: ph == 'pick' ? 40 : 35,
       onSettings: _openLudoSettings,
       onChat: () => setState(() {
         chatOn = true;
