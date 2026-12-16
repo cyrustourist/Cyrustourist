@@ -890,9 +890,16 @@ class _GamesHubPageState extends State<GamesHubPage> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
             children: [
-              if (_loading && _w.data.isEmpty)
-                const Padding(padding: EdgeInsets.all(40), child: Center(child: CircularProgressIndicator(color: gGold)))
-              else ...[
+              // صفحه فوراً (بدون منتظر ماندن برای اینترنت) نشان داده می‌شود؛ کیف سکه در پس‌زمینه به‌روز می‌شود.
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.all(Radius.circular(4)),
+                    child: LinearProgressIndicator(minHeight: 3, color: gGold, backgroundColor: gLine),
+                  ),
+                ),
+              ...[
                 _walletCard(),
                 const CyrPriceCard(),
                 WheelEntryCard(walletCoins: _totalCoins()),
