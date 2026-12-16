@@ -884,10 +884,10 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Wrap(spacing: 8, runSpacing: 4, children: [
-              if (!_scalp) _chip('🔴 ${TT.t('sl_line')}', hasSl, _toggleSl),
-              if (!_scalp) _chip('🟢 ${TT.t('tp_line')}', hasTp, _toggleTp),
+              _chip('🔴 ${TT.t('sl_line')}', hasSl, _toggleSl),
+              _chip('🟢 ${TT.t('tp_line')}', hasTp, _toggleTp),
               _chip('⚪ ${TT.t('order_line')}', hasLim, _toggleLimit),
-              if (!_scalp && (hasSl || hasTp)) _chip(_draft.locked ? '✏️ ${TT.t('edit_lines')}' : '✓ ${TT.t('confirm_lines')}', _draft.locked, () => _draft.setLocked(!_draft.locked)),
+              if (hasSl || hasTp) _chip(_draft.locked ? '✏️ ${TT.t('edit_lines')}' : '✓ ${TT.t('confirm_lines')}', _draft.locked, () => _draft.setLocked(!_draft.locked)),
             ]),
             if (any && !_draft.locked)
               Padding(padding: const EdgeInsets.only(top: 4), child: Text(hasLim && !hasSl && !hasTp ? TT.t('order_hint') : TT.t('drag_hint'), style: const TextStyle(color: gMuted, fontSize: 11.5))),
