@@ -70,6 +70,7 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
     _syncText(_sl, d.sl);
     _syncText(_tp, d.tp);
     _syncText(_limit, d.limitEntry);
+    _cid = null;
     setState(() {});
   }
 
@@ -124,8 +125,9 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
     if (g != null && !await g()) return;
     if (!mounted) return;
     final margin = (double.tryParse(_margin.text) ?? 0).roundToDouble();
-    final sl = double.tryParse(_sl.text);
-    final tp = _tp.text.trim().isEmpty ? null : double.tryParse(_tp.text);
+    // منبع اصلی خطوط خود پیش‌نویس (نمودار) است؛ اگر متن فیلد هماهنگ نشده بود هم ثبت از روی خط‌ها انجام می‌شود.
+    final sl = widget.draft.sl ?? double.tryParse(_sl.text);
+    final tp = widget.draft.tp ?? (_tp.text.trim().isEmpty ? null : double.tryParse(_tp.text));
     if (margin < _minMargin) {
       gToast(context, TT.err('min_margin'));
       return;
@@ -225,7 +227,7 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
     widget.draft.lev = _lev;
     final margin = double.tryParse(_margin.text) ?? 0;
     final entry = _entry;
-    final sl = double.tryParse(_sl.text);
+    final sl = widget.draft.sl ?? double.tryParse(_sl.text);
     final canPlace = widget.feedOk && !_busy;
 
     Widget? preview;
@@ -297,7 +299,7 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
           _field(_tp, TT.t('tp'), onChanged: (v) => widget.draft.tp = double.tryParse(v)),
           TradeHoldPicker(draft: widget.draft),
           if (preview != null) preview,
-          if (entry != null && entry > 0 && margin > 0) _lineTable(),
+          if (entry != null && entry > 0) _lineTable(),
           const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
@@ -317,10 +319,11 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
 
   Widget _lineTable() {
     final d = widget.draft;
-    final slV = double.tryParse(_sl.text);
-    final tpV = _tp.text.trim().isEmpty ? null : double.tryParse(_tp.text);
+    final slV = d.sl ?? double.tryParse(_sl.text);
+    final tpV = d.tp ?? (_tp.text.trim().isEmpty ? null : double.tryParse(_tp.text));
     if (slV == null && tpV == null) return const SizedBox.shrink();
-    d.margin = double.tryParse(_margin.text) ?? 0;
+    final mg = double.tryParse(_margin.text) ?? 0;
+    d.margin = mg > 0 ? mg : _minMargin;
     final rows = <Widget>[];
     Widget row(String name, Color c, double price) {
       final r = d.resultAt(price);
