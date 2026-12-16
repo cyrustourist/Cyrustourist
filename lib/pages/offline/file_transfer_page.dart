@@ -137,7 +137,10 @@ class _FileTransferPageState extends State<FileTransferPage> with SingleTickerPr
 
   Future<void> _pick(FileType type) async {
     try {
-      final r = await FilePicker.platform.pickFiles(type: type, allowMultiple: true, withData: false, withReadStream: false);
+      final r = await FilePicker.platform.pickFiles(type: type, allowMultiple: true, withData: false, withReadStream: false, onFileLoading: (s) {
+        // فیلم‌های بزرگ قبل از ارسال کپی می‌شوند؛ کاربر بداند برنامه گیر نکرده
+        if (s == FilePickerStatus.picking && mounted) _snack(_t('در حال آماده‌سازی فایل… کمی صبر کنید', 'Preparing the file… please wait'));
+      });
       if (r == null || !mounted) return;
       var sent = 0;
       for (final f in r.files) {
