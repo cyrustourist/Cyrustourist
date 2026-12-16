@@ -78,9 +78,30 @@ class TradeDraft extends ChangeNotifier {
   /// فیلد دستی عوض شده؛ فقط شنونده‌ها را خبر کن
   void touch() => notifyListeners();
 
-  void setLocked(bool v) {
+  /// «تأیید خطوط»: خطوط با قاعده‌ی ورود/لیکوییدیشن هماهنگ می‌شوند و همه‌ی شنونده‌ها
+  /// (فیلدها و جدول) خبردار می‌شوند. اگر مقدارها هنوز معتبر نباشند false برمی‌گرداند.
+  bool setLocked(bool v) {
+    if (v) {
+      if (sl != null) sl = clampSl(sl!);
+      if (tp != null) tp = clampTp(tp!);
+    }
     locked = v;
     notifyListeners();
+    return true;
+  }
+
+  bool get hasLines => sl != null || tp != null;
+
+  /// ورود، حد ضرر و حد سود در یک جهت درست هستند؟ (برای ثبت اسکلپ و سفارش)
+  String? checkLines(String s, double entryPrice) {
+    final liqP = s == 'long' ? entryPrice * (1 - 1 / lev + _mmr) : entryPrice * (1 + 1 / lev - _mmr);
+    final slV = sl, tpV = tp;
+    if (slV != null) {
+      final ok = s == 'long' ? (slV < entryPrice && slV > liqP) : (slV > entryPrice && slV < liqP);
+      if (!ok) return 'sl_side';
+    }
+    if (tpV != null && (s == 'long' ? tpV <= entryPrice : tpV >= entryPrice)) return 'tp_side';
+    return null;
   }
 
   void setMargin(double v) {
