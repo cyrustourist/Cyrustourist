@@ -382,6 +382,7 @@ jobs:
           cat > "$HOME/.gradle/init.d/repos.init.gradle" <<'EOF_INIT'
           beforeSettings { settings ->
             settings.pluginManagement.repositories {
+              maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
               mavenCentral()
               google()
               gradlePluginPortal()
