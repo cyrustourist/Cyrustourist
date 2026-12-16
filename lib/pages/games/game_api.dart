@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -5,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/badge_service.dart';
 import 'game_economy.dart';
+import 'game_wheel.dart' show WheelStore;
 
 /// فراخوانی‌های /api/game/* (از همان مسیر امن BadgeService با X-Cyrus-Token).
 class GameApi {
@@ -127,6 +129,7 @@ class GameWallet extends ChangeNotifier {
     if (w is Map) {
       data = Map<String, dynamic>.from(w);
       _save();
+      if (w['coins'] is num) unawaited(WheelStore.instance.settle(coins));
     }
     final ok = j['success'] == true;
     error = ok ? '' : ((j['error'] as String?) ?? 'fail');
@@ -139,6 +142,7 @@ class GameWallet extends ChangeNotifier {
     if (w is Map) {
       data = Map<String, dynamic>.from(w);
       _save();
+      if (w['coins'] is num) unawaited(WheelStore.instance.settle(coins));
       notifyListeners();
     }
   }
@@ -204,29 +208,26 @@ class GameWallet extends ChangeNotifier {
     return 0;
   }
 
+  bool _flushing = false;
+
+  /// هر دسته بعد از ارسال موفق همان لحظه از صف حذف می‌شود تا با قطع اینترنت دوباره فرستاده نشود.
   Future<void> flushQueue() async {
-    if (_queue.isEmpty) return;
-    final groups = <String, int>{};
-    for (final e in _queue) {
-      final k = '${e['result']}|${e['level']}';
-      groups[k] = (groups[k] ?? 0) + ((e['n'] as num?)?.toInt() ?? 1);
-    }
-    for (final entry in groups.entries) {
-      final parts = entry.key.split('|');
-      var left = entry.value;
-      while (left > 0) {
-        final n = left > 5 ? 5 : left;
-        final j = await GameApi.post('/api/game/offline', {'result': parts[0], 'level': parts[1], 'n': n});
-        if (j == null) {
-          await _save();
-          return; // هنوز اینترنت نیست؛ صف می‌ماند
-        }
+    if (_flushing || _queue.isEmpty) return;
+    _flushing = true;
+    try {
+      while (_queue.isNotEmpty) {
+        final result = '${_queue.first['result']}';
+        final level = '${_queue.first['level']}';
+        final batch = _queue.where((e) => '${e['result']}' == result && '${e['level']}' == level).take(5).toList();
+        final j = await GameApi.post('/api/game/offline', {'result': result, 'level': level, 'n': batch.length});
+        if (j == null) return; // هنوز اینترنت نیست؛ باقی‌ماندهٔ صف می‌ماند
+        _queue.removeWhere(batch.contains);
         _apply(j);
-        left -= n;
+        await _save();
       }
+      notifyListeners();
+    } finally {
+      _flushing = false;
     }
-    _queue.clear();
-    await _save();
-    notifyListeners();
   }
 }
