@@ -15,6 +15,8 @@ import 'game_api.dart';
 import 'game_economy.dart';
 import 'game_shop_sheet.dart';
 import 'game_texts.dart';
+import 'ludo_layouts.dart';
+import 'ludo_prefs.dart';
 import 'game_wheel.dart';
 import '../../services/screen_mirror_service.dart';
 import '../../services/tv_cast_server.dart';
@@ -162,7 +164,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
   }
 
   /// بیلیارد تمام‌صفحه اجرا می‌شود (بدون نوار عنوان و نوارهای سیستم) تا میز بزرگ‌تر دیده شود.
-  bool get _full => widget.asset.endsWith('/pool.html') || widget.asset.endsWith('/bowling.html') || widget.asset.endsWith('/archery.html') || widget.asset.endsWith('/traffic.html');
+  bool get _full => widget.asset.endsWith('/pool.html') || widget.asset.endsWith('/bowling.html') || widget.asset.endsWith('/archery.html') || widget.asset.endsWith('/traffic.html') || widget.asset.endsWith('/ludo_boards.html');
 
   bool get _isPool => widget.asset.endsWith('/pool.html');
 
@@ -613,6 +615,30 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
       switch ('${m['a']}') {
         case 'bal':
           _reply(id, true, GameEconomy.balance);
+          break;
+        case 'lb':
+          // فروشگاه تخته‌های منچ: own / buy:<id> / use:<id>
+          await LudoPrefs.load();
+          final parts = what.split(':');
+          final cmd = parts.first;
+          final lay = LudoLayouts.byId(parts.length > 1 ? parts[1] : '');
+          var lbOk = true;
+          if (cmd == 'buy' && lay.price > 0) {
+            lbOk = await GameEconomy.buy(context, 'board_${lay.id}', lay.price, 'تختهٔ «${lay.fa}»');
+          } else if (cmd == 'use') {
+            if (lay.price == 0 || GameEconomy.isOwned('board_${lay.id}')) {
+              await LudoPrefs.setBoard(lay.id);
+            } else {
+              lbOk = false;
+            }
+          }
+          var mask = 0;
+          for (var k = 0; k < LudoLayouts.all.length; k++) {
+            final b = LudoLayouts.all[k];
+            if (b.price == 0 || GameEconomy.isOwned('board_${b.id}')) mask |= 1 << k;
+          }
+          final curIdx = LudoLayouts.all.indexWhere((b) => b.id == LudoPrefs.board.value);
+          _reply(id, lbOk, GameEconomy.balance, mask | ((curIdx < 0 ? 0 : curIdx) << 8));
           break;
         case 'spend':
           final ok = n > 0 && n <= 20000 && await GameEconomy.pay(context, n, what.isEmpty ? (GameT.fa ? widget.titleFa : widget.titleEn) : what);
