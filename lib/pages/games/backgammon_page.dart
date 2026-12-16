@@ -1003,7 +1003,10 @@ class _BackgammonPageState extends State<BackgammonPage> {
   void _applySnap(Map<String, dynamic> m) {
     final sq = (m['seq'] as num?)?.toInt() ?? 0;
     _lastSnap = DateTime.now().millisecondsSinceEpoch;
-    if (started && sq <= seq) return;
+    if (started && sq <= seq) {
+      if (lost) setState(() => lost = false);
+      return;
+    }
     List<int> ints(dynamic l) => (l as List<dynamic>).map((e) => (e as num).toInt()).toList();
     final prevMsg = msgKey;
     setState(() {
@@ -1069,8 +1072,10 @@ class _BackgammonPageState extends State<BackgammonPage> {
     } else if (stage == 'play' && started) {
       if (isHost) {
         _sendNet(_snap());
-        if (!lost && peerUid.isNotEmpty && !_mesh.isReachable(peerUid) && ph != 'over') {
-          setState(() => lost = true);
+        // قطع موقت: با وصل شدن دوبارهٔ حریف، بازی خودکار ادامه پیدا می‌کند
+        if (mode == BgMode.nearby && peerUid.isNotEmpty && ph != 'over') {
+          final gone = !_mesh.isReachable(peerUid);
+          if (gone != lost) setState(() => lost = gone);
         }
       } else if (!lost && now - _lastSnap > 20000 && ph != 'over') {
         setState(() => lost = true);
