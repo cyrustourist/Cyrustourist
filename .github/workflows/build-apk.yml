@@ -400,12 +400,24 @@ jobs:
               gradlePluginPortal()
             }
           }
-          gradle.allprojects {
-            buildscript.repositories {
+          // مخزن پروژه فقط وقتی اضافه می‌شود که Gradle مخزن‌های پروژه را قبول کند
+          // (در غیر این صورت خطای «prefer settings repositories» می‌دهد).
+          def cyrusProjectRepos = false
+          gradle.settingsEvaluated { settings ->
+            try {
+              cyrusProjectRepos = settings.dependencyResolutionManagement.repositoriesMode.get().toString().contains('PREFER_PROJECT')
+            } catch (Throwable t) {
+              cyrusProjectRepos = false
+            }
+          }
+          gradle.allprojects { prj ->
+            prj.buildscript.repositories {
               maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
             }
-            repositories {
-              maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+            if (cyrusProjectRepos) {
+              prj.repositories {
+                maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+              }
             }
           }
           EOF_INIT
