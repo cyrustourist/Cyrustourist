@@ -8,8 +8,14 @@ import 'trade_texts.dart';
 
 const Color _up = Color(0xff29e0ad);
 const Color _dn = Color(0xffff5b6e);
-const Color _cEma9 = Color(0xff66d9ff);
-const Color _cEma21 = Color(0xffff9f43);
+// رنگ‌ها دقیقاً همان رنگ‌های نمودار زنده‌اند
+const Color _cEma9 = Color(0xffff9f43); // EMA 9 نارنجی
+const Color _cEma21 = Color(0xff2ee6a6); // EMA 21 سبز
+const Color _cMacd = Color(0xff66d9ff); // خط MACD آبی
+const Color _cSig = Color(0xffffd36a); // خط سیگنال زرد
+const Color _cMa20 = Color(0xff66d9ff); // MA 20 آبی
+const Color _cMa50 = Color(0xffffd36a); // MA 50 زرد
+const Color _cBb = Color(0xffb28cff); // باند بولینگر بنفش
 
 String _l(String fa, String en) => TT.fa ? fa : en;
 
@@ -20,6 +26,8 @@ class TradeLessonsSection {
 
   static List<Widget> widgets() {
     return <Widget>[
+      _header('📊 ${_l('راهنمای نمودار و اندیکاتورها', 'Chart & indicators guide')}'),
+      for (final x in _guideLessons()) _tile(x),
       _header('🕯 ${_l('کندل‌شناسی', 'Candlestick basics')}'),
       for (final x in _candleLessons()) _tile(x),
       _header('⚡ ${_l('آموزش اسکلپ', 'Scalping lessons')}'),
@@ -67,6 +75,113 @@ class TradeLessonsSection {
       );
     });
   }
+
+  static List<_Lesson> _guideLessons() => <_Lesson>[
+        _Lesson(
+          _l('نمودار کندلی یا خطی؟', 'Candles or line chart?'),
+          _AnatomyPainter(),
+          1.25,
+          [
+            _l('با کلید «کندل» هر کندل چهار قیمت (باز، بسته، بالا، پایین) را نشان می‌دهد؛ برای تحلیل و دیدن سایه‌ها بهترین است.', 'The Candles button shows four prices per candle (open, close, high, low); best for analysis and wicks.'),
+            _l('با کلید «خط» فقط قیمت بسته‌شدن به هم وصل می‌شود؛ تصویر ساده‌تر و آرام‌تر است و برای دیدن روند کلی خوب است.', 'The Line button joins only closing prices; a calmer picture that is good for the overall trend.'),
+            _l('تایم‌فریم (مثل ۱m، ۵m، ۱۵m، ۱h) مشخص می‌کند هر کندل چه مدتی را نشان بدهد. تایم‌فریم کوچک‌تر یعنی حرکت‌های ریزتر و نویز بیشتر.', 'The timeframe (1m, 5m, 15m, 1h…) sets how long each candle lasts. Smaller timeframes show finer moves and more noise.'),
+          ],
+        ),
+        _Lesson(
+          _l('کار با نمودار: حرکت، زوم و ابزارها', 'Using the chart: pan, zoom and tools'),
+          null,
+          1.5,
+          [
+            _l('یک انگشت: نمودار را چپ و راست بکشید. می‌توانید آخرین شمع را هم به سمت چپ بکشید تا فضای خالی کنار قیمت لحظه‌ای باز شود.', 'One finger: drag the chart left and right. You can even pull the latest candle to the left to leave free space beside the live price.'),
+            _l('دو انگشت: زوم. دکمه‌های + و − هم زوم می‌کنند و دکمه‌ی بازنشانی نما را به حالت اول برمی‌گرداند. دکمه‌ی تمام‌صفحه نمودار را بزرگ می‌کند.', 'Two fingers: zoom. The + and − buttons also zoom, the reset button restores the default view, and the fullscreen button enlarges the chart.'),
+            _l('کشیدن اعداد قیمت در محور سمت راست، بزرگ‌نمایی و جابه‌جایی عمودی را عوض می‌کند.', 'Dragging the price numbers on the right axis changes vertical zoom and position.'),
+            _l('نوار ابزار سمت چپ نمودار برای کشیدن خط روند، خط افقی و عمودی، کادر و خط‌کش است؛ ترسیم‌ها روی گوشی ذخیره می‌شوند.', 'The toolbar on the left draws trend lines, horizontal and vertical lines, boxes and a ruler; drawings are saved on your phone.'),
+            _l('اندیکاتورهای MA، EMA، BB، Vol و MACD در حالت «پیشرفته» هستند؛ هر کدام کلید روشن/خاموش جدا دارد. اگر نمودار شلوغ شد، فقط یکی دو تا را روشن بگذارید.', 'MA, EMA, BB, Vol and MACD are in Advanced mode, each with its own on/off button. If the chart gets crowded, keep only one or two on.'),
+          ],
+        ),
+        _Lesson(
+          _l('MA: میانگین متحرک (خط آبی و زرد)', 'MA: moving average (blue and yellow)'),
+          _DemoPainter(_Demo.ma),
+          1.35,
+          [
+            _l('MA میانگین قیمت بسته‌شدن چند کندل اخیر است و نویز قیمت را صاف می‌کند. روی نمودار MA 20 آبی (میانگین ۲۰ کندل) و MA 50 زرد (میانگین ۵۰ کندل) است.', 'MA is the average close of the last few candles and smooths price noise. On the chart MA 20 is blue (20 candles) and MA 50 is yellow (50 candles).'),
+            _l('قیمت بالای MA و شیب رو به بالا یعنی روند صعودی؛ قیمت زیر MA و شیب رو به پایین یعنی روند نزولی. MA 20 کوتاه‌مدت‌تر و MA 50 کندتر است.', 'Price above a rising MA suggests an uptrend; below a falling MA a downtrend. MA 20 is quicker, MA 50 slower.'),
+            _l('وقتی MA 20 از پایین، MA 50 را قطع کند (کراس صعودی) شتاب بالا می‌رود و برعکس. MA همیشه کمی عقب است؛ در بازار خنثی سیگنال دروغ زیاد می‌دهد.', 'When MA 20 crosses above MA 50 (bullish cross) momentum is rising, and the reverse for a bearish cross. MA always lags and gives many false signals in a flat market.'),
+          ],
+        ),
+        _Lesson(
+          _l('EMA: میانگین متحرک نمایی (نارنجی و سبز)', 'EMA: exponential average (orange and green)'),
+          _DemoPainter(_Demo.ema),
+          1.35,
+          [
+            _l('EMA مثل MA است ولی به قیمت‌های تازه وزن بیشتری می‌دهد، پس سریع‌تر واکنش نشان می‌دهد. روی نمودار EMA 9 نارنجی و EMA 21 سبز است.', 'EMA is like MA but weights recent prices more, so it reacts faster. On the chart EMA 9 is orange and EMA 21 is green.'),
+            _l('وقتی نارنجی از پایین، سبز را بالا بزند و قیمت بالای هر دو باشد، شتاب کوتاه‌مدت صعودی است؛ عکس آن نزولی. EMA برای اسکلپ و تایم‌فریم ۱ و ۵ دقیقه مناسب‌تر از MA است.', 'When orange crosses above green with price above both, short-term momentum is up; the reverse is down. EMA suits scalping on 1 and 5 minutes better than MA.'),
+            _l('در بازار رنج، دو خط مدام همدیگر را قطع می‌کنند؛ آنجا سیگنال نگیرید. جزئیات بیشتر در بخش «آموزش اسکلپ» است.', 'In a ranging market the two lines keep crossing; skip signals there. More in the Scalping lessons.'),
+          ],
+        ),
+        _Lesson(
+          _l('BB: باند بولینگر (سایه‌ی بنفش)', 'BB: Bollinger Bands (purple band)'),
+          _DemoPainter(_Demo.bb),
+          1.35,
+          [
+            _l('باند بولینگر یک خط میانی (میانگین ۲۰ کندل) و دو باند بالا و پایین دارد که به اندازه‌ی ۲ برابر انحراف معیار (نوسان) از آن فاصله دارند. روی نمودار به‌صورت سایه‌ی بنفش دیده می‌شود.', 'Bollinger Bands have a middle line (20-candle average) and two outer bands 2 standard deviations (volatility) away. They show as a purple band on the chart.'),
+            _l('وقتی بازار پرنوسان است باندها باز می‌شوند و وقتی آرام است تنگ می‌شوند. تنگ شدن شدید (فشردگی) معمولاً قبل از یک حرکت قوی می‌آید، ولی جهت آن را نمی‌گوید.', 'Bands widen when volatility is high and tighten when it is calm. A strong squeeze often comes before a big move, but it does not say which direction.'),
+            _l('در بازار خنثی، برخورد قیمت به باند بالا یا پایین می‌تواند نشانه‌ی برگشت به سمت خط میانی باشد. در روند قوی، قیمت می‌تواند مدت‌ها «روی» یک باند حرکت کند؛ لمس باند یعنی «حتماً برمی‌گردد» نیست.', 'In a flat market a touch of the upper or lower band can mean a return to the middle line. In a strong trend price can ride a band for a long time; a touch does not mean it will reverse.'),
+            _l('بهتر است تأیید کندل برگشتی و RSI را هم کنار آن ببینید و حد ضرر را حتماً بگذارید.', 'Confirm with a reversal candle and RSI, and always set a stop loss.'),
+          ],
+        ),
+        _Lesson(
+          _l('Vol: حجم معاملات', 'Vol: trading volume'),
+          _DemoPainter(_Demo.vol),
+          1.35,
+          [
+            _l('میله‌های حجم زیر نمودار نشان می‌دهند در هر کندل چقدر معامله شده است؛ رنگ سبز برای کندل صعودی و قرمز برای نزولی است.', 'Volume bars under the chart show how much traded in each candle; green for rising candles and red for falling ones.'),
+            _l('حرکت قیمت همراه با حجم بالا معتبرتر است. شکست یک سطح با حجم کم، بیشتر احتمال دارد دروغین باشد. حجم خیلی زیاد بعد از حرکت طولانی می‌تواند نشانه‌ی خستگی روند باشد.', 'A price move on high volume is more reliable. A level break on low volume is more likely false. Very high volume after a long move can signal an exhausted trend.'),
+          ],
+        ),
+        _Lesson(
+          _l('RSI و MACD (پنل‌های زیر نمودار)', 'RSI and MACD (panels under the chart)'),
+          _DemoPainter(_Demo.rsi),
+          1.35,
+          [
+            _l('RSI عددی بین ۰ و ۱۰۰ است (روی نمودار دوره‌ی ۱۴): بالای ۷۰ اشباع خرید و زیر ۳۰ اشباع فروش. فقط «شدت حرکت» را نشان می‌دهد، نه دستور خرید یا فروش.', 'RSI is a number from 0 to 100 (period 14 on the chart): above 70 overbought, below 30 oversold. It shows move strength only, not a buy or sell order.'),
+            _l('MACD (۱۲، ۲۶، ۹) دو خط (MACD آبی و سیگنال زرد) و هیستوگرام دارد و تغییر شتاب را نشان می‌دهد. وقتی آبی بالای زرد برود شتاب صعودی است و برعکس.', 'MACD (12, 26, 9) has two lines (blue MACD and yellow signal) and a histogram showing momentum change. Blue above yellow means rising momentum, and the reverse.'),
+            _l('نمونه‌ی استفاده در اسکلپ در بخش «آموزش اسکلپ» همین صفحه آمده است.', 'Scalping examples are in the Scalping lessons on this page.'),
+          ],
+        ),
+        _Lesson(
+          _l('خط‌های روی نمودار: SL، TP و اوردر', 'Chart lines: SL, TP and order'),
+          _OrdersPainter(),
+          1.5,
+          [
+            _l('🔴 حد ضرر (SL): قیمتی که اگر به آن برسد معامله بسته می‌شود تا ضرر بیشتر نشود. در ترید عادی اجباری است. 🟢 حد سود (TP): قیمتی که با رسیدن به آن، معامله با سود بسته می‌شود (اختیاری). ⚪ اوردر: قیمتی که می‌خواهید معامله در آن باز شود (خرید پایین‌تر و فروش بالاتر از قیمت فعلی).', 'SL: the price that closes the trade to stop further loss (required in normal trades). TP: the price that closes the trade in profit (optional). Order: the price where you want the trade to open (buy below, sell above the current price).'),
+            _l('کلیدهای «حد ضرر»، «حد سود» و «اوردر» زیر نمودار خط را روی نمودار می‌گذارند. دسته‌ی رنگی خط را بالا و پایین بکشید؛ درصد فاصله از ورود و جدول سود و زیان (با کارمزد) همان لحظه عوض می‌شود.', 'The SL, TP and Order buttons under the chart place the line. Drag its coloured handle up or down; the distance from entry and the profit/loss table (fees included) update live.'),
+            _l('«تأیید خطوط» خط‌ها را قفل می‌کند (علامت قفل) و جدول نهایی را می‌سازد؛ با «ویرایش خطوط» دوباره باز می‌شوند. فیلدهای حد ضرر و حد سود در فرم سفارش هم‌زمان با خط‌ها پر می‌شوند.', 'Confirm lines locks them (lock icon) and builds the final table; Edit lines unlocks them. The SL and TP fields in the order form fill in sync with the lines.'),
+            _l('در حالت اسکلپ هم می‌توانید SL و TP را روی نمودار بگذارید؛ اگر نگذارید، از درصد و نسبت ریسک به سود خودکار اسکلپ استفاده می‌شود. جهت خطوط (Long/Short) باید با دکمه‌ی ورود یکی باشد.', 'In Scalp mode you can also place SL and TP on the chart; otherwise the automatic scalp percentage and risk/reward are used. The line direction (Long/Short) must match the entry button.'),
+            _l('خط خط‌چین سفید قیمت لحظه‌ای است و برچسب طلایی روی محور، قیمت فعلی را نشان می‌دهد.', 'The dashed white line is the live price and the gold tag on the axis shows the current price.'),
+          ],
+        ),
+        _Lesson(
+          _l('اهرم، مارجین و قیمت لیکوییدیشن', 'Leverage, margin and liquidation price'),
+          null,
+          1.5,
+          [
+            _l('مبلغ ورود (مارجین) سکه‌ی مجازی شماست که وارد معامله می‌شود (حداقل ۲۵۰). اهرم آن را چند برابر می‌کند؛ مثلاً x۴ یعنی اندازه‌ی معامله ۴ برابر مبلغ ورود است. سود و ضرر هم ۴ برابر می‌شود.', 'The margin is your virtual coin put into the trade (minimum 250). Leverage multiplies it; x4 means the trade size is 4 times the margin, and profit and loss are multiplied too.'),
+            _l('قیمت لیکوییدیشن جایی است که ضرر تمام مبلغ ورود را می‌خورد و معامله بسته می‌شود. اهرم بالاتر یعنی این قیمت به قیمت ورود نزدیک‌تر است. حد ضرر باید بین قیمت ورود و قیمت لیکوییدیشن باشد.', 'The liquidation price is where loss eats the whole margin and the trade closes. Higher leverage puts it closer to entry. Your stop loss must sit between entry and liquidation.'),
+            _l('کارمزد فرضی ۰٫۰۵٪ از حجم معامله هنگام باز و بسته شدن کم می‌شود. این بخش کاملاً آموزشی است و هیچ پول واقعی در کار نیست.', 'A simulated fee of 0.05% of the trade size is charged on open and on close. This section is educational only and no real money is involved.'),
+          ],
+        ),
+        _Lesson(
+          _l('کدام اندیکاتور برای چه کاری؟', 'Which indicator for what?'),
+          null,
+          1.5,
+          [
+            _l('روند: MA و EMA. نوسان: BB. شتاب: RSI و MACD. مشارکت بازار: Vol. حمایت و مقاومت و الگوهای کندلی: خود نمودار.', 'Trend: MA and EMA. Volatility: BB. Momentum: RSI and MACD. Participation: Vol. Support, resistance and candle patterns: the chart itself.'),
+            _l('یک اندیکاتور از هر گروه کافی است؛ مثلاً EMA برای جهت + RSI برای شدت + Vol برای تأیید. چند اندیکاتور هم‌خانواده (مثلاً MA و EMA با هم) اطلاعات تازه‌ای اضافه نمی‌کنند.', 'One indicator from each group is enough, e.g. EMA for direction + RSI for strength + Vol for confirmation. Several from the same family (like MA and EMA together) add little new.'),
+            _l('هیچ اندیکاتوری سود تضمین نمی‌کند؛ همیشه حد ضرر بگذارید و ریسک هر معامله را کوچک نگه دارید.', 'No indicator guarantees profit; always set a stop loss and keep each trade\'s risk small.'),
+          ],
+        ),
+      ];
 
   static List<_Lesson> _candleLessons() => <_Lesson>[
         _Lesson(
@@ -376,7 +491,7 @@ class _OrdersPainter extends CustomPainter {
 
 // ---------------------------------------------------------------- نمودارهای شماتیک EMA / MACD / RSI
 
-enum _Demo { ema, macd, rsi }
+enum _Demo { ema, macd, rsi, ma, bb, vol }
 
 List<List<double>> _demoCandles(int n) {
   final out = <List<double>>[];
@@ -402,7 +517,7 @@ class _DemoPainter extends CustomPainter {
     final n = 56;
     final cs = _demoCandles(n);
     final closes = <double>[for (final k in cs) k[3]];
-    final hasSub = kind != _Demo.ema;
+    final hasSub = kind == _Demo.macd || kind == _Demo.rsi || kind == _Demo.vol;
     final mainH = hasSub ? h * 0.64 : h;
     var lo = double.infinity, hi = -double.infinity;
     for (final k in cs) {
@@ -417,6 +532,61 @@ class _DemoPainter extends CustomPainter {
     for (var i = 0; i < n; i++) {
       final k = cs[i];
       _candle(c, step * i + step / 2, step * 0.62, k[0], k[1], k[2], k[3], y);
+    }
+    Path linePath(List<double?> v) {
+      final p = Path();
+      var started = false;
+      for (var i = 0; i < n && i < v.length; i++) {
+        final val = v[i];
+        if (val == null) continue;
+        final x = step * i + step / 2;
+        if (!started) {
+          p.moveTo(x, y(val));
+          started = true;
+        } else {
+          p.lineTo(x, y(val));
+        }
+      }
+      return p;
+    }
+
+    if (kind == _Demo.ma) {
+      c.drawPath(linePath(sma(closes, 20)), Paint()..color = _cMa20..style = PaintingStyle.stroke..strokeWidth = 1.8);
+      c.drawPath(linePath(sma(closes, 50)), Paint()..color = _cMa50..style = PaintingStyle.stroke..strokeWidth = 1.8);
+      _txt(c, 'MA 20', const Offset(6, 4), _cMa20, size: 10.5, bold: true);
+      _txt(c, 'MA 50', const Offset(60, 4), _cMa50, size: 10.5, bold: true);
+      return;
+    }
+    if (kind == _Demo.bb) {
+      final b = bollinger(closes);
+      final upper = linePath(b.up), lower = linePath(b.lo);
+      final fill = Path();
+      var started = false;
+      for (var i = 0; i < n; i++) {
+        final u = b.up[i];
+        if (u == null) continue;
+        final x = step * i + step / 2;
+        if (!started) {
+          fill.moveTo(x, y(u));
+          started = true;
+        } else {
+          fill.lineTo(x, y(u));
+        }
+      }
+      for (var i = n - 1; i >= 0; i--) {
+        final l = b.lo[i];
+        if (l == null) continue;
+        fill.lineTo(step * i + step / 2, y(l));
+      }
+      fill.close();
+      c.drawPath(fill, Paint()..color = _cBb.withValues(alpha: 0.10));
+      c.drawPath(upper, Paint()..color = _cBb..style = PaintingStyle.stroke..strokeWidth = 1.3);
+      c.drawPath(lower, Paint()..color = _cBb..style = PaintingStyle.stroke..strokeWidth = 1.3);
+      c.drawPath(linePath(b.mid), Paint()..color = _cBb.withValues(alpha: 0.7)..style = PaintingStyle.stroke..strokeWidth = 1.3);
+      _txt(c, _l('باند بالا', 'Upper band'), const Offset(6, 4), _cBb, size: 10, bold: true);
+      _txt(c, _l('خط میانی (۲۰)', 'Middle (20)'), Offset(w * 0.4, 4), _cBb, size: 10, bold: true);
+      _txt(c, _l('باند پایین', 'Lower band'), Offset(6, mainH - 16), _cBb, size: 10, bold: true);
+      return;
     }
     if (kind == _Demo.ema) {
       final e9 = ema(closes, 9), e21 = ema(closes, 21);
@@ -442,6 +612,21 @@ class _DemoPainter extends CustomPainter {
     // پنل پایین
     final top = mainH + 4, ph = h - top - 4;
     c.drawLine(Offset(0, top - 2), Offset(w, top - 2), Paint()..color = gLine..strokeWidth = 1);
+    if (kind == _Demo.vol) {
+      var vmax = 0.0;
+      final vols = <double>[for (var i = 0; i < n; i++) (cs[i][1] - cs[i][2]) * (1 + (i % 5) * 0.35) + 0.2];
+      for (final v in vols) {
+        vmax = math.max(vmax, v);
+      }
+      for (var i = 0; i < n; i++) {
+        final x = step * i + step / 2;
+        final vh = vols[i] / vmax * (ph - 14);
+        final upc = cs[i][3] >= cs[i][0];
+        c.drawRect(Rect.fromLTRB(x - step * 0.3, top + ph - vh, x + step * 0.3, top + ph), Paint()..color = (upc ? _up : _dn).withValues(alpha: 0.6));
+      }
+      _txt(c, _l('حجم (Vol)', 'Volume'), Offset(6, top + 2), gMuted, size: 10, bold: true);
+      return;
+    }
     if (kind == _Demo.macd) {
       final m = macd(closes);
       var amp = 0.0;
@@ -465,15 +650,15 @@ class _DemoPainter extends CustomPainter {
           ps.lineTo(x, yy(m.signal[i]));
         }
       }
-      c.drawPath(pm, Paint()..color = _cEma9..style = PaintingStyle.stroke..strokeWidth = 1.6);
-      c.drawPath(ps, Paint()..color = _cEma21..style = PaintingStyle.stroke..strokeWidth = 1.6);
+      c.drawPath(pm, Paint()..color = _cMacd..style = PaintingStyle.stroke..strokeWidth = 1.6);
+      c.drawPath(ps, Paint()..color = _cSig..style = PaintingStyle.stroke..strokeWidth = 1.6);
       for (var i = 28; i < n; i++) {
         final x = step * i + step / 2;
         if (m.macd[i - 1] <= m.signal[i - 1] && m.macd[i] > m.signal[i]) _pill(c, _l('خرید', 'BUY'), Offset(x, y(cs[i][2]) + 16), _up);
         if (m.macd[i - 1] >= m.signal[i - 1] && m.macd[i] < m.signal[i]) _pill(c, _l('فروش', 'SELL'), Offset(x, y(cs[i][1]) - 16), _dn);
       }
-      _txt(c, 'MACD', Offset(6, top + 2), _cEma9, size: 10, bold: true);
-      _txt(c, _l('سیگنال', 'Signal'), Offset(50, top + 2), _cEma21, size: 10, bold: true);
+      _txt(c, 'MACD', Offset(6, top + 2), _cMacd, size: 10, bold: true);
+      _txt(c, _l('سیگنال', 'Signal'), Offset(50, top + 2), _cSig, size: 10, bold: true);
     } else {
       final r = rsi(closes, 9);
       double yy(double v) => top + ph - v / 100 * ph;
