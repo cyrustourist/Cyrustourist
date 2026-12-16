@@ -111,6 +111,8 @@ class _LiveVideoPageState extends State<LiveVideoPage> {
         return _t('مجوزهای «مکان» و «دستگاه‌های نزدیک» را بدهید و GPS را روشن کنید', 'Allow Location and Nearby devices permissions and turn on location');
       case 'cam':
         return _t('مجوز دوربین و میکروفون لازم است', 'Camera and microphone permissions are required');
+      case 'wifi':
+        return _t('وای‌فای را روشن کنید (اتصال به مودم لازم نیست) و دوباره بزنید', 'Turn on Wi‑Fi (no router needed), then try again');
       case 'start':
         return _t('شروع نشد. بلوتوث، وای‌فای و GPS را روشن کنید و دوباره تلاش کنید', 'Could not start. Turn on Bluetooth, Wi‑Fi and location, then try again');
       case 'rejected':
