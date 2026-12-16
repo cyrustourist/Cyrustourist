@@ -59,8 +59,9 @@ double _plotH(bool vol, double ch) => ch - (vol ? ch * 0.16 : 0.0) - 4;
 
 /// پنجره‌ی دیده‌شده‌ی نمودار: [from, to)
 class _Win {
-  const _Win(this.from, this.to);
+  const _Win(this.from, this.to, [this.pad = 0]);
   final int from, to;
+  final int pad; // تعداد خانه‌ی خالی سمت راست (برای کشیدن نمودار به چپ)
 }
 
 /// وضعیت نما (زوم و جابه‌جایی). نقاش‌ها مستقیم به این شنونده وصل‌اند؛
@@ -106,12 +107,17 @@ class _ViewState extends ChangeNotifier {
 
   _Scale scaleFor(List<Candle> c, int from, int to, List<ChartLine> lines) => frozen ?? calc(c, from, to, lines);
 
+  /// بیشترین فضای خالی سمت راست؛ آخرین شمع می‌تواند تا حدود نیمه‌ی صفحه به چپ کشیده شود
+  static double maxPad(double vis) => (vis * 0.5).floorToDouble();
+
   _Win win(int n) {
     final vis = visible.round().clamp(1, math.max(1, n)).toInt();
-    final off = offset.round().clamp(0, math.max(0, n - vis)).toInt();
-    final to = (n - off).clamp(1, math.max(1, n)).toInt();
-    final from = (to - vis).clamp(0, to - 1).toInt();
-    return _Win(from, to);
+    final mp = maxPad(vis.toDouble()).toInt();
+    final off = offset.round().clamp(-mp, math.max(0, n - vis)).toInt();
+    final pad = off < 0 ? -off : 0;
+    final to = (n - math.max(off, 0)).clamp(1, math.max(1, n)).toInt();
+    final from = (to - (vis - pad)).clamp(0, to - 1).toInt();
+    return _Win(from, to, pad);
   }
 }
 
@@ -127,6 +133,8 @@ class TradeChart extends StatefulWidget {
     this.showVol = true,
     this.showRsi = false,
     this.showMacd = false,
+    this.showEma = false,
+    this.showBb = false,
     this.lines = const <ChartLine>[],
     this.draft,
     this.price,
@@ -146,7 +154,7 @@ class TradeChart extends StatefulWidget {
   final VoidCallback? onFullscreen;
 
   final List<Candle> candles;
-  final bool line, showMa, showVol, showRsi, showMacd;
+  final bool line, showMa, showVol, showRsi, showMacd, showEma, showBb;
   final List<ChartLine> lines;
   final TradeDraft? draft;
 
@@ -175,6 +183,11 @@ class _TradeChartState extends State<TradeChart> {
   int _ver = 0;
   List<double?> _ma20 = const <double?>[];
   List<double?> _ma50 = const <double?>[];
+  List<double?> _ema9 = const <double?>[];
+  List<double?> _ema21 = const <double?>[];
+  BollResult _bb = BollResult(const <double?>[], const <double?>[], const <double?>[]);
+  int _emaVer = -1;
+  int _bbVer = -1;
   List<double?> _rs = const <double?>[];
   int _rsVer = -1;
   MacdResult _mc = MacdResult(<double>[], <double>[], <double>[]);
@@ -222,6 +235,16 @@ class _TradeChartState extends State<TradeChart> {
       _ma20 = sma(closes, 20);
       _ma50 = sma(closes, 50);
     }
+    if (widget.showEma && _emaVer != _ver) {
+      final cl = <double>[for (final c in cs) c.c];
+      _ema9 = emaLine(cl, 9);
+      _ema21 = emaLine(cl, 21);
+      _emaVer = _ver;
+    }
+    if (widget.showBb && _bbVer != _ver) {
+      _bb = bollinger(<double>[for (final c in cs) c.c]);
+      _bbVer = _ver;
+    }
     if (widget.showRsi && _rsVer != _ver) {
       _rs = rsi(<double>[for (final c in widget.candles) c.c]);
       _rsVer = _ver;
@@ -237,7 +260,7 @@ class _TradeChartState extends State<TradeChart> {
     if (n == 0) return;
     final maxV = math.max(_minVisible, n).toDouble();
     final v = (_view.visible + delta).clamp(_minVisible.toDouble(), maxV).toDouble();
-    _view.set(v, _view.offset.clamp(0.0, math.max(0, n - v)).toDouble());
+    _view.set(v, _view.offset.clamp(-_ViewState.maxPad(v), math.max(0, n - v)).toDouble());
   }
 
   void _reset() {
@@ -250,7 +273,7 @@ class _TradeChartState extends State<TradeChart> {
     final cs = widget.candles;
     final w = _view.win(cs.length);
     final sc = _view.scaleFor(cs, w.from, w.to, lines);
-    return DrawGeo(c: cs, from: w.from, to: w.to, w: _plotW, h: _plotH(widget.showVol, widget.height), lo: sc.lo, hi: sc.hi);
+    return DrawGeo(c: cs, from: w.from, to: w.to + w.pad, w: _plotW, h: _plotH(widget.showVol, widget.height), lo: sc.lo, hi: sc.hi);
   }
 
   void _freeze(List<ChartLine> lines) {
@@ -300,7 +323,7 @@ class _TradeChartState extends State<TradeChart> {
     final focal = _focal();
     final f = (focal.dx / _plotW).clamp(0.0, 1.0).toDouble();
     _startVisible = _view.visible;
-    _anchorIdx = w.from + f * (w.to - w.from);
+    _anchorIdx = w.from + f * (w.to - w.from + w.pad);
     _startDist = _dist();
   }
 
@@ -357,7 +380,7 @@ class _TradeChartState extends State<TradeChart> {
     final f = (_focal().dx / _plotW).clamp(0.0, 1.0).toDouble();
     final newFrom = _anchorIdx - f * vis;
     final newTo = newFrom + vis;
-    final off = (n - newTo).clamp(0.0, math.max(0, n - vis)).toDouble();
+    final off = (n - newTo).clamp(-_ViewState.maxPad(vis), math.max(0, n - vis)).toDouble();
     _view.set(vis, off);
   }
 
@@ -415,7 +438,7 @@ class _TradeChartState extends State<TradeChart> {
                   Positioned.fill(
                     child: RepaintBoundary(
                       child: CustomPaint(
-                        painter: _MainPainter(_view, cs, widget.line, widget.showMa, widget.showVol, _ma20, _ma50, allLines, widget.price),
+                        painter: _MainPainter(_view, cs, widget.line, widget.showMa, widget.showVol, _ma20, _ma50, allLines, widget.price, emaOn: widget.showEma, ema9: _ema9, ema21: _ema21, bbOn: widget.showBb, bb: _bb),
                       ),
                     ),
                   ),
@@ -605,7 +628,11 @@ void _text(Canvas canvas, String s, Offset o, Color color, {double size = 10, bo
 }
 
 class _MainPainter extends CustomPainter {
-  _MainPainter(this.view, this.c, this.line, this.ma, this.vol, this.ma20, this.ma50, this.lines, this.livePrice) : super(repaint: view);
+  _MainPainter(this.view, this.c, this.line, this.ma, this.vol, this.ma20, this.ma50, this.lines, this.livePrice, {this.emaOn = false, this.ema9 = const <double?>[], this.ema21 = const <double?>[], this.bbOn = false, this.bb}) : super(repaint: view);
+
+  final bool emaOn, bbOn;
+  final List<double?> ema9, ema21;
+  final BollResult? bb;
 
   final _ViewState view;
   final List<Candle> c;
@@ -640,7 +667,7 @@ class _MainPainter extends CustomPainter {
     }
 
     final n = to - from;
-    final step = w / n;
+    final step = w / (n + win.pad);
     final path = Path();
     final wick = Paint()..strokeWidth = 1;
     final body = Paint()..style = PaintingStyle.fill;
@@ -672,6 +699,42 @@ class _MainPainter extends CustomPainter {
     }
     if (line) {
       canvas.drawPath(path, Paint()..color = gGold..style = PaintingStyle.stroke..strokeWidth = 1.6);
+    }
+    final b = bb;
+    if (bbOn && b != null) {
+      final up = Path(), dn = <Offset>[];
+      var started = false;
+      for (var i = from; i < to && i < b.up.length; i++) {
+        final u = b.up[i], l = b.lo[i];
+        if (u == null || l == null) continue;
+        final x = step * (i - from) + step / 2;
+        if (!started) {
+          up.moveTo(x, y(u));
+          started = true;
+        } else {
+          up.lineTo(x, y(u));
+        }
+        dn.add(Offset(x, y(l)));
+      }
+      if (started) {
+        final fill = Path.from(up);
+        for (final o in dn.reversed) {
+          fill.lineTo(o.dx, o.dy);
+        }
+        fill.close();
+        canvas.drawPath(fill, Paint()..color = const Color(0xffb28cff).withValues(alpha: 0.08));
+        canvas.drawPath(up, Paint()..color = const Color(0xffb28cff)..style = PaintingStyle.stroke..strokeWidth = 1);
+        final lowP = Path()..moveTo(dn.first.dx, dn.first.dy);
+        for (final o in dn.skip(1)) {
+          lowP.lineTo(o.dx, o.dy);
+        }
+        canvas.drawPath(lowP, Paint()..color = const Color(0xffb28cff)..style = PaintingStyle.stroke..strokeWidth = 1);
+      }
+      _drawMa(canvas, b.mid, y, step, const Color(0xffb28cff).withValues(alpha: 0.7), from, to);
+    }
+    if (emaOn) {
+      _drawMa(canvas, ema9, y, step, const Color(0xffff9f43), from, to);
+      _drawMa(canvas, ema21, y, step, const Color(0xff2ee6a6), from, to);
     }
     if (ma) {
       _drawMa(canvas, ma20, y, step, const Color(0xff66d9ff), from, to);
@@ -761,7 +824,7 @@ class _RsiPainter extends CustomPainter {
       _text(canvas, v.toStringAsFixed(0), Offset(size.width, y(v) - 6), gMuted, right: true);
     }
     _text(canvas, 'RSI 14', const Offset(4, 0), gMuted);
-    final step = w / (to - from).clamp(1, 100000).toInt();
+    final step = w / ((to - from).clamp(1, 100000).toInt() + win.pad);
     final p = Path();
     var started = false;
     for (var i = from; i < to; i++) {
@@ -805,7 +868,7 @@ class _MacdPainter extends CustomPainter {
     double y(double v) => mid - v / amp * (size.height / 2 - 2);
     canvas.drawLine(Offset(0, mid), Offset(w, mid), Paint()..color = gLine..strokeWidth = 0.6);
     _text(canvas, 'MACD 12·26·9', const Offset(4, 0), gMuted);
-    final step = w / (to - from).clamp(1, 100000).toInt();
+    final step = w / ((to - from).clamp(1, 100000).toInt() + win.pad);
     final pm = Path(), ps = Path();
     final bar = Paint();
     for (var i = from; i < to && i < m.macd.length; i++) {
