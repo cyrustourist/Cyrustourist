@@ -9,6 +9,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import 'file_transfer_service.dart' show PendingConn;
 import 'offline_mesh_service.dart';
+import 'radios_service.dart';
 import 'user_profile_service.dart';
 
 const MethodChannel _ch = MethodChannel('cyrus/livecall');
@@ -106,6 +107,7 @@ class LiveVideoService extends ChangeNotifier {
   int _vId = 0;
   int _lastAck = -1;
   DateTime _lastAckAt = DateTime.now();
+  DateTime _lastSendAt = DateTime.now();
   int _sentFrames = 0;
   double _ackMs = 0;
   final Map<int, DateTime> _sentAt = <int, DateTime>{};
@@ -156,6 +158,13 @@ class LiveVideoService extends ChangeNotifier {
       }
     } catch (_) {
       error = 'cam';
+      notifyListeners();
+      return false;
+    }
+    // بدون وای‌فای، تماس روی بلوتوث می‌ماند و تصویر نمی‌رسد (لازم نیست به مودم وصل باشد)
+    final off = await RadiosService.ensureOn();
+    if (off.contains('wifi')) {
+      error = 'wifi';
       notifyListeners();
       return false;
     }
@@ -494,7 +503,11 @@ class LiveVideoService extends ChangeNotifier {
 
     // کنترل جریان: حداکثر ۲ فریم بدون تأیید در راه باشد (اگر تأیید ۲ ثانیه نیامد، دوباره اجازه می‌دهیم)
     final inflight = _lastAck < 0 ? _sentFrames : ((_vId - _lastAck) & 0xffff);
-    if (inflight >= 2 && DateTime.now().difference(_lastAckAt).inMilliseconds < 2000) return;
+    // اگر تأیید گم شد، هر ۲ ثانیه فقط یک فریم آزمایشی می‌رود تا صف پر نشود و صدا قطع نشود
+    final now = DateTime.now();
+    final lastActivity = _lastSendAt.isAfter(_lastAckAt) ? _lastSendAt : _lastAckAt;
+    if (inflight >= 2 && now.difference(lastActivity).inMilliseconds < 2000) return;
+    _lastSendAt = now;
 
     final jpg = Uint8List.sublistView(d, 6);
     final id = _vId = (_vId + 1) & 0xffff;
