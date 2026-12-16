@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/account_service.dart';
 import '../groups/group_ui.dart';
 import '../profile/my_profile_page.dart';
+import 'trade_alerts.dart';
 import 'trade_api.dart';
 import 'trade_bot.dart';
 import 'trade_chart.dart';
@@ -21,6 +22,7 @@ import 'trade_lessons.dart';
 import 'trade_lock_card.dart';
 import 'trade_models.dart';
 import 'trade_order_panel.dart';
+import 'trade_prefs.dart';
 import 'trade_scalp_panel.dart';
 import 'trade_texts.dart';
 import 'trade_theme.dart';
@@ -107,6 +109,8 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
     _holdTimer = Timer.periodic(const Duration(seconds: 1), (_) => _expireCheck());
     TradeTheme.i.addListener(_onTheme);
     TradeTheme.i.load();
+    TradeAlerts.i.addListener(_onTheme);
+    TradeAlerts.i.load();
     _loadPrefs();
     _fromCache();
     _loadLock();
@@ -122,6 +126,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
   @override
   void dispose() {
     TradeTheme.i.removeListener(_onTheme);
+    TradeAlerts.i.removeListener(_onTheme);
     if (_full) {
       SystemChrome.setPreferredOrientations(<DeviceOrientation>[]);
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -137,12 +142,33 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
     try {
       final p = await SharedPreferences.getInstance();
       final a = p.getBool(_prefAdv) ?? false;
-      if (mounted && a) {
-        setState(() {
-          _adv = true;
-        });
-      }
+      final cp = await ChartPrefs.load();
+      if (!mounted) return;
+      final tfs = a ? _tfsAdv : _tfsSimple;
+      setState(() {
+        _adv = a;
+        if (cp != null) {
+          _line = cp.line;
+          _ma = cp.ma;
+          _ema = cp.ema;
+          _bb = cp.bb;
+          _vol = cp.vol;
+          _rsi = cp.rsi;
+          _macd = a && cp.macd;
+        }
+      });
+      // تایم‌فریم ذخیره‌شده (اگر در حالت فعلی مجاز باشد) برگردانده می‌شود
+      if (cp != null && cp.tf != _tf && tfs.contains(cp.tf)) _pick(_sym, cp.tf);
     } catch (_) {}
+  }
+
+  /// انتخاب‌های نمودار (کندل/خط، اندیکاتورها، تایم‌فریم) روی گوشی ذخیره می‌شود.
+  Future<void> _saveChart() => ChartPrefs(tf: _tf, line: _line, ma: _ma, ema: _ema, bb: _bb, vol: _vol, rsi: _rsi, macd: _macd).save();
+
+  /// تغییر یک انتخاب نمودار + ذخیره‌ی همان لحظه
+  void _chart(VoidCallback f) {
+    setState(f);
+    _saveChart();
   }
 
   Future<void> _setAdv(bool v) async {
@@ -157,6 +183,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       }
     });
     if (!v) _poll();
+    _saveChart();
     try {
       final p = await SharedPreferences.getInstance();
       await p.setBool(_prefAdv, v);
@@ -212,8 +239,33 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       }
       _feedBad = fp == null;
     });
+    if (fp != null) _checkAlerts(sym, fp.price);
     if (_tab.index == 1 || _tab.index == 3 || _auto || (_scalp && _pos.isNotEmpty) || _pos.any((p) => _endOf(p) > 0)) await _loadPositions();
     _autoStep();
+  }
+
+  int _alertTick = 0;
+
+  /// هشدارهای قیمت: نماد فعلی هر بار بررسی می‌شود، نمادهای دیگر هر ۳ بار (برای کم‌بودن بار شبکه).
+  Future<void> _checkAlerts(String sym, double price) async {
+    final ta = TradeAlerts.i;
+    if (ta.all.isEmpty) return;
+    final fired = <PriceAlert>[...ta.check(sym, price)];
+    _alertTick++;
+    if (_alertTick % 3 == 0) {
+      for (final s in ta.symbolsWithAlerts()) {
+        if (s == sym) continue;
+        FeedPrice? f;
+        try {
+          f = await TradeFeed.price(s);
+        } catch (_) {}
+        if (f != null) fired.addAll(ta.check(s, f.price));
+      }
+    }
+    for (final a in fired) {
+      await TradeAlerts.announce(a);
+      if (mounted) gToast(context, '🔔 ${a.sym == 'TON' ? 'GRAM' : a.sym}: ${fmtPrice(a.price)}');
+    }
   }
 
   int _holdMsOf(TradePos p) => p.holdMs > 0 ? p.holdMs : TradeHold.ms(p.id);
@@ -422,6 +474,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       _fromCache();
     });
     _busy = false;
+    _saveChart();
     _poll();
   }
 
@@ -663,16 +716,16 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
           ],
           const SizedBox(height: 6),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            _chip(TT.t('candles'), !_line, () => setState(() => _line = false)),
-            _chip(TT.t('line'), _line, () => setState(() => _line = true)),
+            _chip(TT.t('candles'), !_line, () => _chart(() => _line = false)),
+            _chip(TT.t('line'), _line, () => _chart(() => _line = true)),
             if (_adv) ...[
-              _chip('MA', _ma, () => setState(() => _ma = !_ma)),
-              _chip('EMA', _ema, () => setState(() => _ema = !_ema)),
-              _chip('BB', _bb, () => setState(() => _bb = !_bb)),
-              _chip('Vol', _vol, () => setState(() => _vol = !_vol)),
+              _chip('MA', _ma, () => _chart(() => _ma = !_ma)),
+              _chip('EMA', _ema, () => _chart(() => _ema = !_ema)),
+              _chip('BB', _bb, () => _chart(() => _bb = !_bb)),
+              _chip('Vol', _vol, () => _chart(() => _vol = !_vol)),
             ],
-            _chip('RSI', _rsi, () => setState(() => _rsi = !_rsi)),
-            if (_adv) _chip('MACD', _macd, () => setState(() => _macd = !_macd)),
+            _chip('RSI', _rsi, () => _chart(() => _rsi = !_rsi)),
+            if (_adv) _chip('MACD', _macd, () => _chart(() => _macd = !_macd)),
           ]),
           const SizedBox(height: 6),
           Container(
@@ -742,6 +795,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       if (p.hasTp) lines.add(ChartLine(p.tp, gTeal, 'TP'));
       if (_adv) lines.add(ChartLine(p.liq, const Color(0xffb28cff), 'LIQ'));
     }
+    lines.addAll(TradeAlerts.i.chartLines(_sym)); // خط‌های هشدار قیمت (صورتی)
     return lines;
   }
 
@@ -771,14 +825,14 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
               height: 40,
               child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
                 for (final t in tfs) Padding(padding: const EdgeInsets.only(right: 6), child: _chip(t, _tf == t, () => _pick(_sym, t))),
-                Padding(padding: const EdgeInsets.only(right: 6), child: _chip(TT.t('candles'), !_line, () => setState(() => _line = false))),
-                Padding(padding: const EdgeInsets.only(right: 6), child: _chip(TT.t('line'), _line, () => setState(() => _line = true))),
-                if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('MA', _ma, () => setState(() => _ma = !_ma))),
-                if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('EMA', _ema, () => setState(() => _ema = !_ema))),
-                if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('BB', _bb, () => setState(() => _bb = !_bb))),
-                if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('Vol', _vol, () => setState(() => _vol = !_vol))),
-                Padding(padding: const EdgeInsets.only(right: 6), child: _chip('RSI', _rsi, () => setState(() => _rsi = !_rsi))),
-                if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('MACD', _macd, () => setState(() => _macd = !_macd))),
+                Padding(padding: const EdgeInsets.only(right: 6), child: _chip(TT.t('candles'), !_line, () => _chart(() => _line = false))),
+                Padding(padding: const EdgeInsets.only(right: 6), child: _chip(TT.t('line'), _line, () => _chart(() => _line = true))),
+                if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('MA', _ma, () => _chart(() => _ma = !_ma))),
+                if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('EMA', _ema, () => _chart(() => _ema = !_ema))),
+                if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('BB', _bb, () => _chart(() => _bb = !_bb))),
+                if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('Vol', _vol, () => _chart(() => _vol = !_vol))),
+                Padding(padding: const EdgeInsets.only(right: 6), child: _chip('RSI', _rsi, () => _chart(() => _rsi = !_rsi))),
+                if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('MACD', _macd, () => _chart(() => _macd = !_macd))),
               ]),
             ),
             Expanded(
@@ -897,6 +951,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
               _chip('🔴 ${TT.t('sl_line')}', hasSl, _toggleSl),
               _chip('🟢 ${TT.t('tp_line')}', hasTp, _toggleTp),
               _chip('⚪ ${TT.t('order_line')}', hasLim, _toggleLimit),
+              _chip('🔔 ${TT.fa ? 'هشدار' : 'Alert'}', TradeAlerts.i.forSym(_sym).isNotEmpty, () => showPriceAlertSheet(context, _sym, _tick?.price)),
               if (hasSl || hasTp) _chip(_draft.locked ? '✏️ ${TT.t('edit_lines')}' : '✓ ${TT.t('confirm_lines')}', _draft.locked, () => _draft.setLocked(!_draft.locked)),
             ]),
             if (any && !_draft.locked)
