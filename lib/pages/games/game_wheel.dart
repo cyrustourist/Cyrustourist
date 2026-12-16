@@ -121,6 +121,14 @@ class WheelStore extends ChangeNotifier {
     return true;
   }
 
+  /// اگر سکهٔ سرور کم شد و موجودی کل منفی ماند، بدهی پنهان پاک می‌شود تا سکهٔ تازه دیده شود.
+  Future<void> settle(int serverCoins) async {
+    await load();
+    if (serverCoins + net >= 0) return;
+    spent = coins + serverCoins;
+    await _save();
+  }
+
   /// خرج کردن سکه‌ی محلی (کم شدن از موجودی کل)
   Future<void> spend(int n) async {
     spent += n;
