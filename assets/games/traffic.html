@@ -964,11 +964,11 @@ return{s,v:sp,d,dd,brk,sig}}
 function trafPlan(list,lanes,R,end,two){const cand=[],hor=mn(260,end/27+20);for(const c of list){let t=3+R()*12;while(t<hor){cand.push([t,c,R(),R(),R()]);t+=11+R()*12}}
 cand.sort((a,b)=>a[0]-b[0]);
 const lanesOf=(c,t)=>{let a=c.d0,b=c.d0;for(const e of c.ev){if(e.k!='l')continue;if(t<e.t){b=e.d;break}if(t<e.t+LC_SIG+LC_DUR){a=e.from;b=e.d;break}a=b=e.d}return[a,b]};
-const safe=(c,t0,tl)=>{const s0=trafAt(c,t0).s,near=list.filter(o=>o!==c&&o.dir==c.dir&&Math.abs(trafAt(o,t0).s-s0)<(tl?230:80));for(let t=t0;t<=t0+(tl?14:5);t+=.6){const me=trafAt(c,t),mine=tl||lanesOf(c,t);for(const o of near){const ol=lanesOf(o,t);if(!mine.includes(ol[0])&&!mine.includes(ol[1]))continue;if(Math.abs(trafAt(o,t).s-me.s)<c.hl+o.hl+9)return false}}return true};
+const safe=(c,t0,tl)=>{const s0=trafAt(c,t0).s,R0=tl?230:80,near=list.filter(o=>o!==c&&o.dir==c.dir&&Math.abs(o.s0+o.vs0*t0-s0)<R0+1+(o.pa||0)+(o.pb||0)*t0&&Math.abs(trafAt(o,t0).s-s0)<R0);for(let t=t0;t<=t0+(tl?14:5);t+=.6){const me=trafAt(c,t),mine=tl||lanesOf(c,t);for(const o of near){const ol=lanesOf(o,t);if(!mine.includes(ol[0])&&!mine.includes(ol[1]))continue;if(Math.abs(trafAt(o,t).s-me.s)<c.hl+o.hl+9)return false}}return true};
 for(const[t,c,r1,r2,r3]of cand){const last=c.ev[c.ev.length-1];if(last&&t<last.t+6)continue;const now=trafAt(c,t),hard=cl(now.s/end,0,1);if(r1>.35+.5*hard)continue;
 let d=c.d0,lv=Math.abs(c.vs0);for(const e of c.ev)if(e.k=='l'){d=e.d;lv=Math.abs(e.v)}
-if(r2<.55){const adj=lanes.filter(l=>l[1]==c.dir&&Math.abs(l[0]-d)==4);if(!adj.length)continue;const to=adj[(r3*adj.length)|0],e={k:'l',t,from:d,d:to[0],pv:lv*c.dir,v:to[2]*c.dir};c.ev.push(e);if(!safe(c,t,[d,to[0]]))c.ev.pop()}
-else{c.ev.push({k:'b',t,a:lv*(.2+.2*r3)});if(!safe(c,t))c.ev.pop()}}}
+if(r2<.55){const adj=lanes.filter(l=>l[1]==c.dir&&Math.abs(l[0]-d)==4);if(!adj.length)continue;const to=adj[(r3*adj.length)|0],e={k:'l',t,from:d,d:to[0],pv:lv*c.dir,v:to[2]*c.dir};c.ev.push(e);if(!safe(c,t,[d,to[0]]))c.ev.pop();else{const k=Math.abs(e.v-e.pv);c.pb=(c.pb||0)+k;c.pa=(c.pa||0)-k*t}}
+else{const a=lv*(.2+.2*r3);c.ev.push({k:'b',t,a});if(!safe(c,t))c.ev.pop();else c.pa=(c.pa||0)+a*BR_DUR/2}}}
 let SIGM=null;
 function sigMesh(){if(!SIGM){const A=[];box(A,0,0,0,.24,.2,.14,[1,.58,.04],3,0);SIGM=new Mesh(A)}return SIGM}
 function drawSig(v){if(!v.sig||(simT*3)%1>.55)return;const m=sigMesh(),M=trs(v.x,v.y,v.z,v.yaw);for(const z of[1,-1])m.draw(mul(M,T4(v.side*v.hw*.96,.88,z*v.hl*.98)))}
