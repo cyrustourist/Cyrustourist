@@ -371,6 +371,16 @@ jobs:
           echo ""
           echo "======================================"
 
+      - name: Cache Gradle dependencies (fewer downloads, avoids 429)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-deps-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+          restore-keys: |
+            gradle-deps-${{ runner.os }}-
+
       - name: Gradle init script (Maven Central fallback for plugin resolution)
         shell: bash
         run: |
@@ -380,12 +390,22 @@ jobs:
           # این init-script مخزن‌های Maven Central و Google را به همه‌ی buildها (حتی includeBuild) اضافه می‌کند.
           mkdir -p "$HOME/.gradle/init.d"
           cat > "$HOME/.gradle/init.d/repos.init.gradle" <<'EOF_INIT'
+          // خطای 429 (Too Many Requests) از repo.maven.apache.org: آی‌پی رانرهای گیت‌هاب محدود می‌شود.
+          // آینه‌ی گوگل برای Maven Central را «اول» می‌گذاریم تا درخواست‌ها به آن برود، نه به repo.maven.apache.org.
           beforeSettings { settings ->
             settings.pluginManagement.repositories {
               maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
               mavenCentral()
               google()
               gradlePluginPortal()
+            }
+          }
+          gradle.allprojects {
+            buildscript.repositories {
+              maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
+            }
+            repositories {
+              maven { url 'https://maven-central.storage-download.googleapis.com/maven2/' }
             }
           }
           EOF_INIT
@@ -447,16 +467,20 @@ jobs:
                 2>&1 | tee "$LOG_FILE"
               BUILD_EXIT=${PIPESTATUS[0]}
               [ "$BUILD_EXIT" -eq 0 ] && break
-              # Gradle خطای «پلاگین پیدا نشد» را کش می‌کند؛ بدون پاک‌کردن، تلاش‌های بعدی
-              # همان خطا را در ۳ ثانیه برمی‌گردانند. کش منفی را پاک می‌کنیم.
-              echo "Clearing Gradle dependency/plugin cache before retry..."
               ( cd android && ./gradlew --stop ) >/dev/null 2>&1 || true
-              rm -rf "$HOME/.gradle/caches/modules-2" \
-                     "$HOME/.gradle/caches/jars-"* \
-                     "$HOME/.gradle/caches/transforms-"* \
-                     "$HOME/.gradle/daemon" || true
-              # مخزن پلاگین Gradle گاهی چند دقیقه قطع است؛ فاصله‌ی تلاش‌ها بیشتر می‌شود
-              sleep $((ATTEMPT * 45))
+              if grep -q "status code 429\|Too Many Requests" "$LOG_FILE"; then
+                # محدودیت نرخ مخزن: کش را پاک نکن (دانلود مجدد فقط بدتر می‌کند)، بیشتر صبر کن
+                echo "Rate limited (429) — keeping Gradle cache, waiting longer..."
+                sleep $((ATTEMPT * 120))
+              else
+                # Gradle خطای «پلاگین پیدا نشد» را کش می‌کند؛ کش منفی را پاک می‌کنیم.
+                echo "Clearing Gradle dependency/plugin cache before retry..."
+                rm -rf "$HOME/.gradle/caches/modules-2" \
+                       "$HOME/.gradle/caches/jars-"* \
+                       "$HOME/.gradle/caches/transforms-"* \
+                       "$HOME/.gradle/daemon" || true
+                sleep $((ATTEMPT * 45))
+              fi
             done
             set -e
 
