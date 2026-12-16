@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../groups/group_ui.dart';
 import 'trade_indicators.dart';
+import 'trade_quiz.dart';
 import 'trade_texts.dart';
 
 const Color _up = Color(0xff29e0ad);
@@ -25,13 +26,17 @@ class TradeLessonsSection {
   TradeLessonsSection._();
 
   static List<Widget> widgets() {
+    var i = 0; // شماره‌ی درس برای آزمون کوتاه (۰ تا ۱۹، به ترتیب نمایش)
+    var j = 100; // درس‌های «امکانات جدید» آزمون ندارند (شماره‌ی بالا = بدون آزمون)
     return <Widget>[
+      _header('🆕 ${_l('امکانات جدید ترید', 'New trade features')}'),
+      for (final x in _newFeatureLessons()) _tile(x, j++),
       _header('📊 ${_l('راهنمای نمودار و اندیکاتورها', 'Chart & indicators guide')}'),
-      for (final x in _guideLessons()) _tile(x),
+      for (final x in _guideLessons()) _tile(x, i++),
       _header('🕯 ${_l('کندل‌شناسی', 'Candlestick basics')}'),
-      for (final x in _candleLessons()) _tile(x),
+      for (final x in _candleLessons()) _tile(x, i++),
       _header('⚡ ${_l('آموزش اسکلپ', 'Scalping lessons')}'),
-      for (final x in _scalpLessons()) _tile(x),
+      for (final x in _scalpLessons()) _tile(x, i++),
     ];
   }
 
@@ -40,7 +45,7 @@ class TradeLessonsSection {
         child: Text(s, style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 15)),
       );
 
-  static Widget _tile(_Lesson x) {
+  static Widget _tile(_Lesson x, int index) {
     return Builder(builder: (context) {
       return Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -69,12 +74,77 @@ class TradeLessonsSection {
                   child: Text(_l('شکل آموزشی (شماتیک)؛ قیمت واقعی بازار نیست.', 'Teaching diagram (schematic); not real market prices.'), style: const TextStyle(color: gMuted, fontSize: 11)),
                 ),
               for (final p in x.body) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(p, style: const TextStyle(color: Colors.white70, height: 1.9, fontSize: 13.5))),
+              if (TradeQuiz.forLesson(index).isNotEmpty)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: OutlinedButton.icon(
+                    onPressed: () => showLessonQuiz(context, index, x.title),
+                    icon: const Icon(Icons.psychology_alt_rounded, color: gGold, size: 20),
+                    label: Text(_l('🧠 آزمون کوتاه (۳ سؤال)', '🧠 Quick quiz (3 questions)'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w800)),
+                    style: OutlinedButton.styleFrom(side: const BorderSide(color: gGold)),
+                  ),
+                ),
             ],
           ),
         ),
       );
     });
   }
+
+  static List<_Lesson> _newFeatureLessons() => <_Lesson>[
+        _Lesson(
+          _l('ذخیره‌ی خودکار تنظیمات نمودار', 'Chart settings are saved'),
+          null,
+          1.5,
+          [
+            _l('تایم‌فریم، حالت کندل یا خط و کلیدهای MA، EMA، BB، Vol، RSI و MACD هر بار که تغییر می‌دهید روی گوشی ذخیره می‌شوند.', 'Timeframe, candle or line mode and the MA, EMA, BB, Vol, RSI and MACD buttons are saved on your phone each time you change them.'),
+            _l('دفعه‌ی بعد که صفحه‌ی ترید را باز کنید، نمودار همان‌طور که گذاشته بودید برمی‌گردد و لازم نیست دوباره روشنشان کنید.', 'Next time you open the trade page, the chart returns as you left it, so you do not need to turn them on again.'),
+            _l('اگر از حالت پیشرفته به ساده برگردید، اندیکاتورهای پیشرفته (مثل MACD) خاموش می‌شوند و تایم‌فریم به یکی از گزینه‌های ساده برمی‌گردد.', 'If you switch from Advanced to Simple mode, advanced indicators (like MACD) turn off and the timeframe returns to a simple option.'),
+          ],
+        ),
+        _Lesson(
+          _l('محاسبه‌گر ریسک (مبلغ ورود از روی ریسک)', 'Risk calculator (entry amount from risk)'),
+          null,
+          1.5,
+          [
+            _l('اول حد ضرر را روی نمودار یا در فیلد حد ضرر بگذارید. بعد زیر مبلغ ورود، درصد ریسک را انتخاب کنید (۰٫۵٪، ۱٪، ۲٪ یا ۳٪ موجودی).', 'First set the stop loss on the chart or in its field. Then, under the entry amount, pick the risk percent (0.5%, 1%, 2% or 3% of your balance).'),
+            _l('برنامه مبلغ ورودی را پیشنهاد می‌دهد که اگر قیمت دقیقاً به حد ضرر برسد، ضرر شما (با کارمزدها) حدود همان درصد از موجودی باشد. دکمه‌ی «اعمال در مبلغ ورود» آن را در فیلد می‌گذارد.', 'The app suggests the entry amount so that, if price hits the stop loss, your loss (including fees) is about that percent of your balance. The "Apply" button puts it in the field.'),
+            _l('مبلغ پیشنهادی به اهرم و فاصله‌ی حد ضرر بستگی دارد: حد ضرر دورتر یا اهرم بالاتر یعنی مبلغ ورود کمتر. اگر مبلغ از موجودی بیشتر یا از حداقل ۲۵۰ کمتر شود، برنامه هشدار می‌دهد.', 'The suggestion depends on leverage and stop distance: a farther stop or higher leverage means a smaller entry amount. The app warns if the amount exceeds your balance or falls below the 250 minimum.'),
+            _l('قاعده‌ی رایج این است که هر معامله حدود ۱ تا ۲٪ سرمایه ریسک داشته باشد. این ابزار آموزشی است و سود تضمین نمی‌کند.', 'A common rule is to risk about 1-2% of capital per trade. This tool is educational and does not guarantee profit.'),
+          ],
+        ),
+        _Lesson(
+          _l('هشدار قیمت', 'Price alerts'),
+          null,
+          1.5,
+          [
+            _l('زیر نمودار روی «🔔 هشدار» بزنید، قیمت دلخواه را بنویسید (یا با کلیدهای ±۱٪، ±۲٪، ±۵٪ از قیمت فعلی تنظیم کنید) و «افزودن هشدار» را بزنید.', 'Tap "🔔 Alert" under the chart, type a price (or use the ±1%, ±2%, ±5% buttons from the current price) and tap "Add alert".'),
+            _l('هشدار با یک خط صورتی روی نمودار نمایش داده می‌شود. وقتی قیمت به آن برسد، اعلان گوشی و لرزش می‌آید و هشدار حذف می‌شود.', 'The alert shows as a pink line on the chart. When price reaches it, you get a phone notification and vibration, and the alert is removed.'),
+            _l('هشدار فقط وقتی کار می‌کند که صفحه‌ی ترید باز باشد (برنامه در پس‌زمینه هم باشد، تا وقتی اندروید آن را نبسته). حداکثر ۲۰ هشدار می‌توانید داشته باشید و از همان پنجره حذفشان می‌کنید.', 'Alerts work only while the trade page is open (also in the background until Android closes the app). You can have up to 20 alerts and delete them from the same window.'),
+          ],
+        ),
+        _Lesson(
+          _l('آمار معاملات (تب تاریخچه)', 'Trade stats (History tab)'),
+          null,
+          1.5,
+          [
+            _l('بالای تب «تاریخچه» کارت آمار هست. با کلیدهای همه، ترید عادی، اسکلپ و همیار می‌توانید هر گروه را جدا ببینید.', 'The History tab has a stats card at the top. Use All, Normal, Scalp and Helper to view each group separately.'),
+            _l('درصد برد: سهم معامله‌های سودده. میانگین سود و میانگین ضرر: متوسط یک معامله‌ی برنده و یک معامله‌ی بازنده. ضریب سود: جمع سودها تقسیم بر جمع ضررها؛ بالای ۱ یعنی در مجموع سودده.', 'Win rate: share of profitable trades. Avg win and avg loss: the average winning and losing trade. Profit factor: total wins divided by total losses; above 1 means profitable overall.'),
+            _l('بیشترین افت سرمایه: بزرگ‌ترین پایین‌آمدن منحنی از آخرین قله‌اش. هر چه کمتر باشد، مدیریت ریسک بهتر بوده است. آمار از روی ۵۰ معامله‌ی آخر است.', 'Max drawdown: the biggest drop of the curve from its latest peak. The smaller, the better the risk management. Stats use the last 50 trades.'),
+            _l('درصد برد بالا به‌تنهایی کافی نیست؛ میانگین ضرر نباید از میانگین سود خیلی بزرگ‌تر باشد.', 'A high win rate alone is not enough; the average loss should not be much bigger than the average win.'),
+          ],
+        ),
+        _Lesson(
+          _l('آزمون کوتاه و امتیاز آموزشی', 'Quick quiz and learning points'),
+          null,
+          1.5,
+          [
+            _l('زیر هر درس (راهنمای نمودار، کندل‌شناسی و اسکلپ) دکمه‌ی «🧠 آزمون کوتاه» هست: ۳ سؤال چهارگزینه‌ای.', 'Under each lesson (chart guide, candles and scalping) there is a "🧠 Quick quiz" button: 3 multiple-choice questions.'),
+            _l('هر پاسخ درست ۱۰ امتیاز آموزشی دارد. بهترین نتیجه‌ی هر درس ذخیره می‌شود و فقط وقتی نتیجه‌ی بهتری بگیرید امتیاز تازه اضافه می‌شود، پس تکرار آزمون امتیاز بی‌نهایت نمی‌دهد.', 'Each correct answer gives 10 learning points. Your best result per lesson is saved and new points are added only when you beat it, so repeating the quiz does not give endless points.'),
+            _l('این امتیازها فقط برای یادگیری‌اند و جدا از سکه‌ی کیف پول هستند.', 'These points are for learning only and are separate from the wallet coins.'),
+          ],
+        ),
+      ];
 
   static List<_Lesson> _guideLessons() => <_Lesson>[
         _Lesson(
