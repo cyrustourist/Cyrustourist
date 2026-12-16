@@ -74,6 +74,8 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
   bool _adv = false;
   bool _line = false;
   bool _ma = true;
+  bool _ema = false;
+  bool _bb = false;
   bool _vol = true;
   bool _rsi = true; // نمودار RSI در هر دو حالت (ساده و پیشرفته) نشان داده می‌شود
   bool _full = false; // نمودار تمام‌صفحه‌ی عمودی
@@ -665,6 +667,8 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
             _chip(TT.t('line'), _line, () => setState(() => _line = true)),
             if (_adv) ...[
               _chip('MA', _ma, () => setState(() => _ma = !_ma)),
+              _chip('EMA', _ema, () => setState(() => _ema = !_ema)),
+              _chip('BB', _bb, () => setState(() => _bb = !_bb)),
               _chip('Vol', _vol, () => setState(() => _vol = !_vol)),
             ],
             _chip('RSI', _rsi, () => setState(() => _rsi = !_rsi)),
@@ -680,6 +684,8 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
                 candles: _candles,
                 line: _line,
                 showMa: _adv && _ma,
+                showEma: _adv && _ema,
+                showBb: _adv && _bb,
                 showVol: !_adv || _vol,
                 showRsi: _rsi,
                 showMacd: _adv && _macd,
@@ -768,6 +774,8 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
                 Padding(padding: const EdgeInsets.only(right: 6), child: _chip(TT.t('candles'), !_line, () => setState(() => _line = false))),
                 Padding(padding: const EdgeInsets.only(right: 6), child: _chip(TT.t('line'), _line, () => setState(() => _line = true))),
                 if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('MA', _ma, () => setState(() => _ma = !_ma))),
+                if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('EMA', _ema, () => setState(() => _ema = !_ema))),
+                if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('BB', _bb, () => setState(() => _bb = !_bb))),
                 if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('Vol', _vol, () => setState(() => _vol = !_vol))),
                 Padding(padding: const EdgeInsets.only(right: 6), child: _chip('RSI', _rsi, () => setState(() => _rsi = !_rsi))),
                 if (_adv) Padding(padding: const EdgeInsets.only(right: 6), child: _chip('MACD', _macd, () => setState(() => _macd = !_macd))),
@@ -785,6 +793,8 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
                       candles: _candles,
                       line: _line,
                       showMa: _adv && _ma,
+                      showEma: _adv && _ema,
+                      showBb: _adv && _bb,
                       showVol: !_adv || _vol,
                       showRsi: _rsi,
                       showMacd: _adv && _macd,
