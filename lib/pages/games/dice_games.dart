@@ -808,10 +808,12 @@ class _LudoMyPrefs extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 6),
             child: FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg, padding: const EdgeInsets.symmetric(vertical: 12)),
-              onPressed: () {
-                Navigator.of(context).push(MaterialPageRoute<void>(
+              onPressed: () async {
+                final done = await Navigator.of(context).push<bool>(MaterialPageRoute<bool>(
                   builder: (_) => const HtmlCoinGamePage(asset: 'assets/games/ludo_boards.html', titleFa: 'تخته‌های منچ', titleEn: 'Ludo boards', prefKey: 'lb', bg: Color(0xFF0D1322), barColor: Color(0xFF1B2A4A), dailyCap: 0),
                 ));
+                // دکمهٔ سبز «تأیید»: برگهٔ تنظیمات هم بسته می‌شود و مستقیم به بازی برمی‌گردیم
+                if (done == true && context.mounted) Navigator.of(context).pop();
               },
               icon: const Icon(Icons.grid_view_rounded),
               label: Text(GameT.fa ? 'تخته‌ها (شکل صفحه)' : 'Board shapes', style: const TextStyle(fontWeight: FontWeight.w900)),
@@ -3672,12 +3674,49 @@ class _LudoPageState extends State<LudoPage> {
     );
   }
 
-  void _openSettings() {
-    _showLudoSettings(
+  Future<void> _openSettings() async {
+    await _showLudoSettings(
       context,
       onBoard: () => showSkinSheet(context, game: 'ludo', title: 'طرح صفحه منچ', names: <String>[for (final k in kLudoSkins) k.name], prices: <int>[for (final k in kLudoSkins) k.price], preview: ludoPreview, onChanged: () => setState(() {})),
       onChat: isBot ? _openChat : null,
     );
+    await _applyBoard();
+  }
+
+  /// تختهٔ تازه‌انتخاب‌شده را همان وسط بازی اعمال می‌کند.
+  Future<void> _applyBoard() async {
+    if (!mounted) return;
+    final next = LudoLayouts.byId(LudoPrefs.board.value);
+    final cur = _Ludo.layout;
+    if (next.id == cur.id) return;
+    final sameTrack = next.n == cur.n && next.laneLen == cur.laneLen;
+    final untouched = toks.every((row) => row.every((p) => p == 0));
+    if (sameTrack || untouched) {
+      setState(() => _Ludo.layout = next);
+      return;
+    }
+    if (finished) return; // دست بعد با تختهٔ تازه شروع می‌شود
+    // طول مسیر فرق دارد (مسیر کوتاه): جای مهره‌ها قابل انتقال نیست
+    final fa = GameT.fa;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: gDir,
+        child: AlertDialog(
+          title: Text(fa ? 'طول مسیر این تخته فرق دارد' : 'This board has a different track'),
+          content: Text(fa ? 'برای استفاده از آن باید دست تازه شروع شود.' : 'A new game is needed to use it.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(fa ? 'ادامهٔ همین دست' : 'Keep playing')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xff17a673), foregroundColor: Colors.white),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(fa ? 'شروع دست تازه' : 'New game'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok == true && mounted) _restart();
   }
 
   void _restart() {
