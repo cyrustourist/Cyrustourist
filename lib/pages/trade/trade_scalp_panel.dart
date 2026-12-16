@@ -73,6 +73,8 @@ class TradeScalpPanelState extends State<TradeScalpPanel> {
   @override
   void initState() {
     super.initState();
+    widget.draft.lev = _lev;
+    widget.draft.margin = _margin.toDouble();
     // زمان‌سنج: هر ثانیه فقط همین پنل دوباره ساخته می‌شود
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && widget.positions.any((p) => p.isScalp && !p.isPending)) setState(() {});
@@ -109,24 +111,51 @@ class TradeScalpPanelState extends State<TradeScalpPanel> {
       }
       p = lim;
     }
-    final sl = isLong ? p * (1 - _slPct / 100) : p * (1 + _slPct / 100);
-    final tp = isLong ? p * (1 + _slPct * _rr / 100) : p * (1 - _slPct * _rr / 100);
-    await _open(side, sl, tp, 's', limit: lim);
+    var sl = isLong ? p * (1 - _slPct / 100) : p * (1 + _slPct / 100);
+    var tp = isLong ? p * (1 + _slPct * _rr / 100) : p * (1 - _slPct * _rr / 100);
+    // خط‌های حد ضرر/حد سود که روی نمودار گذاشته شده‌اند، جایگزین درصدهای خودکار می‌شوند
+    final d = widget.draft;
+    final usedLines = d.hasLines;
+    if (usedLines) {
+      if (d.side != side) {
+        gToast(context, TT.err('line_side'));
+        return;
+      }
+      d.lev = _lev;
+      final bad = d.checkLines(side, p);
+      if (bad != null) {
+        gToast(context, TT.err(bad));
+        return;
+      }
+      if (d.sl != null) {
+        sl = d.sl!;
+        if (d.tp == null) tp = isLong ? p + (p - sl) * _rr : p - (sl - p) * _rr;
+      }
+      if (d.tp != null) tp = d.tp!;
+    }
+    final ok = await _open(side, sl, tp, 's', limit: lim);
+    if (ok && usedLines && mounted) {
+      d.sl = null;
+      d.tp = null;
+      d.setLocked(false);
+    }
   }
 
   /// ورود با پیشنهاد همیار (حد ضرر و سود از تحلیل می‌آید؛ اهرم و مبلغ از همین پنل)
-  Future<void> openBot(String side, double sl, double tp) => _open(side, sl, tp, 'b');
+  Future<void> openBot(String side, double sl, double tp) async {
+    await _open(side, sl, tp, 'b');
+  }
 
-  Future<void> _open(String side, double sl, double tp, String prefix, {double? limit}) async {
+  Future<bool> _open(String side, double sl, double tp, String prefix, {double? limit}) async {
     final p = widget.price;
-    if (p == null || _busy || !widget.feedOk) return;
+    if (p == null || _busy || !widget.feedOk) return false;
     final g = widget.gate;
-    if (g != null && !await g()) return;
-    if (!mounted) return;
+    if (g != null && !await g()) return false;
+    if (!mounted) return false;
     final bal = widget.balance;
     if (bal != null && _margin > bal) {
       gToast(context, TT.err('no_coins'));
-      return;
+      return false;
     }
     setState(() => _busy = true);
     final r = await TradeApi.post('/api/trade/open', <String, dynamic>{
@@ -141,7 +170,7 @@ class TradeScalpPanelState extends State<TradeScalpPanel> {
       if (widget.draft.holdMin > 0) 'hold_min': widget.draft.holdMin,
       'client_id': TradeApi.newId(prefix),
     });
-    if (!mounted) return;
+    if (!mounted) return false;
     setState(() => _busy = false);
     gToast(context, r.ok ? '✅ ${TT.t('placed')}' : TT.err(r.error));
     if (r.ok) {
@@ -150,6 +179,7 @@ class TradeScalpPanelState extends State<TradeScalpPanel> {
       if (limit != null) widget.draft.setLimit(null);
       widget.onChanged();
     }
+    return r.ok;
   }
 
   @override
@@ -173,10 +203,10 @@ class TradeScalpPanelState extends State<TradeScalpPanel> {
           Text(TT.t('scalp_note'), style: const TextStyle(color: gMuted, fontSize: 11.5, height: 1.6)),
           const SizedBox(height: 10),
           Text(TT.t('lev'), style: const TextStyle(color: gMuted, fontSize: 12)),
-          Wrap(spacing: 8, children: [for (final l in const <int>[4, 8, 10]) _chip('x$l', _lev == l, () => setState(() => _lev = l))]),
+          Wrap(spacing: 8, children: [for (final l in const <int>[4, 8, 10]) _chip('x$l', _lev == l, () { setState(() => _lev = l); widget.draft.setLev(l); })]),
           const SizedBox(height: 8),
           Text(TT.t('margin'), style: const TextStyle(color: gMuted, fontSize: 12)),
-          Wrap(spacing: 8, children: [for (final m in const <int>[250, 500, 1000, 2000]) _chip('$m', _margin == m, () => setState(() => _margin = m))]),
+          Wrap(spacing: 8, children: [for (final m in const <int>[250, 500, 1000, 2000]) _chip('$m', _margin == m, () { setState(() => _margin = m); widget.draft.setMargin(m.toDouble()); })]),
           const SizedBox(height: 8),
           Text('${TT.t('scalp_sl')} %', style: const TextStyle(color: gMuted, fontSize: 12)),
           Wrap(spacing: 8, children: [for (final v in const <double>[0.15, 0.3, 0.5]) _chip('$v', _slPct == v, () => setState(() => _slPct = v))]),
@@ -208,6 +238,7 @@ class TradeScalpPanelState extends State<TradeScalpPanel> {
               );
             },
           ),
+          _linesBlock(),
           TradeHoldPicker(draft: widget.draft),
           const SizedBox(height: 10),
           Row(children: [
@@ -244,6 +275,52 @@ class TradeScalpPanelState extends State<TradeScalpPanel> {
           for (final p in open) _openRow(p, now),
         ],
       ),
+    );
+  }
+
+  /// جهت خطوط + جدول زنده‌ی سود/زیان حد ضرر و حد سود (وقتی خط روی نمودار گذاشته شده)
+  Widget _linesBlock() {
+    return AnimatedBuilder(
+      animation: widget.draft,
+      builder: (context, _) {
+        final d = widget.draft;
+        if (!d.hasLines) return const SizedBox.shrink();
+        d.margin = _margin.toDouble();
+        d.lev = _lev;
+        Widget row(String name, Color c, double price) {
+          final r = d.resultAt(price);
+          if (r == null) return const SizedBox.shrink();
+          final good = r.net >= 0;
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(children: [
+              SizedBox(width: 34, child: Text(name, style: TextStyle(color: c, fontWeight: FontWeight.w900, fontSize: 13))),
+              Expanded(child: Text('${fmtPrice(price)}  (${r.move >= 0 ? '+' : ''}${r.move.toStringAsFixed(2)}%)', style: const TextStyle(color: Colors.white, fontSize: 12.5))),
+              Text('${good ? '+' : ''}${fmtNum(r.net, 0)}  (${r.pctOfMargin.toStringAsFixed(0)}%)', style: TextStyle(color: good ? gTeal : _red, fontWeight: FontWeight.w900, fontSize: 12.5)),
+            ]),
+          );
+        }
+
+        return Container(
+          margin: const EdgeInsets.only(top: 10),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: gBg, borderRadius: BorderRadius.circular(12), border: Border.all(color: d.locked ? gGold : gLine, width: d.locked ? 1.6 : 1)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(spacing: 8, children: [
+                _chip(TT.t('long'), d.side == 'long', () => d.setSide('long')),
+                _chip(TT.t('short'), d.side == 'short', () => d.setSide('short')),
+              ]),
+              const SizedBox(height: 6),
+              Text(d.locked ? '✓ ${TT.t('table_final')}' : TT.t('table_live'), style: TextStyle(color: d.locked ? gGold : gMuted, fontSize: 12, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              if (d.sl != null) row('SL', _red, d.sl!),
+              if (d.tp != null) row('TP', gTeal, d.tp!),
+            ],
+          ),
+        );
+      },
     );
   }
 
