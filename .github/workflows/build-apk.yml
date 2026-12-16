@@ -333,24 +333,6 @@ jobs:
 
           flutter pub get
 
-      - name: Flutter clean
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          echo "Cleaning Flutter build cache..."
-
-          flutter clean
-
-          echo "Flutter clean completed."
-
-      - name: Flutter pub get after clean
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          flutter pub get
-
       - name: Verify Flutter configuration
         shell: bash
         run: |
@@ -380,6 +362,56 @@ jobs:
           key: gradle-deps-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
           restore-keys: |
             gradle-deps-${{ runner.os }}-
+
+      - name: Cache Android NDK / CMake (avoid downloading them on every build)
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/ndk
+            /usr/local/lib/android/sdk/cmake
+          key: android-ndk-${{ runner.os }}-flutter-3.47.1-${{ hashFiles('android/app/build.gradle.kts') }}
+          restore-keys: |
+            android-ndk-${{ runner.os }}-flutter-3.47.1-
+            android-ndk-${{ runner.os }}-
+
+      - name: Pre-install NDK with retries (build no longer stalls on the NDK download)
+        shell: bash
+        run: |
+          set -u
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          FLUTTER_BIN="$(command -v flutter || true)"
+          NDK_VER=""
+          if [ -n "$FLUTTER_BIN" ]; then
+            FLUTTER_ROOT="$(dirname "$(dirname "$(readlink -f "$FLUTTER_BIN")")")"
+            NDK_VER="$(grep -rhoE 'ndkVersion[^"]*"[0-9]+\.[0-9]+\.[0-9]+"' "$FLUTTER_ROOT/packages/flutter_tools/gradle" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true)"
+          fi
+          if [ -z "$NDK_VER" ]; then
+            echo "NDK version not detected here; Gradle will fetch it by itself."
+            exit 0
+          fi
+          echo "Flutter NDK version: $NDK_VER"
+          if [ -f "$SDK/ndk/$NDK_VER/source.properties" ]; then
+            echo "NDK $NDK_VER already present (from cache)."
+            exit 0
+          fi
+          SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || SDKM="$(command -v sdkmanager || true)"
+          if [ -z "$SDKM" ]; then
+            echo "sdkmanager not found; Gradle will fetch the NDK by itself."
+            exit 0
+          fi
+          for ATTEMPT in 1 2 3 4; do
+            echo "--- NDK install attempt $ATTEMPT/4 ---"
+            rm -rf "$SDK/ndk/$NDK_VER"
+            yes | "$SDKM" --install "ndk;$NDK_VER" || true
+            if [ -f "$SDK/ndk/$NDK_VER/source.properties" ]; then
+              echo "NDK $NDK_VER installed."
+              exit 0
+            fi
+            sleep $((ATTEMPT * 20))
+          done
+          echo "WARNING: NDK pre-install failed; Gradle will try on its own."
+          exit 0
 
       - name: Gradle init script (Maven Central fallback for plugin resolution)
         shell: bash
