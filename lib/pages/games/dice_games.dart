@@ -25,6 +25,7 @@ import 'game_sound_sheet.dart';
 import 'hokm_prefs.dart' show HokmPrefs;
 import 'hokm_widgets.dart' show HokmAvatar;
 import 'ludo_layouts.dart';
+import 'ludo_persepolis.dart';
 import 'ludo_prefs.dart';
 import 'ludo_extras.dart';
 import 'ludo_wire.dart';
@@ -1742,7 +1743,7 @@ Widget _ludoPiece(Color c, double d, {bool glow = false, int frame = 0}) {
         minHeight: 0,
         maxWidth: d * 1.5,
         maxHeight: d * 2.35,
-        child: CustomPaint(size: Size(d * 1.5, d * 2.35), painter: _LudoPiecePainter(st, c, frame, glow, d)),
+        child: CustomPaint(size: Size(d * 1.5, d * 2.35), painter: _LudoPiecePainter((st == 0 && _ludoPersepActive()) ? 7 : st, c, frame, glow, d)),
       ),
     ),
   );
@@ -2103,7 +2104,10 @@ Offset _yardLampScreen(int pos, int i) {
 }
 
 class _LudoYardPainter extends CustomPainter {
-  _LudoYardPainter({required this.seats, required this.q, required this.activeSeat}) : lid = _Ludo.layout.id;
+  _LudoYardPainter({required this.seats, required this.q, required this.activeSeat})
+      : lid = _Ludo.layout.id,
+        persep = _ludoPersepActive();
+  final bool persep;
   final String lid;
   final List<int> seats;
   final int q;
@@ -2129,34 +2133,38 @@ class _LudoYardPainter extends CustomPainter {
             ..maskFilter = MaskFilter.blur(BlurStyle.outer, u * 0.8 * k),
         );
       }
-      canvas.drawRRect(
-        rr,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: <Color>[_mix(c, Colors.white, 0.28), c, _mix(c, Colors.black, 0.4)],
-            stops: const <double>[0, 0.45, 1],
-          ).createShader(rr.outerRect),
-      );
-      canvas.drawRRect(
-        rr,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = u * 0.13
-          ..color = const Color(0xfff0c36a),
-      );
-      canvas.drawRRect(
-        rr.deflate(u * 0.28),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = u * 0.06
-          ..color = Colors.white.withAlpha(70),
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(rr.left + 0.3 * u, rr.top + 0.25 * v, rr.width - 0.6 * u, rr.height * 0.36), Radius.circular(u * 0.7)),
-        Paint()..color = Colors.white.withAlpha(34),
-      );
+      if (persep) {
+        persepPaintYard(canvas, rr, c, u, k);
+      } else {
+        canvas.drawRRect(
+          rr,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: <Color>[_mix(c, Colors.white, 0.28), c, _mix(c, Colors.black, 0.4)],
+              stops: const <double>[0, 0.45, 1],
+            ).createShader(rr.outerRect),
+        );
+        canvas.drawRRect(
+          rr,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = u * 0.13
+            ..color = const Color(0xfff0c36a),
+        );
+        canvas.drawRRect(
+          rr.deflate(u * 0.28),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = u * 0.06
+            ..color = Colors.white.withAlpha(70),
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(Rect.fromLTWH(rr.left + 0.3 * u, rr.top + 0.25 * v, rr.width - 0.6 * u, rr.height * 0.36), Radius.circular(u * 0.7)),
+          Paint()..color = Colors.white.withAlpha(34),
+        );
+      }
       if (!seats.contains(s)) continue;
       final av = _yardAvatarScreen(pos);
       final mid = Offset(av.dx * u, av.dy * v);
@@ -2199,7 +2207,7 @@ class _LudoYardPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _LudoYardPainter old) => old.q != q || old.activeSeat != activeSeat || old.seats.length != seats.length || old.lid != lid;
+  bool shouldRepaint(covariant _LudoYardPainter old) => old.q != q || old.activeSeat != activeSeat || old.seats.length != seats.length || old.lid != lid || old.persep != persep;
 }
 
 /// دایرهٔ عکسِ بازیکن داخل خانهٔ رنگی: در نوبت او با نور رنگی چشمک می‌زند، تایمر دورش می‌چرخد و با خورده شدن مهره می‌لرزد.
@@ -2342,16 +2350,28 @@ class _LudoYardBadgeState extends State<_LudoYardBadge> with TickerProviderState
 }
 
 Widget _ludoNamePlate(String name, double u, {bool big = false}) {
+  final ps = _ludoPersepActive();
   return Container(
-    padding: EdgeInsets.symmetric(horizontal: u * 0.4),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xff1b3f9a), Color(0xff0b1d55)]),
-      borderRadius: BorderRadius.circular(u * 0.3),
-      border: Border.all(color: const Color(0xffe3a93b).withAlpha(220), width: 1.2),
-    ),
+    padding: EdgeInsets.symmetric(horizontal: u * (ps ? 0.55 : 0.4)),
+    decoration: ps
+        ? persepNameDecoration(u)
+        : BoxDecoration(
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: <Color>[Color(0xff1b3f9a), Color(0xff0b1d55)]),
+            borderRadius: BorderRadius.circular(u * 0.3),
+            border: Border.all(color: const Color(0xffe3a93b).withAlpha(220), width: 1.2),
+          ),
     child: FittedBox(
       fit: BoxFit.scaleDown,
-      child: Text(name, maxLines: 1, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: big ? 18 : 12)),
+      child: Text(
+        name,
+        maxLines: 1,
+        style: TextStyle(
+          color: ps ? kPrsGoldLight : Colors.white,
+          fontWeight: FontWeight.w900,
+          fontSize: ps ? (big ? 24 : 18) : (big ? 18 : 12),
+          shadows: ps ? const <Shadow>[Shadow(color: Color(0xcc000000), blurRadius: 3, offset: Offset(0, 1))] : null,
+        ),
+      ),
     ),
   );
 }
@@ -2480,13 +2500,14 @@ Widget _ludoArenaBody({
     }
     // تخته‌های منظره‌دار: نام درشت‌تر، بیرون از خانهٔ رنگی (بالایی‌ها زیرش، پایینی‌ها بالایش)
     final big = _Ludo.layout.scene != 0;
+    final persep = _ludoPersepActive();
     final yo = _Ludo.layout.yardOrigin(pos);
     kids.add(
       Positioned(
-        left: big ? (yo.dx < 7 ? 0.05 * u : w - 4.05 * u) : a.dx * u - 1.8 * u,
-        top: big ? (yo.dy < 7 ? (yo.dy + 6 * _Ludo.yardK) * uy + 0.05 * u : yo.dy * uy - 1.05 * u) : (a.dy + 1.55) * uy - 0.3 * u,
-        width: big ? 4.0 * u : 3.6 * u,
-        height: big ? 1.0 * u : 0.6 * u,
+        left: big ? (yo.dx < 7 ? 0.05 * u : w - 4.05 * u) : a.dx * u - (persep ? 2.2 : 1.8) * u,
+        top: big ? (yo.dy < 7 ? (yo.dy + 6 * _Ludo.yardK) * uy + 0.05 * u : yo.dy * uy - 1.05 * u) : (a.dy + 1.55) * uy - (persep ? 0.4 : 0.3) * u,
+        width: big ? 4.0 * u : (persep ? 4.4 * u : 3.6 * u),
+        height: big ? 1.0 * u : (persep ? 0.85 * u : 0.6 * u),
         child: IgnorePointer(child: Center(child: _ludoNamePlate(names[k], u, big: big))),
       ),
     );
@@ -3940,8 +3961,13 @@ class _LudoPageState extends State<LudoPage> {
   }
 }
 
+/// تختهٔ فعلی (تم رنگی یا طرح انتخابی)؛ همان قاعدهٔ _LudoPainter.
+LudoSkin _ludoCurSkin() => LudoAdv.themeSkin ?? kLudoSkins[SkinStore.idx('ludo', kLudoSkins.length) == 0 ? kLudoSkins.length - 2 : SkinStore.idx('ludo', kLudoSkins.length)];
+
+bool _ludoPersepActive() => identical(_ludoCurSkin(), kPersepolisSkin);
+
 class _LudoPainter extends CustomPainter {
-  _LudoPainter({required this.activeSeat, this.q = 0}) : skin = LudoAdv.themeSkin ?? kLudoSkins[SkinStore.idx('ludo', kLudoSkins.length) == 0 ? kLudoSkins.length - 1 : SkinStore.idx('ludo', kLudoSkins.length)];
+  _LudoPainter({required this.activeSeat, this.q = 0}) : skin = LudoAdv.themeSkin ?? kLudoSkins[SkinStore.idx('ludo', kLudoSkins.length) == 0 ? kLudoSkins.length - 2 : SkinStore.idx('ludo', kLudoSkins.length)];
   final int activeSeat;
   final int q; // چرخش صفحه (۹۰ درجه‌ای) تا جایگاه من پایین‌سمت‌راست باشد
   final LudoSkin skin;
@@ -3949,6 +3975,8 @@ class _LudoPainter extends CustomPainter {
   final String lid = _Ludo.layout.id;
 
   Color _mix(Color a, Color b, double t) => Color.lerp(a, b, t) ?? a;
+
+  bool get persep => identical(skin, kPersepolisSkin);
 
   /// یک «توپ» براق روی مسیر: سفید برای خانه‌های معمولی، رنگی برای ستون پایانی.
   void _hole(Canvas canvas, Offset o, double r, {Color? ring, Color? tint, bool star = false, bool solid = false, Color? starColor}) {
@@ -3967,7 +3995,7 @@ class _LudoPainter extends CustomPainter {
       Paint()
         ..shader = RadialGradient(
           center: const Alignment(-0.35, -0.45),
-          colors: solid
+          colors: (solid || persep)
               ? <Color>[_mix(tn, Colors.white, 0.6), tn, _mix(tn, Colors.black, 0.38)]
               : <Color>[Colors.white, tn, _mix(tn, const Color(0xff8fa3c4), 0.55)],
           stops: const <double>[0, 0.55, 1],
@@ -4030,69 +4058,73 @@ class _LudoPainter extends CustomPainter {
       return;
     }
 
-    // قاب
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(full, Radius.circular(ux * 0.6)),
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[skin.frameA, skin.frameB],
-        ).createShader(full),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(full.deflate(ux * 0.18), Radius.circular(ux * 0.45)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = ux * 0.07
-        ..color = skin.rim.withAlpha(204),
-    );
-
-    // صفحهٔ روشن: صلیب (کلاسیک و کوتاه) یا چندضلعیِ ضخیم (ستاره، کوه، جنگل)
-    final Path plate;
-    if (L.cross) {
-      plate = Path.combine(
-        PathOperation.union,
-        Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH((7.5 - L.crossHalf) * ux, 6 * uy, 2 * L.crossHalf * ux, 3 * uy), Radius.circular(ux * 0.5))),
-        Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(6 * ux, (7.5 - L.crossHalf) * uy, 3 * ux, 2 * L.crossHalf * uy), Radius.circular(ux * 0.5))),
-      );
+    if (persep && L.cross) {
+      persepPaintBoard(canvas, size, L);
     } else {
-      plate = Path();
-      for (var i = 0; i < L.outline.length; i++) {
-        final o = pt(L.outline[i].dx, L.outline[i].dy);
-        if (i == 0) {
-          plate.moveTo(o.dx, o.dy);
-        } else {
-          plate.lineTo(o.dx, o.dy);
-        }
-      }
-      plate.close();
-    }
-    final plateStroke = L.cross ? 0.0 : L.plateW * ux;
-    canvas.drawPath(
-      plate.shift(Offset(0, ux * 0.14)),
-      Paint()
-        ..color = const Color(0x66000000)
-        ..style = plateStroke > 0 ? PaintingStyle.stroke : PaintingStyle.fill
-        ..strokeWidth = plateStroke
-        ..strokeJoin = StrokeJoin.round
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-    );
-    final plateShader = LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: <Color>[skin.plateA, skin.plateB],
-    ).createShader(full);
-    canvas.drawPath(plate, Paint()..shader = plateShader);
-    if (plateStroke > 0) {
-      canvas.drawPath(
-        plate,
+      // قاب
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(full, Radius.circular(ux * 0.6)),
         Paint()
-          ..shader = plateShader
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = plateStroke
-          ..strokeJoin = StrokeJoin.round,
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: <Color>[skin.frameA, skin.frameB],
+          ).createShader(full),
       );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(full.deflate(ux * 0.18), Radius.circular(ux * 0.45)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = ux * 0.07
+          ..color = skin.rim.withAlpha(204),
+      );
+
+      // صفحهٔ روشن: صلیب (کلاسیک و کوتاه) یا چندضلعیِ ضخیم (ستاره، کوه، جنگل)
+      final Path plate;
+      if (L.cross) {
+        plate = Path.combine(
+          PathOperation.union,
+          Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH((7.5 - L.crossHalf) * ux, 6 * uy, 2 * L.crossHalf * ux, 3 * uy), Radius.circular(ux * 0.5))),
+          Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(6 * ux, (7.5 - L.crossHalf) * uy, 3 * ux, 2 * L.crossHalf * uy), Radius.circular(ux * 0.5))),
+        );
+      } else {
+        plate = Path();
+        for (var i = 0; i < L.outline.length; i++) {
+          final o = pt(L.outline[i].dx, L.outline[i].dy);
+          if (i == 0) {
+            plate.moveTo(o.dx, o.dy);
+          } else {
+            plate.lineTo(o.dx, o.dy);
+          }
+        }
+        plate.close();
+      }
+      final plateStroke = L.cross ? 0.0 : L.plateW * ux;
+      canvas.drawPath(
+        plate.shift(Offset(0, ux * 0.14)),
+        Paint()
+          ..color = const Color(0x66000000)
+          ..style = plateStroke > 0 ? PaintingStyle.stroke : PaintingStyle.fill
+          ..strokeWidth = plateStroke
+          ..strokeJoin = StrokeJoin.round
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+      );
+      final plateShader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: <Color>[skin.plateA, skin.plateB],
+      ).createShader(full);
+      canvas.drawPath(plate, Paint()..shader = plateShader);
+      if (plateStroke > 0) {
+        canvas.drawPath(
+          plate,
+          Paint()
+            ..shader = plateShader
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = plateStroke
+            ..strokeJoin = StrokeJoin.round,
+        );
+      }
     }
 
     // خانه‌های مسیر اصلی
@@ -4103,7 +4135,7 @@ class _LudoPainter extends CustomPainter {
       if (startOwner >= 0) {
         _hole(canvas, o, hr, ring: _ludoSeatColors[startOwner], star: true, starColor: _ludoSeatColors[startOwner]);
       } else {
-        _hole(canvas, o, hr, star: L.safe.contains(i));
+        _hole(canvas, o, hr, star: L.safe.contains(i), starColor: persep ? const Color(0xff4a2812) : null);
       }
     }
 
@@ -4116,6 +4148,10 @@ class _LudoPainter extends CustomPainter {
 
     // مرکز: چهار قطاع رنگی
     final c = Offset(7.5 * ux, 7.5 * uy);
+    if (persep) {
+      persepPaintHub(canvas, c, ux, q, _ludoSeatColors);
+      return;
+    }
     final hub = Rect.fromCircle(center: c, radius: 1.45 * ux);
     canvas.drawCircle(c, 1.58 * ux, Paint()..color = const Color(0x66000000));
     const starts = <double>[3 * pi / 4, -3 * pi / 4, -pi / 4, pi / 4];
@@ -8250,10 +8286,10 @@ class _StarPainter extends CustomPainter {
 
 // ---------------------------------------------------------------- شکل مهره‌ها (مثل طرح مهره‌های شطرنج) + تنظیمات
 
-const int _kPawnCount = 7;
-const List<String> _kPawnFa = <String>['کلاسیک', 'پیاده', 'شاه', 'وزیر', 'فیل', 'رخ', 'گوی'];
-const List<String> _kPawnEn = <String>['Classic', 'Pawn', 'King', 'Queen', 'Bishop', 'Rook', 'Orb'];
-const List<double> _kPawnScale = <double>[1.0, 1.15, 0.8, 0.82, 0.8, 0.88, 1.0];
+const int _kPawnCount = 8;
+const List<String> _kPawnFa = <String>['کلاسیک', 'پیاده', 'شاه', 'وزیر', 'فیل', 'رخ', 'گوی', 'ستون تخت‌جمشید'];
+const List<String> _kPawnEn = <String>['Classic', 'Pawn', 'King', 'Queen', 'Bishop', 'Rook', 'Orb', 'Persepolis column'];
+const List<double> _kPawnScale = <double>[1.0, 1.15, 0.8, 0.82, 0.8, 0.88, 1.0, 0.92];
 
 const List<List<double>> _kProfPawn = <List<double>>[
   <double>[0, 0.5], <double>[0.07, 0.5], <double>[0.13, 0.4], <double>[0.3, 0.2], <double>[0.5, 0.15], <double>[0.58, 0.3], <double>[0.68, 0.3], <double>[0.74, 0.15],
@@ -8269,6 +8305,10 @@ const List<List<double>> _kProfBishop = <List<double>>[
 ];
 const List<List<double>> _kProfRook = <List<double>>[
   <double>[0, 0.5], <double>[0.08, 0.5], <double>[0.16, 0.4], <double>[0.35, 0.34], <double>[0.9, 0.3], <double>[0.98, 0.44], <double>[1.18, 0.44],
+];
+
+const List<List<double>> _kProfPersep = <List<double>>[
+  <double>[0, 0.48], <double>[0.07, 0.48], <double>[0.11, 0.37], <double>[0.19, 0.36], <double>[0.23, 0.26], <double>[0.74, 0.21], <double>[0.8, 0.27], <double>[0.87, 0.34], <double>[0.99, 0.36], <double>[1.05, 0.24], <double>[1.15, 0.2],
 ];
 
 /// شمارهٔ شکل مهره (روی گوشی ذخیره می‌شود و هر دو صفحهٔ منچ ستاره‌ای از آن می‌خوانند)
@@ -8449,6 +8489,48 @@ void _paintPawnShape(Canvas canvas, int style, Color c, Offset Function(double z
         _bar(canvas, Rect.fromLTRB(x - 0.1 * u, zp(1.4).dy, x + 0.1 * u, zp(1.18).dy), c);
       }
       break;
+    case 7:
+      {
+        // ستون تخت‌جمشید: پایه، تنهٔ شیاردار، سرستون با دو پیچک و گوی طلایی
+        const gold = Color(0xffe6b85c);
+        _lathe(canvas, _kProfPersep, c, zp, u);
+        final fl = Paint()
+          ..color = const Color(0x55000000)
+          ..strokeWidth = max(0.8, 0.028 * u)
+          ..strokeCap = StrokeCap.round;
+        for (var k = -2; k <= 2; k++) {
+          final a = zp(0.26);
+          final b = zp(0.74);
+          canvas.drawLine(Offset(a.dx + k * 0.065 * u, a.dy), Offset(b.dx + k * 0.05 * u, b.dy), fl);
+        }
+        for (final z in const <double>[0.21, 0.8, 1.02]) {
+          final p = zp(z);
+          final w = _profW(_kProfPersep, z) * u;
+          canvas.drawOval(
+            Rect.fromCenter(center: p, width: w * 2, height: max(1.0, w * 2 * sq)),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = max(1.0, 0.05 * u)
+              ..color = gold,
+          );
+        }
+        final vp = zp(1.06);
+        for (final sd in const <double>[-1, 1]) {
+          final vc = Offset(vp.dx + sd * 0.3 * u, vp.dy);
+          canvas.drawCircle(vc, 0.15 * u, Paint()..color = _smix(c, Colors.black, 0.25));
+          canvas.drawCircle(
+            vc,
+            0.15 * u,
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = max(1.0, 0.045 * u)
+              ..color = gold,
+          );
+          canvas.drawCircle(vc, 0.05 * u, Paint()..color = gold);
+        }
+        _ball(canvas, zp(1.34), 0.17 * u, gold);
+        break;
+      }
     default:
       _ball(canvas, zp(0.46), 0.46 * u, c);
   }
