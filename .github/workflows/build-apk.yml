@@ -18,6 +18,7 @@ concurrency:
 jobs:
   build-apk:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
 
     env:
       # هر بار دو خروجی ساخته می‌شود:
@@ -434,8 +435,8 @@ jobs:
             # تا ۳ بار تلاش (برای خطاهای گذرای شبکه / مخزن Gradle)
             set +e
             BUILD_EXIT=1
-            for ATTEMPT in 1 2 3 4 5; do
-              echo "--- build attempt $ATTEMPT/5 ---"
+            for ATTEMPT in 1 2 3; do
+              echo "--- build attempt $ATTEMPT/3 ---"
               flutter build apk \
                 --release \
                 --target-platform "$PLATFORM" \
@@ -587,6 +588,27 @@ jobs:
             test -s "$RUNNER_TEMP/apk-out/$NAME"
             echo "$NAME size: $(stat -c%s "$RUNNER_TEMP/apk-out/$NAME") bytes"
           done
+
+      - name: APK size report (largest files inside APK)
+        if: success()
+        shell: bash
+        run: |
+          APK="$RUNNER_TEMP/apk-out/$APK64_NAME"
+          {
+            echo "## APK size report"
+            echo ""
+            echo "Total: $(stat -c%s "$APK") bytes"
+            echo ""
+            echo "### Top 25 files (compressed size in bytes)"
+            echo '```text'
+            unzip -lv "$APK" | awk 'NF>=8 && $1 ~ /^[0-9]+$/ {print $3, $8}' | sort -rn | head -25
+            echo '```'
+            echo ""
+            echo "### Per folder (compressed bytes)"
+            echo '```text'
+            unzip -lv "$APK" | awk 'NF>=8 && $1 ~ /^[0-9]+$/ {n=split($8,a,"/"); k=(n>2)?a[1]"/"a[2]:a[1]; s[k]+=$3} END{for(k in s) print s[k], k}' | sort -rn | head -15
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create GitHub Release with APK
         id: release
