@@ -94,6 +94,7 @@ function polar(f){var out=[],j,th;for(j=0;j<720;j++){th=Math.PI+2*Math.PI*j/720;
 function axisDist(th){var q=Math.PI/2,a=((th%q)+q)%q;return Math.min(a,q-a)}
 var MP=[[0,6.8],[7,5.2],[14,6.1],[22,4.9],[30,5.5],[38,4.5],[45,4.4]];
 function mtnR(th){var d=axisDist(th)*180/Math.PI,i;for(i=0;i<MP.length-1;i++)if(d<=MP[i+1][0]){var t=(d-MP[i][0])/(MP[i+1][0]-MP[i][0]);return MP[i][1]+(MP[i+1][1]-MP[i][1])*t}return MP[MP.length-1][1]}
+function rndR(th){return 5.7+Math.cos(4*th)}
 function jglR(th){return 5.5+1.1*Math.cos(4*th)+.2*Math.cos(8*th)}
 
 var BOARDS=[
@@ -101,14 +102,19 @@ var BOARDS=[
  {id:'short',fa:'مسیر کوتاه',price:80,desc:'صلیب کوچک‌تر با ۳۶ خانه. بازی تندتر می‌شود و هر دست زودتر تمام می‌شود.',th:{plate:'#d9efe0',cell:'#ffffff',line:'#4f8a63',bg:'#14302a'},g:cross(4)},
  {id:'star',fa:'ستاره‌ای',price:250,desc:'مسیر چهارپر با نوک‌های تیز؛ هر پر ۱۳ خانه. خانه‌های شروع کوچک‌تر در چهار گوشه‌اند.',th:{plate:'#2b2250',cell:'#f3efff',line:'#9a8cf0',bg:'#120d26'},g:radial(starCurve())},
  {id:'mountain',fa:'مسیر کوه',price:450,desc:'خط‌الرأسی دندانه‌دار با قله و دره. هر مهره باید از میان قله‌ها دور بزند.',th:{plate:'#9fb3c8',cell:'#ffffff',line:'#44566e',bg:'#26344d'},g:radial(polar(mtnR))},
- {id:'jungle',fa:'مسیر جنگل',price:600,desc:'مسیر نرم و برگ‌مانند میان بوته‌ها، با رنگ‌های سبز جنگلی.',th:{plate:'#3f7a46',cell:'#f3e3b8',line:'#2a4a2e',bg:'#1d4a2a'},g:radial(polar(jglR))}
+ {id:'jungle',fa:'مسیر جنگل',price:600,desc:'مسیر نرم و برگ‌مانند میان بوته‌ها، با رنگ‌های سبز جنگلی.',th:{plate:'#3f7a46',cell:'#f3e3b8',line:'#2a4a2e',bg:'#1d4a2a'},g:radial(polar(jglR))},
+ {id:'beach',fa:'ساحل و دریا',price:0,desc:'تخته‌ی چوبی گرد میان دریا، ساحل و جنگل، با نام‌های درشت‌تر. رایگان است.',th:{plate:'#e4bd85',cell:'#c9955c',line:'#6b3716',bg:'#f2d492'},g:radial(polar(rndR)),top:'#2aa9d2',bottom:'#1f6b34'},
+ {id:'woods',fa:'جنگل سبز',price:0,desc:'تخته‌ی چوبی گرد میان جنگل و کوه، با نام‌های درشت‌تر. رایگان است.',th:{plate:'#e4bd85',cell:'#c9955c',line:'#6b3716',bg:'#2f7d3c'},g:radial(polar(rndR)),top:'#ffc983',bottom:'#0d4020'}
 ];
 
 function svg(b){
   var g=b.g,th=b.th,S=10,s='',k,i,e=15-6*g.yk;
   function X(v){return(v*S).toFixed(1)}
   s+='<rect width="150" height="150" fill="'+th.bg+'"/>';
-  if(g.cross){
+  if(b.top){
+    s+='<rect width="150" height="40" fill="'+b.top+'"/><rect y="115" width="150" height="35" fill="'+b.bottom+'"/>';
+    s+='<circle cx="75" cy="75" r="73" fill="'+th.plate+'" stroke="'+th.line+'" stroke-width="3"/>';
+  }else if(g.cross){
     var h=g.half;
     s+='<rect x="'+X(7.5-h)+'" y="'+X(6)+'" width="'+X(2*h)+'" height="'+X(3)+'" rx="5" fill="'+th.plate+'"/>';
     s+='<rect x="'+X(6)+'" y="'+X(7.5-h)+'" width="'+X(3)+'" height="'+X(2*h)+'" rx="5" fill="'+th.plate+'"/>';
