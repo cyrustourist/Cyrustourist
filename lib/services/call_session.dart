@@ -329,7 +329,14 @@ class CallSession extends ChangeNotifier {
   Future<bool> _preparePeer() async {
     // میکروفن و ساخت اتصال هم‌زمان پیش می‌روند (اگر اتصال از زمان زنگ خوردن آماده باشد، فقط میکروفن می‌ماند)
     final micF = _openMedia();
-    if (!await _ensurePeer()) {
+    var ready = false;
+    try {
+      ready = await _ensurePeer();
+    } catch (_) {
+      await _dropMic(micF); // دوربین و میکروفن باز نمانند
+      rethrow;
+    }
+    if (!ready) {
       await _dropMic(micF);
       return false;
     }
@@ -1001,7 +1008,8 @@ class CallSession extends ChangeNotifier {
       final early = _candidateReady?.future.then((_) => Future<void>.delayed(const Duration(milliseconds: 250)));
       final waits = <Future<void>>[if (done != null) done, if (early != null) early];
       if (waits.isNotEmpty) {
-        await Future.any<void>(waits).timeout(const Duration(seconds: 3), onTimeout: () {});
+        // مسیر رله (TURN) روی اینترنت کند دیرتر از ۳ ثانیه می‌رسد؛ بدون آن تماس وصل نمی‌شود
+        await Future.any<void>(waits).timeout(Duration(seconds: _wantRelay ? 8 : 3), onTimeout: () {});
       }
     } catch (_) {}
     final d = await _pc?.getLocalDescription();
@@ -1018,8 +1026,8 @@ class CallSession extends ChangeNotifier {
     _set(CallPhase.preparing, 'در حال آماده‌سازی…');
     await _enterAudio();
     if (_closed) return;
-    if (!await _preparePeer()) return;
     try {
+      if (!await _preparePeer()) return;
       final offer = await _pc!.createOffer({'offerToReceiveAudio': 1, 'offerToReceiveVideo': isVideo ? 1 : 0});
       await _pc!.setLocalDescription(RTCSessionDescription(_capVideo(_capOpus(offer.sdp)), offer.type));
       final sdp = await _localSdpAfterGathering();
@@ -1081,8 +1089,8 @@ class CallSession extends ChangeNotifier {
     _set(CallPhase.connecting, 'در حال اتصال…');
     await _enterAudio();
     if (_closed) return;
-    if (!await _preparePeer()) return;
     try {
+      if (!await _preparePeer()) return;
       // اگر موقع زنگ خوردن انجام شده باشد همان نتیجه برمی‌گردد؛ وگرنه همین‌جا انجام می‌شود
       if (!await _ensureOfferApplied()) {
         if (!_closed) await _finish('اتصال برقرار نشد.', notifyServer: true);
