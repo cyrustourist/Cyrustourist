@@ -4478,6 +4478,9 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   int _paid = 0;
   bool _coinDone = false;
   bool _refunded = false;
+  bool _guest = false; // حریف آنلاین نبود: بازی مهمان، بدون ورودی و جایزه
+  int get _feeNow => _guest ? 0 : ((_ow?.stake ?? 0) > 0 ? _ow!.stake : _stake);
+  void _guestSnack() => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(GameT.fa ? 'مهمون ما باشید، سکه‌ای کسر نشد 🎁' : 'Be our guest, no coins were deducted 🎁')));
   bool _bannerClosed = false;
   int _goTries = 0;
 
@@ -4756,8 +4759,16 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     }
     if (!mounted) return;
     final slots = <int>[0, if (w != null) for (final m in w.members) if (m.slot != 0 && w.peerReady(m.slot)) m.slot];
-    final err = await w?.closeRoom(slots);
+    _guest = false;
+    var err = await w?.closeRoom(slots);
     if (!mounted) return;
+    // بدون حریف واقعی: خطا نده، بازی مهمان ادامه پیدا کند
+    if (err != null && err != 'no_coins' && !(err == 'kicked' && _goTries < 2) && slots.length == 1) {
+      _guest = true;
+      err = null;
+      w?.leave();
+      _guestSnack();
+    }
     if (err != null) {
       final fa = GameT.fa;
       if (err == 'kicked' && _goTries < 2 && w != null) {
@@ -4787,11 +4798,11 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       });
       return;
     }
-    if ((w?.stake ?? 0) > 0) GameWallet.instance.refresh(); // موجودی بعد از کسر ورودی
+    if (!_guest && (w?.stake ?? 0) > 0) GameWallet.instance.refresh(); // موجودی بعد از کسر ورودی
     // کسی که وصل نشد از لیست بیرون می‌رود تا بازی منتظرش نماند
     for (var k = ids.length - 1; k >= 0; k--) {
       final id = ids[k];
-      if (id != 'p0' && id.startsWith('p') && w != null && !w.peerReady(int.tryParse(id.substring(1)) ?? -1)) {
+      if (id != 'p0' && id.startsWith('p') && w != null && (_guest || !w.peerReady(int.tryParse(id.substring(1)) ?? -1))) {
         ids.removeAt(k);
         if (k < pnames.length) pnames.removeAt(k);
       }
@@ -5617,11 +5628,22 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   Future<void> _report() async {
     if (reported) return;
     reported = true;
+    if (_guest) {
+      setState(() {
+        _myPlace = order.indexOf(me) >= 0 ? order.indexOf(me) + 1 : 4;
+        _paid = 0;
+        gained = 0;
+        _coinDone = true;
+        resultReady = true;
+      });
+      if (_myPlace != 1) _guestSnack();
+      return;
+    }
     if (widget.online) {
       // منچ آنلاین: رتبهٔ من ثبت می‌شود؛ در بازی سکه‌ای ورکر جایزهٔ رتبه (۷۰٪ / ۴۰٪ / ۲۰٪ سود) را می‌پردازد
       final idx = order.indexOf(me);
       final place = idx >= 0 ? idx + 1 : 4;
-      final stakeNow = (_ow?.stake ?? 0) > 0 ? _ow!.stake : _stake;
+      final stakeNow = _feeNow;
       setState(() {
         _myPlace = place;
         _stake = stakeNow;
@@ -5848,18 +5870,18 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         board: _buildLudoBoard(w: w, h: h, seats: seats, toks: toks, turn: turn, movable: pickable, onTap: _myPick, die: shownDie, rolling: ph == 'rolling', canRoll: canRoll, onRoll: _myRoll, over: winner >= 0, meIndex: me, hide: outOrder),
       ),
       overlay: winner < 0 && me >= 0 && outOrder.contains(me) && !_outBannerClosed
-          ? LudoOutBanner(stake: (_ow?.stake ?? 0) > 0 ? _ow!.stake : _stake, onClose: () => setState(() => _outBannerClosed = true))
+          ? LudoOutBanner(stake: _feeNow, onClose: () => setState(() => _outBannerClosed = true))
           : winner < 0 && widget.online && me >= 0 && order.contains(me) && !_bannerClosed
           ? Stack(
               children: [
                 const Positioned.fill(child: IgnorePointer(child: _LudoConfetti())),
-                LudoFinishBanner(place: order.indexOf(me) + 1, stake: (_ow?.stake ?? 0) > 0 ? _ow!.stake : _stake, onClose: () => setState(() => _bannerClosed = true)),
+                LudoFinishBanner(place: order.indexOf(me) + 1, stake: _feeNow, onClose: () => setState(() => _bannerClosed = true)),
               ],
             )
           : winner >= 0
           ? _LudoPodium(
-              resultCard: widget.online ? LudoResultCard(place: _myPlace > 0 ? _myPlace : (order.indexOf(me) + 1).clamp(1, 4), stake: (_ow?.stake ?? 0) > 0 ? _ow!.stake : _stake, paid: _paid, done: _coinDone, refunded: _refunded) : null,
-              showAgain: !(widget.online && ((_ow?.stake ?? 0) > 0 || _stake > 0)),
+              resultCard: widget.online ? LudoResultCard(place: _myPlace > 0 ? _myPlace : (order.indexOf(me) + 1).clamp(1, 4), stake: _feeNow, paid: _paid, done: _coinDone, refunded: _refunded) : null,
+              showAgain: !(widget.online && (_feeNow > 0)),
               order: order.isEmpty ? <int>[winner] : order,
               names: pnames,
               colors: <Color>[for (final s in seats) _ludoSeatColors[s]],
