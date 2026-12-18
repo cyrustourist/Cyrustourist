@@ -8,6 +8,7 @@ import '../../services/offline_mesh_service.dart';
 import '../../services/screen_mirror_service.dart';
 import '../../services/tv_brand_profiles.dart';
 import '../../services/tv_connect_service.dart';
+import '../../services/tv_cast_server.dart';
 import '../../services/tv_discovery_service.dart';
 import '../../services/wfd_miracast_service.dart';
 import '../groups/group_ui.dart';
@@ -19,7 +20,11 @@ import 'game_texts.dart';
 /// مستقل از شبکهٔ مش بازی: فقط روی همان وای‌فای/هات‌اسپات (LAN) کار می‌کند و از Wi‑Fi Direct
 /// استفاده نمی‌کند، پس Nearby Connections (مش گوشی‌ها) را خراب نمی‌کند.
 class TvSimpleSheet extends StatefulWidget {
-  const TvSimpleSheet({super.key});
+  const TvSimpleSheet({super.key, this.padMode = false});
+
+  /// true = «دستهٔ تلویزیون» بازی: بدون ضبط صفحه و بدون Miracast؛ فقط تصویر خود بازی به
+  /// آدرس http://IP:8765/pad می‌رود و تلویزیون آن را باز می‌کند. نتیجهٔ بستن: true یعنی ادامه با دسته.
+  final bool padMode;
 
   @override
   State<TvSimpleSheet> createState() => _TvSimpleSheetState();
@@ -41,8 +46,10 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
   bool _showAddress = false;
   Timer? _watch;
   int _clients = 0;
+  String? _padUrl;
 
   bool get _fa => GameT.fa;
+  bool get _pad => widget.padMode;
 
   @override
   void initState() {
@@ -58,6 +65,21 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
   }
 
   Future<void> _tick() async {
+    if (_pad) {
+      final c = TvCastServer.instance.padClients;
+      if (!mounted) return;
+      if (c != _clients) {
+        setState(() {
+          _clients = c;
+          if (c > 0) {
+            _connectedName ??= _fa ? 'تلویزیون' : 'TV';
+          } else {
+            _connectedName = null;
+          }
+        });
+      }
+      return;
+    }
     final st = await ScreenMirrorService.instance.status();
     if (!mounted) return;
     final c = ((st?['clients'] as num?)?.toInt()) ?? 0;
@@ -90,7 +112,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
     setState(() => _onWifi = on);
     // نام تلویزیون‌های Miracast بدون زدن دکمه هم نشان داده شود (Miracast به وای‌فای مشترک نیاز ندارد)
     if (on) await _search();
-    if (mounted) await _autoMira();
+    if (!_pad && mounted) await _autoMira();
   }
 
   /// جستجوی خودکار Miracast؛ فقط وقتی شبکهٔ مش بازی/چت روشن نیست (اسکن Wi‑Fi Direct آن را مختل می‌کند).
@@ -101,7 +123,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
 
   Future<void> _refreshAll() async {
     await _search();
-    if (mounted) await _autoMira();
+    if (!_pad && mounted) await _autoMira();
   }
 
   Future<void> _search() async {
@@ -317,6 +339,67 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
     );
   }
 
+  /// دستهٔ بازی: بدون ضبط صفحه. فقط آدرس تصویر بازی را به تلویزیون می‌دهیم.
+  Future<void> _connectPad(FoundTv tv) async {
+    if (_connecting) return;
+    setState(() {
+      _connecting = true;
+      _error = '';
+      _showAddress = false;
+      _connectedName = null;
+      _status = _fa ? 'در حال اتصال به ${tv.name}…' : 'Connecting to ${tv.name}…';
+    });
+    final srv = TvCastServer.instance;
+    final url = await srv.padUrl();
+    if (url == null) {
+      if (!mounted) return;
+      setState(() {
+        _connecting = false;
+        _status = '';
+        _error = _fa ? 'گوشی به وای‌فای وصل نیست.' : 'The phone is not on Wi‑Fi.';
+      });
+      return;
+    }
+    _padUrl = url;
+    final res = await TvConnectService.instance.connect(tv, url, status: (t) {
+      if (mounted) setState(() => _status = t);
+    }, askPin: _askPin);
+    var ok = false;
+    if (res.ok) {
+      if (mounted) setState(() => _status = _fa ? 'منتظر دریافت تصویر…' : 'Waiting for the picture…');
+      for (var i = 0; i < 24 && mounted; i++) {
+        if (srv.padClients > 0) {
+          ok = true;
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _connecting = false;
+      _status = '';
+      _connectedName = ok ? tv.name : null;
+      if (!ok) {
+        _showAddress = true;
+        _error = res.message.isNotEmpty
+            ? res.message
+            : (_fa ? 'این تلویزیون اتصال خودکار ندارد. آدرس زیر را در مرورگر تلویزیون باز کنید.' : 'This TV has no auto-connect. Open the address below in the TV browser.');
+      }
+    });
+  }
+
+  /// آدرس دستی برای مرورگر تلویزیون (وقتی تلویزیون در فهرست نیست).
+  Future<void> _showPadAddress() async {
+    final url = await TvCastServer.instance.padUrl();
+    if (!mounted) return;
+    setState(() {
+      _padUrl = url;
+      _showAddress = url != null;
+      _error = url == null ? (_fa ? 'گوشی به وای‌فای وصل نیست.' : 'The phone is not on Wi‑Fi.') : '';
+    });
+  }
+
   /// یک کلیک: شروع بازتاب (پنجرهٔ مجوز اندروید) ← باز کردن صفحه روی تلویزیون ← منتظر ماندن تا تصویر برسد.
   Future<void> _connect(FoundTv tv) async {
     if (_connecting) return;
@@ -378,6 +461,17 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
   }
 
   Future<void> _disconnect() async {
+    if (_pad) {
+      TvCastServer.instance.padStop();
+      if (!mounted) return;
+      setState(() {
+        _connectedName = null;
+        _clients = 0;
+        _showAddress = false;
+        _error = '';
+      });
+      return;
+    }
     await WfdMiracastService.stop();
     await ScreenMirrorService.instance.stop();
     try {
@@ -444,6 +538,16 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
                     IconButton(onPressed: _connecting ? null : _refreshAll, icon: const Icon(Icons.refresh_rounded, color: gGold), tooltip: fa ? 'جستجوی دوباره' : 'Search again'),
                 ],
               ),
+              if (_pad)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: _connecting ? null : _showPadAddress,
+                    icon: const Icon(Icons.link_rounded, color: gGold, size: 18),
+                    label: Text(fa ? 'نمایش آدرس برای مرورگر تلویزیون' : 'Show address for the TV browser', style: const TextStyle(color: gGold, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                  ),
+                )
+              else
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
@@ -499,9 +603,19 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
                     ),
                   ),
                   const SizedBox(width: 10),
+                  if (_pad && (_connectedName != null || _showAddress)) ...[
+                    Expanded(
+                      child: FilledButton(
+                        onPressed: () => Navigator.pop(context, true),
+                        style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: Colors.black, padding: const EdgeInsets.symmetric(vertical: 13)),
+                        child: Text(fa ? 'ادامه با دسته' : 'Continue', style: const TextStyle(fontWeight: FontWeight.w900)),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(
                     child: OutlinedButton(
-                      onPressed: () => Navigator.pop(context),
+                      onPressed: () => Navigator.pop(context, false),
                       style: OutlinedButton.styleFrom(foregroundColor: gGold, side: const BorderSide(color: gLine), padding: const EdgeInsets.symmetric(vertical: 13)),
                       child: Text(fa ? 'لغو' : 'Cancel', style: const TextStyle(fontWeight: FontWeight.w800)),
                     ),
@@ -526,7 +640,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: busy ? null : () => (t.kind == 'miracast' ? _connectMira(t) : _connect(t)),
+          onTap: busy ? null : () => (_pad ? _connectPad(t) : (t.kind == 'miracast' ? _connectMira(t) : _connect(t))),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             child: Row(
@@ -567,7 +681,9 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              fa ? 'متصل به $_connectedName — صفحهٔ گوشی روی تلویزیون است.' : 'Connected to $_connectedName — your screen is on the TV.',
+              _pad
+                  ? (fa ? 'متصل به $_connectedName — بازی روی تلویزیون است و گوشی دسته می‌شود.' : 'Connected to $_connectedName — the game is on the TV; your phone is the gamepad.')
+                  : (fa ? 'متصل به $_connectedName — صفحهٔ گوشی روی تلویزیون است.' : 'Connected to $_connectedName — your screen is on the TV.'),
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, height: 1.5),
             ),
           ),
@@ -577,7 +693,41 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
     );
   }
 
+  Widget _padAddressBox() {
+    final u = _padUrl;
+    if (u == null) return const SizedBox.shrink();
+    final fa = _fa;
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .05), borderRadius: BorderRadius.circular(14), border: Border.all(color: gLine)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            fa ? 'در مرورگر تلویزیون این آدرس را باز کنید (گوشی و تلویزیون روی یک وای‌فای باشند):' : 'Open this address in the TV browser (phone and TV on the same Wi‑Fi):',
+            style: const TextStyle(color: gMuted, fontSize: 12, height: 1.6),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(child: SelectableText(u, textDirection: TextDirection.ltr, textAlign: TextAlign.center, style: const TextStyle(color: gSky, fontWeight: FontWeight.w900, fontSize: 17))),
+              IconButton(
+                icon: const Icon(Icons.copy_rounded, color: gGold, size: 20),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: u));
+                  gToast(context, fa ? 'کپی شد' : 'Copied');
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _addressBox() {
+    if (_pad) return _padAddressBox();
     final ss = ScreenMirrorService.instance.session;
     if (ss == null || ss.address.isEmpty) return const SizedBox.shrink();
     final fa = _fa;
