@@ -1518,7 +1518,7 @@ class _Ludo {
 
   static LudoLayout _sel = LudoLayouts.classic;
 
-  /// بازی آنلاین/نزدیک همیشه با تختهٔ کلاسیک است تا پیشروی مهره‌ها بین گوشی‌ها یکی بماند.
+  /// منچ آنلاین (سکه‌ای) همیشه کلاسیک است؛ در گوشی‌های نزدیک میزبان تخته را انتخاب می‌کند و همه همان را می‌گیرند.
   static bool online = false;
 
   static LudoLayout get layout => online ? LudoLayouts.classic : _sel;
@@ -4504,7 +4504,8 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
   void initState() {
     super.initState();
     _Ludo.layout = LudoLayouts.byId(LudoPrefs.board.value);
-    _Ludo.online = true;
+    // گوشی‌های نزدیک: تختهٔ میزبان برای همه اعمال می‌شود (در پیام وضعیت 'bd'). فقط منچ آنلاین (سکه‌ای) کلاسیک می‌ماند.
+    _Ludo.online = widget.online;
     LudoPrefs.load();
     LudoTalk.reset();
     _lookLoad().then((_) {
@@ -5554,7 +5555,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
     _push();
     await Future<void>.delayed(const Duration(milliseconds: 650));
     if (!mounted || gen != _gen) return;
-    if (toks[who].every((p) => p == 57)) {
+    if (toks[who].every((p) => p == _Ludo.fin)) {
       // ADMIN 90: بازی با اولین برنده تمام می‌شود؛ بقیه به ترتیب پیشرفت و در آخر اخراجی‌ها رتبه می‌گیرند
       order.add(who);
       int prog(int k) => toks[k].fold<int>(0, (a, b) => a + b);
@@ -5563,7 +5564,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
       _finishAll(alive);
       return;
     }
-    final extra = r == 6 || cap > 0 || toks[who][i] == 57;
+    final extra = r == 6 || cap > 0 || toks[who][i] == _Ludo.fin;
     if (!extra) turn = _nextTurn(turn);
     yardTries = 0;
     ph = 'roll';
@@ -5873,7 +5874,7 @@ class _LudoNearbyPageState extends State<LudoNearbyPage> {
         h: h,
         seats: seats,
         names: pnames,
-        home: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == 57).length],
+        home: <int>[for (var k = 0; k < seats.length; k++) toks[k].where((p) => p == _Ludo.fin).length],
         turn: turn,
         over: winner >= 0,
         timeLeft: waiting ? _secsLeft() : 0,
