@@ -9,6 +9,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../main.dart' show navigatorKey;
+import '../live/live_entry.dart';
 import '../core/language/menu_translations.dart';
 import '../models/cyrus_announcement.dart';
 import '../pages/announcements_page.dart';
@@ -471,6 +472,12 @@ class NotificationService {
 
       if (data['type'] == 'call' || data['type'] == 'call_msg') {
         unawaited(CallService.instance.handlePush(data));
+        return;
+      }
+
+      // کلاس آنلاین: اعلان «کلاس شروع شد» → ورود مستقیم به کلاس
+      if (data['type'] == 'live_class') {
+        LiveEntry.openFromPush(data);
         return;
       }
 
