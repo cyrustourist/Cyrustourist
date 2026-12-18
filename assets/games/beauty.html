@@ -11,7 +11,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 .bt{border:0;border-radius:16px;padding:9px 15px;font:inherit;font-weight:700;color:#fff;background:linear-gradient(135deg,#e0587f,#b87adf);box-shadow:0 5px 14px rgba(180,80,140,.3)}
 .bt:active{transform:scale(.96)}
 #stg{perspective:900px;touch-action:none;flex:1;min-height:0;position:relative;margin:0 10px;border-radius:26px;background:radial-gradient(circle at 50% 30%,#fff7fb,#f3d4e6);box-shadow:inset 0 0 40px rgba(210,120,170,.25);overflow:hidden}
-#stg svg{width:100%;height:100%;display:block}#sr{position:absolute;inset:0;transform-style:preserve-3d}.ly{position:absolute;inset:0}.ly svg{overflow:visible}
+#stg svg{width:100%;height:100%;display:block}#sr,#srB{position:absolute;inset:0;transform-style:preserve-3d}.ly{position:absolute;inset:0}.ly svg{overflow:visible}
+#stg .gr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px;height:100%;overflow:auto;align-content:start;touch-action:pan-y}.cd{background:#fff;border-radius:16px;padding:8px 3px;text-align:center;font-size:11px;font-weight:700;box-shadow:0 3px 10px rgba(160,80,130,.18)}.cd i{font-style:normal;font-size:30px;display:block}.cd .ch{margin:4px 0 0;font-size:11px;padding:4px 8px}.bc{position:relative;flex:1;height:100%}.bc small{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-weight:700;transform:translateZ(60px)}
 #stg:after{content:"cyrustourist";position:absolute;left:12px;bottom:8px;font:600 11px Tahoma;letter-spacing:1px;color:#c9a14e;opacity:.8}
 #op{max-height:40vh;overflow:auto;padding:8px 12px 6px}
 .rw{margin:4px 0 8px}.rw>span{font-size:12px;font-weight:700;display:block;margin-bottom:4px}
@@ -46,8 +47,8 @@ function music(){if(mt)return;mt=setInterval(()=>tone(PE[(Math.random()*6)|0]/2,
 function toast(m){const t=$('#ts');t.textContent=m;t.style.display='block';clearTimeout(t.h);t.h=setTimeout(()=>t.style.display='none',1700)}
 function coins(){$('#co').textContent=$('#co2').textContent=S.c}
 /* rooms */
-const RS=[['nail','مانیکور','✋','#b87adf'],['face','مراقبت صورت','✨','#f08cb4'],['hair','رنگ و مدل مو','✂️','#f2a36b'],['foot','پدیکور','👣','#6bb4f0'],['mk','میکاپ','🎨','#ef6f8e'],['spa','ماساژ و اسپا','🌸','#5fc99c'],['shop','فروشگاه زیبایی','👜','#e8b86a',1],['lab','ساخت ماسک','🧪','#8f7cf0',1],['cmp','مسابقه استایل','🏆','#f5c542',1],['ba','قبل و بعد','📷','#6cc5e8',1],['set','تنظیمات','⚙️','#a88cc0']];
-const RW={nail:12,foot:12,face:15,hair:15,mk:15,spa:20};
+const RS=[['nail','مانیکور','✋','#b87adf'],['face','مراقبت صورت','✨','#f08cb4'],['hair','رنگ و مدل مو','✂️','#f2a36b'],['foot','پدیکور','👣','#6bb4f0'],['mk','میکاپ','🎨','#ef6f8e'],['spa','ماساژ و اسپا','🌸','#5fc99c'],['shop','فروشگاه زیبایی','👜','#e8b86a'],['lab','ساخت ماسک','🧪','#8f7cf0'],['cmp','مسابقه استایل','🏆','#f5c542'],['ba','قبل و بعد','📷','#6cc5e8'],['set','تنظیمات','⚙️','#a88cc0']];
+const RW={nail:12,foot:12,face:15,hair:15,mk:15,spa:20,lab:15,ba:10};
 /* 3D lobby */
 const cv=$('#c'),x=cv.getContext('2d');let W,H,yaw=0,hits=[],dr=0,mv=0,lx=0,ps=[];
 function rs(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;x.setTransform(d,0,0,d,0,0)}
@@ -69,7 +70,7 @@ function draw(t){
   hits.push([p.x,p.y-f*.9,f*1.5,o.i])}
  for(const q of ps){q[1]+=.004;if(q[1]>5)q[1]=0;const p=pj(q[0],q[1],q[2]);x.globalAlpha=.5+.5*Math.sin(t/300+q[3]);x.fillStyle='#fff';x.beginPath();x.arc(p.x,p.y,Math.max(1,p.f*.06),0,6.3);x.fill()}x.globalAlpha=1;
  x.textAlign='right';x.font='600 11px Tahoma';x.fillStyle='#c9a14e';x.fillText('cyrustourist',W-14,H-10);
- if(!dr&&$('#ov').style.display!='flex')yaw+=.0022;if(cur&&cur!='spa'&&cur!='set'&&!gd){ry=Math.sin(t/1600)*14;rx=Math.cos(t/2100)*4;ap()}requestAnimationFrame(draw)}
+ if(!dr&&$('#ov').style.display!='flex')yaw+=.0022;if(cur&&!['spa','set','shop','lab'].includes(cur)&&!gd){ry=Math.sin(t/1600)*14;rx=Math.cos(t/2100)*4;ap()}requestAnimationFrame(draw)}
 cv.addEventListener('pointerdown',e=>{dr=1;mv=0;lx=e.clientX;A();music()});
 cv.addEventListener('pointermove',e=>{if(!dr)return;const d=e.clientX-lx;lx=e.clientX;mv+=Math.abs(d);yaw+=d*.008});
 cv.addEventListener('pointerup',e=>{dr=0;if(mv>8)return;let b=null,bd=1e9;for(const h of hits){const d=Math.hypot(e.clientX-h[0],e.clientY-h[1]);if(d<h[2]&&d<bd){bd=d;b=h[3]}}if(b!==null)openRoom(b)});
@@ -78,7 +79,15 @@ requestAnimationFrame(draw);
 const NC=['#e0587f','#ff8fb1','#f7a8c4','#b87adf','#6c8cff','#49c2b4','#f5c542','#e85d3b','#b3002d','#ffffff','#2b2433','#d8b26a'],HC=['#2b1b2e','#5a2a6b','#c2185b','#ff5fa2','#6c4cff','#29b6f6','#33c481','#f5c542','#e8b98a','#f2f2f2','#ff7043'],LC=['#e0587f','#b3002d','#ff8fb1','#d06bb0','#e8715a','#8a2342','#f2a0a0'],SC=['','#b57edc','#ff8fb1','#6bb8e8','#e8b86a','#6fcf97'],BC=['#f7a8c4','#d6c2f5','#cfe6f7','#ffffff','#f5c542',''];
 let cur='',st=null,M=0,dn=0,ry=0,rx=0,gd=0,gm=0,gx=0,gy=0;
 const lay=(o,z,vb)=>'<div id=sr>'+o.split('§').map((s,i)=>`<div class=ly style="transform:translateZ(${z[i]}px)">${i?`<svg viewBox="${vb||'0 0 300 360'}">`:''}${s}</svg></div>`).join('')+'</div>';
-const ap=()=>{const r=$('#sr');if(r)r.style.transform=`rotateY(${ry}deg) rotateX(${rx}deg)`};
+const SH=[['💄','رژ لب مخملی',30],['🧴','کرم مرطوب‌کننده',40],['🌹','عطر رز',60],['💅','ست لاک ناخن',35],['👜','کیف پاستلی',90],['👠','کفش پاشنه‌دار',80],['👗','لباس مهمانی',120],['💍','انگشتر نگین‌دار',70],['🎁','جعبهٔ هدیه',25],['🕶️','عینک آفتابی',45],['🧖','ماسک آبرسان',20],['🪞','آینهٔ طلایی',55]],ILB=['🥒 خیار','🍯 عسل','🌹 رز','🍓 توت','🌿 آلوئه'],IE=['🥒','🍯','🌹','🍓','🌿'],SE=['🌸','🍋','🌿','🍓'],MC=['#cfe9c4','#f6c8dc','#ffd0b0','#d6c2f5','#cfe6f7','#fff3b0','#ffb3c1'],TH=[['پرنسس بهاری',{hA:'#ff5fa2',lip:'#ff8fb1',sh:'#ff8fb1',band:'#f7a8c4'}],['شب مهتابی',{hA:'#6c4cff',lip:'#b3002d',sh:'#b57edc',band:'#d6c2f5'}],['ساحل تابستان',{hA:'#f5c542',lip:'#e8715a',sh:'#6bb8e8',band:'#cfe6f7'}],['جنگل افسون‌شده',{hA:'#33c481',lip:'#8a2342',sh:'#6fcf97',band:'#f5c542'}]];
+S.own=S.own||[];S.prod=S.prod||[];let LB={b:0,c1:MC[0],c2:MC[1],sc:0,bt:0,s:0,n:''},T=0;
+const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)),dd=(a,b)=>{if(!a||!b)return 1;const x=rgb(a),y=rgb(b);return Math.hypot(x[0]-y[0],x[1]-y[1],x[2]-y[2])/441.7},dl=()=>Math.floor(Date.now()/864e5)%12,price=i=>SH[i][2]*(i==dl()?.8:1)|0;
+function shop(){return '<div class=gr>'+SH.map((x,i)=>`<div class=cd><i>${x[0]}</i>${x[1]}${i==dl()?' 🔥٪۲۰':''}<br><b class=ch data-a=buy data-v=${i}>${S.own.includes(i)?'✓ دارید':price(i)+' 🪙'}</b></div>`).join('')+S.prod.map((x,i)=>`<div class=cd><i>${IE[x.b]}</i>${x.n}<br><b class=ch data-a=sell data-v=${i}>فروش +${x.p} 🪙</b></div>`).join('')+'</div>'}
+function labsvg(){const l=LB,f=l.s*34+30,bp=['M80 160Q80 150 90 150H210Q220 150 220 160V270Q220 285 205 285H95Q80 285 80 270Z','M100 130H200L190 300H110Z','M130 140Q70 170 80 250Q85 300 150 300Q215 300 220 250Q230 170 170 140Z'][l.bt],ld=['<rect x=70 y=125 width=160 height=34 rx=12 fill=#d8b26a />','<rect x=120 y=100 width=60 height=32 rx=8 fill=#d8b26a />','<rect x=130 y=90 width=40 height=52 rx=8 fill=#d8b26a />'][l.bt];
+ return `<svg viewBox="0 0 300 360"><defs><linearGradient id=lg x2=0 y2=1><stop offset=0 stop-color="${l.c1}"/><stop offset=1 stop-color="${l.c2}"/></linearGradient><clipPath id=bc><path d="${bp}"/></clipPath></defs><path d="${bp}" fill=#fff opacity=.85 /><rect x=60 y=${300-f*1.3} width=180 height=300 fill=url(#lg) clip-path=url(#bc) />${ld}<path d="${bp}" fill=none stroke=#d8b26a stroke-width=2 /><text x=150 y=225 text-anchor=middle font-size=44>${IE[l.b]}</text><text x=232 y=120 font-size=28>${SE[l.sc]}</text><text x=150 y=336 text-anchor=middle font-size=18 font-weight=700 fill=#5e3a66>${l.n||'محصول من'}</text>${l.s?'<circle class=tw cx=115 cy=230 r=4 fill=#fff /><circle class=tw cx=185 cy=255 r=5 fill=#fff />':''}</svg>`}
+function mk(){if(LB.s<3){toast('محتویات را هم بزنید 🥄');return}S.prod.push({n:(LB.n||'').trim()||'ماسک '+IE[LB.b],b:LB.b,p:25+LB.b*4+LB.bt*5});S.c+=RW.lab;sv();coins();chime();toast('محصول ساخته شد؛ در فروشگاه بفروشید');LB.s=0;LB.n='';render()}
+function ev(){const t=TH[T][1],d=(dd(P.hA,t.hA)+dd(P.lip,t.lip)+dd(P.sh,t.sh)+dd(P.band,t.band))/4,sc=Math.max(0,Math.round(100-d*140)),n=sc>=75?3:sc>=50?2:1;S.c+=n*15;sv();coins();chime();toast('امتیاز '+sc+' · '+'⭐'.repeat(n)+' · +'+n*15+' سکه')}
+const ap=()=>{document.querySelectorAll('#sr,#srB').forEach(r=>r.style.transform=`rotateY(${ry}deg) rotateX(${rx}deg)`)};
 const row=(t,a,it,c,sw)=>`<div class=rw><span>${t}</span>${it.map(i=>sw?`<i class="sw${i==c?' on':''}" data-a="${a}" data-v="${i}" style="background:${i||'#fff'}">${i?'':'✕'}</i>`:`<b class="ch${i[1]==c?' on':''}" data-a="${a}" data-v="${i[1]}">${i[0]}</b>`).join('')}</div>`;
 function nst(k){if(!S.N[k])S.N[k]={sh:0,ln:1,sel:'all',l:[0,1,2,3,4].map(i=>({c:NC[i%4],f:0,fr:0,g:0}))};return S.N[k]}
 const DG={nail:[[44,132,38],[92,106,38],[140,96,38],[188,106,38],[236,136,34]],foot:[[58,118,48],[112,100,40],[158,106,38],[200,120,36],[238,138,32]]};
@@ -121,11 +130,22 @@ function render(){const k=cur;
  else if(k=='hair'){$('#stg').innerHTML=pt();$('#op').innerHTML=row('رنگ بالا','hA',HC,P.hA,1)+row('رنگ پایین (آمبره)','hB',HC,P.hB,1)+row('مدل','hs',[['صاف',0],['موج‌دار',1],['شینیون',2]],P.hs)+`<b class=ch data-a=one>یک‌رنگ</b>`}
  else if(k=='mk'){$('#stg').innerHTML=pt();$('#op').innerHTML=row('رژ لب','lip',LC,P.lip,1)+row('رژگونه','bl',[['ندارد',0],['ملایم',1],['پررنگ',2]],P.bl)+row('سایه','sh',SC,P.sh,1)+row('چشم','li',[['ساده',0],['خط چشم',1],['خط و ریمل',2]],P.li)+row('ابرو','br',['#5b3a2e','#2b1b2e','#8a5a3c'],P.br,1)}
  else if(k=='spa'){$('#stg').innerHTML=spasvg();$('#op').innerHTML=row('روغن ماساژ','oil',OIL,S.oil||OIL[0],1)}
+ else if(k=='shop'){$('#stg').innerHTML=shop();$('#op').innerHTML=`<div class=rw><span>محصولات ساختهٔ آزمایشگاه اینجا فروخته می‌شوند · کلکسیون: ${S.own.length}/12</span></div>`}
+ else if(k=='lab'){$('#stg').innerHTML=labsvg();$('#op').innerHTML=row('پایه','b',ILB.map((x,i)=>[x,i]),LB.b)+row('رنگ ۱','c1',MC,LB.c1,1)+row('رنگ ۲','c2',MC,LB.c2,1)+row('رایحه','sc',SE.map((x,i)=>[x,i]),LB.sc)+row('ظرف','bt',[['جار',0],['تیوپ',1],['بطری',2]],LB.bt)+`<input id=nm value="${LB.n}" maxlength=14 placeholder="نام محصول" oninput="LB.n=this.value" style="width:55%;padding:8px;border-radius:12px;border:2px solid #e0b6d0;font:inherit"> <b class=ch data-a=stir>هم بزن 🥄 ${LB.s}/3</b>`}
+ else if(k=='cmp'){$('#stg').innerHTML=pt()+`<div style="position:absolute;top:8px;left:0;right:0;text-align:center;font-weight:700;background:rgba(255,255,255,.75);margin:0 30px;border-radius:14px;padding:4px;z-index:9">تم: ${TH[T][0]}</div>`;$('#op').innerHTML=row('رنگ مو','hA',HC,P.hA,1)+row('رژ لب','lip',LC,P.lip,1)+row('سایه','sh',SC,P.sh,1)+row('هدبند','band',BC,P.band,1)+'<b class=ch data-a=nt>تم بعدی ↻</b>'}
+ else if(k=='ba'){const sw=z=>z.replace(/id=hg/g,'id=hgB').replace(/#hg\)/g,'#hgB)').replace(/id=sk/g,'id=skB').replace(/#sk\)/g,'#skB)').replace('id=sr','id=srB'),c=Object.assign({},P);let b='<div style="height:100%;display:grid;place-items:center;font-size:13px;padding:10px;text-align:center">ابتدا «ثبت حالت قبل» را بزنید</div>';if(S.B){Object.assign(P,S.B);b=sw(pt());Object.assign(P,c)}
+  $('#stg').innerHTML=`<div style="display:flex;height:100%"><div class=bc>${b}<small>قبل</small></div><div class=bc>${pt()}<small>بعد</small></div></div>`;$('#op').innerHTML='<b class=ch data-a=snap>ثبت حالت «قبل» 📷</b><b class=ch data-a=rnd>تغییر چهره 🎲</b>'+row('رنگ مو','hA',HC,P.hA,1)+row('رژ لب','lip',LC,P.lip,1)+row('سایه','sh',SC,P.sh,1)}
  else{$('#stg').innerHTML=`<svg viewBox="0 0 300 300"><text x=150 y=140 text-anchor=middle font-size=34 font-weight=700 fill=#d8b26a>Cyrus Tourist</text><text x=150 y=175 text-anchor=middle font-size=18 fill=#b87adf>Beauty Market</text></svg>`;
   $('#op').innerHTML=row('صدا و موسیقی','snd',[['روشن',1],['خاموش',0]],S.snd)+`<div class=rw><span>حجم صدا</span><input type=range min=0 max=100 value=${S.vol*100} oninput="S.vol=this.value/100;sv();tone(660,.1)" style="width:100%"></div><b class=ch data-a=reset>${dn?'مطمئنید؟ دوباره بزنید':'پاک کردن همهٔ اطلاعات'}</b>`}}
 function act(a,v){ap();
  if(a=='back'){history.back();return}
- if(a=='save'){if(cur=='spa'&&M<100){toast('ماساژ را کامل کنید');return}if(cur=='set')return;S.c+=RW[cur];S.P=P;sv();coins();chime();toast('+'+RW[cur]+' سکه ⭐ ذخیره شد');if(cur=='spa'){M=0;$('#mt i').style.width=0;$('#oil').innerHTML=''}return}
+ if(a=='save'){if(cur=='spa'&&M<100){toast('ماساژ را کامل کنید');return}if(cur=='lab'){mk();return}if(cur=='cmp'){ev();return}if(cur=='set'||cur=='shop')return;S.c+=RW[cur];S.P=P;sv();coins();chime();toast('+'+RW[cur]+' سکه ⭐ ذخیره شد');if(cur=='spa'){M=0;$('#mt i').style.width=0;$('#oil').innerHTML=''}return}
+ if(a=='buy'){if(S.own.includes(v))return;const q=price(v);if(S.c<q){toast('سکهٔ کافی ندارید');return}S.c-=q;S.own.push(v);sv();coins();chime();toast('خرید انجام شد ✓ '+SH[v][1]);render();return}
+ if(a=='sell'){const o=S.prod.splice(v,1)[0];S.c+=o.p;sv();coins();tone(880,.2,'triangle');toast('فروخته شد +'+o.p);render();return}
+ if(a=='nt'){T=(T+1)%TH.length;pop();render();return}
+ if(a=='snap'){S.B=Object.assign({},P);sv();toast('حالت «قبل» ثبت شد');render();return}
+ if(a=='rnd'){const r=z=>z[Math.random()*z.length|0];P.hA=r(HC);P.hB=Math.random()<.5?P.hA:r(HC);P.lip=r(LC);P.sh=r(SC);P.hs=Math.random()*3|0;pop();render();return}
+ if(cur=='lab'&&a!='save'){if(a=='stir'){LB.s=Math.min(3,LB.s+1);tone(300+LB.s*80,.25,'sine',.1)}else{LB[a]=v;pop()}render();return}
  if(a=='snd'){S.snd=v;sv();render();return}
  if(a=='reset'){if(!dn){dn=1;render();return}L.removeItem('cb1');location.reload();return}
  if(a=='oil'){S.oil=v;sv();render();return}
@@ -133,7 +153,7 @@ function act(a,v){ap();
  else if(a=='wash'){P.mask='';P.patch=0;tone(300,.4,'sine',.1)}else if(a=='one')P.hB=P.hA;else P[a]=v;
  pop();render()}
 document.addEventListener('click',e=>{if(gm){gm=0;return}const t=e.target.closest('[data-a]');if(!t)return;const v=t.dataset.v;act(t.dataset.a,v===undefined||v===''||isNaN(v)?v:+v)});
-function openRoom(i){const r=RS[i];A();if(r[4]){toast('این بخش در فاز بعدی باز می‌شود 🔒');return}cur=r[0];dn=0;M=0;$('#tt').textContent=r[2]+' '+r[1];$('#mt').style.display=cur=='spa'?'block':'none';$('#mt i').style.width=0;$('#sv').style.display=cur=='set'?'none':'block';$('#ov').style.display='flex';history.pushState({r:1},'');render();tone(660,.2,'triangle',.15)}
+function openRoom(i){const r=RS[i];A();if(r[4]){toast('این بخش در فاز بعدی باز می‌شود 🔒');return}cur=r[0];dn=0;M=0;$('#tt').textContent=r[2]+' '+r[1];$('#mt').style.display=cur=='spa'?'block':'none';$('#mt i').style.width=0;$('#sv').style.display=(cur=='set'||cur=='shop')?'none':'block';$('#sv').textContent={lab:'ساخت و ذخیرهٔ محصول 🧪',cmp:'ارزیابی داور 🏆'}[cur]||'ذخیره و دریافت جایزه ⭐';if(cur=='cmp')T=Math.random()*TH.length|0;$('#ov').style.display='flex';history.pushState({r:1},'');render();tone(660,.2,'triangle',.15)}
 function closeRoom(){$('#ov').style.display='none';cur=''}
 addEventListener('popstate',closeRoom);
 const stg=$('#stg');
