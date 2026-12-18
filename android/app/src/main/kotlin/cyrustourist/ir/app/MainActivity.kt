@@ -308,6 +308,9 @@ class MainActivity : FlutterActivity() {
         // وای‌فای محلی بازی (QR برای آیفون)
         HotspotBridge(applicationContext).register(messenger)
 
+        // کلاس آنلاین: ذخیرهٔ فیلم کلاس در گالری (مستقل)
+        LiveClassSave(applicationContext).register(messenger)
+
         // روشن‌کردن بلوتوث و وای‌فای برای شبکهٔ آفلاین (پنجرهٔ سیستمی)
         radios = RadiosBridge(this).also { it.register(messenger) }
 
@@ -610,23 +613,6 @@ class MainActivity : FlutterActivity() {
                 }
             } catch (e: Exception) {
                 result.error("radio", e.message, null)
-            }
-        }
-
-        MethodChannel(messenger, "cyrus/pres").setMethodCallHandler { call, result ->
-            when (call.method) {
-                "displays" -> result.success(PadPresentation.displays(this))
-                "start" -> result.success(PadPresentation.start(this))
-                "frame" -> {
-                    (call.arguments as? ByteArray)?.let { PadPresentation.frame(it) }
-                    result.success(null)
-                }
-                "running" -> result.success(PadPresentation.running())
-                "stop" -> {
-                    PadPresentation.stop()
-                    result.success(true)
-                }
-                else -> result.notImplemented()
             }
         }
 
@@ -1049,7 +1035,6 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        PadPresentation.stop()
         netLocks(false)
         stopCompass()
         try {
