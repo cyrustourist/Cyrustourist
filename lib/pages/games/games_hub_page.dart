@@ -20,6 +20,7 @@ import 'dots_page.dart';
 import 'iran_quiz_page.dart';
 import 'word_trip_page.dart';
 import 'html_coin_game_page.dart';
+import 'beauty_icon.dart';
 import 'pool_icon.dart';
 import 'word_wheel_icon.dart';
 import 'iran_puzzle_page.dart';
@@ -951,7 +952,7 @@ class _GamesHubPageState extends State<GamesHubPage> {
                     _gameCard('😎', GameT.fa ? 'حدس ایموجی' : 'Emoji Guess', () => _push(const HtmlCoinGamePage(asset: 'assets/games/emoji.html', titleFa: 'حدس ایموجی', titleEn: 'Emoji Guess', prefKey: 'em', bg: Color(0xFF8A5A1E), barColor: Color(0xFFE8545E), dailyCap: 150))),
                     _gameCard('🎳', GameT.fa ? 'بولینگ سه‌بعدی' : '3D Bowling', () => _push(const HtmlCoinGamePage(asset: 'assets/games/bowling.html', titleFa: 'بولینگ سه‌بعدی', titleEn: '3D Bowling', prefKey: 'bw', bg: Color(0xFF070B1A), barColor: Color(0xFF12256A), dailyCap: 250))),
                     _gameCard('🏹', GameT.fa ? 'کمان‌اندازی سه‌بعدی' : '3D Archery', () => _push(const HtmlCoinGamePage(asset: 'assets/games/archery.html', titleFa: 'کمان‌اندازی سه‌بعدی', titleEn: '3D Archery', prefKey: 'ar', bg: Color(0xFF0B1A12), barColor: Color(0xFF14532D), dailyCap: 250))),
-                    _gameCard('💅', GameT.fa ? 'سالن زیبایی سایروس' : 'Cyrus Beauty Market', () => _push(const HtmlCoinGamePage(asset: 'assets/games/beauty.html', titleFa: 'سالن زیبایی سایروس', titleEn: 'Cyrus Beauty Market', prefKey: 'bt', bg: Color(0xFFFDEAF2), barColor: Color(0xFFB87ADF), dailyCap: 0))),
+                    _gameCard('💅', GameT.fa ? 'سالن زیبایی سایروس' : 'Cyrus Beauty Market', () => _push(const HtmlCoinGamePage(asset: 'assets/games/beauty.html', titleFa: 'سالن زیبایی سایروس', titleEn: 'Cyrus Beauty Market', prefKey: 'bt', bg: Color(0xFFFDEAF2), barColor: Color(0xFFB87ADF), dailyCap: 0)), icon: const BeautySalonIcon(height: 92)),
                   ],
                 ),
                 const SizedBox(height: 14),
