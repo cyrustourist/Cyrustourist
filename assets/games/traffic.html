@@ -1739,7 +1739,7 @@ z.addEventListener('pointermove',ev=>{if(ev.pointerId==pid)mv(ev)});
 const rl=ev=>{if(ev.pointerId!=pid)return;pid=-1;wheelHeld=false;kn.removeAttribute('transform')};['pointerup','pointercancel','lostpointercapture'].forEach(n=>z.addEventListener(n,rl))}
 function tvSet(){uiPause();ACT.setp()}
 function tvOff(local){TVX.on=false;TVX.pad=false;document.body.classList.remove('tvpad');inp.gas=inp.brk=inp.nit=inp.hb=inp.wh=0;keys={};wheelHeld=false;applyUI();if(!local)msg({id:0,a:'tvoff'})}
-window.__tvPad=on=>{if(on){TVX.on=true;TVX.pad=true;tvBuild();document.body.classList.add('tvpad');applyUI();toast(F2g('روی تصویر دسته لمس کنید','Touch the gamepad'))}else{tvOff(true);toast(F2g('تلویزیون وصل نشد','TV not connected'))}};
+window.__tvPad=on=>{try{if(G&&G.paused)uiResume()}catch(e){}if(on){TVX.on=true;TVX.pad=true;tvBuild();document.body.classList.add('tvpad');applyUI();toast(F2g('روی تصویر دسته لمس کنید','Touch the gamepad'))}else{tvOff(true);toast(F2g('تلویزیون وصل نشد','TV not connected'))}};
 bind('#bTv',()=>{if(!IN){toast('TV: app only');return}SFX.clk();uiPause();msg({id:0,a:'tvpad'})});
 let last=0,acc=0;
 function frame(ts){requestAnimationFrame(frame);const dt0=mn(.1,(ts-last)/1000||0);last=ts;simT+=dt0;if(RUMB&&(!G||G.paused||TVM))rumble(0);try{if(TVM)tvFrame(dt0);else if(G&&VILL)drawVillage(dt0);else if(G){if(!G.paused){acc+=dt0;let n=0;while(acc>=1/60&&n<4){updateRace(1/60);acc-=1/60;n++}if(n==4)acc=0}renderRace(G.paused,dt0)}else renderShow(dt0);if(TVX.on)tvCap(ts);if(!BOOTED){BOOTED=1;msg({id:0,a:'load',n:0})}}catch(e){console.error(e);showErr(e)}}
