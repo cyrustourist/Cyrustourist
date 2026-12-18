@@ -613,6 +613,23 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        MethodChannel(messenger, "cyrus/pres").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "displays" -> result.success(PadPresentation.displays(this))
+                "start" -> result.success(PadPresentation.start(this))
+                "frame" -> {
+                    (call.arguments as? ByteArray)?.let { PadPresentation.frame(it) }
+                    result.success(null)
+                }
+                "running" -> result.success(PadPresentation.running())
+                "stop" -> {
+                    PadPresentation.stop()
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         MethodChannel(messenger, "cyrus/system").setMethodCallHandler { call, result ->
             when (call.method) {
                 "openVoiceSettings" -> {
@@ -1032,6 +1049,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        PadPresentation.stop()
         netLocks(false)
         stopCompass()
         try {
