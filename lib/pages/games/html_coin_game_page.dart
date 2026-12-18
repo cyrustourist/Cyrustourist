@@ -733,6 +733,10 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
           await showGameShop(context);
           if (mounted) _c.runJavaScript('window.__bal&&window.__bal(${GameEconomy.balance})');
           break;
+        case 'lbgo':
+          // «ثبت و ادامه بازی» در صفحهٔ تخته‌های منچ: برگهٔ تنظیمات هم بسته می‌شود و مستقیم به بازی برمی‌گردیم
+          Navigator.of(context).pop(true);
+          break;
         case 'exit':
           if (_inBack) {
             Navigator.of(context).pop();
