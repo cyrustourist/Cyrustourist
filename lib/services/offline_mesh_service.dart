@@ -44,7 +44,7 @@ bool _shrinkJob(List<String> a) {
     final im = img.decodeImage(File(a[0]).readAsBytesSync());
     if (im == null) return false;
     var r = img.bakeOrientation(im);
-    // ۱۰۲۴ پیکسل و کیفیت ۷۲: حجم هر عکس حدود نصف می‌شود؛ روی بلوتوث (P2P_CLUSTER) سرعت پرش‌ها مهم است
+    // ۱۰۲۴ پیکسل و کیفیت ۷۲: حجم هر عکس حدود نصف می‌شود؛ روی بلوتوث سرعت پرش‌ها مهم است
     if (r.width > 1024 || r.height > 1024) {
       r = r.width >= r.height ? img.copyResize(r, width: 1024) : img.copyResize(r, height: 1024);
     }
@@ -82,8 +82,8 @@ class _Known {
 }
 
 /// شبکه‌ی آفلاین گردشگران (بدون اینترنت) با Nearby Connections.
-/// استراتژی P2P_CLUSTER: هر گوشی هم تبلیغ می‌کند هم جستجو؛ پیام‌ها بین گوشی‌ها
-/// پاس داده می‌شوند (relay) تا گروه بزرگ‌تر از اتصال مستقیم هم پیام را بگیرد.
+/// استراتژی P2P_STAR (وای‌فای مستقیم): هر گوشی هم تبلیغ می‌کند هم جستجو و هاب به‌صورت خودکار انتخاب می‌شود؛
+/// پیام‌ها از راه هاب به بقیه می‌رسند (relay).
 const MethodChannel _netChannel = MethodChannel('cyrus/net');
 
 Future<void> _netLock(bool on) async {
@@ -97,6 +97,14 @@ class OfflineMeshService extends ChangeNotifier {
   static final OfflineMeshService instance = OfflineMeshService._();
 
   static const String _serviceId = 'ir.cyrustourist.offline';
+
+  /// P2P_STAR: Nearby اتصال را از بلوتوث به وای‌فای مستقیم (هات‌اسپات) ارتقا می‌دهد و سرعت چند برابر می‌شود.
+  /// در STAR هر گوشی یا «هاب» است (تا چند گوشی را می‌پذیرد) یا «اسپوک» (فقط به یک هاب وصل می‌شود).
+  /// نقش‌ها خودکار تعیین می‌شود: گوشی با کوچک‌ترین شناسهٔ دیده‌شده هاب است (_elect).
+  static const Strategy _strategy = Strategy.P2P_STAR;
+
+  /// حداکثر گوشی‌هایی که یک هاب می‌پذیرد (بازی‌ها تا ۶ گوشی)
+  static const int _hubCap = 8;
   static const int _maxTtl = 6;
   static const int _maxHistory = 300;
 
@@ -524,7 +532,7 @@ class OfflineMeshService extends ChangeNotifier {
     try {
       final advertisingStarted = await nearby.startAdvertising(
         label,
-        Strategy.P2P_CLUSTER,
+        _strategy,
         onConnectionInitiated: _onInit,
         onConnectionResult: _onResult,
         onDisconnected: _onDisc,
@@ -536,11 +544,9 @@ class OfflineMeshService extends ChangeNotifier {
 
       final discoveryStarted = await nearby.startDiscovery(
         label,
-        Strategy.P2P_CLUSTER,
+        _strategy,
         onEndpointFound: _onFound,
-        onEndpointLost: (id) {
-          if (gameHandler == null) _names.remove(id);
-        },
+        onEndpointLost: _onLost,
         serviceId: _serviceId,
       );
       if (!discoveryStarted) {
@@ -601,6 +607,16 @@ class OfflineMeshService extends ChangeNotifier {
     _fails.clear();
     _rate.clear();
     _known.clear();
+    _vis.clear();
+    _requested.clear();
+    _skipUntil.clear();
+    _hubEp = null;
+    _electT?.cancel();
+    _electT = null;
+    for (final t in _lostT.values) {
+      t.cancel();
+    }
+    _lostT.clear();
     await _stopForeground();
     unawaited(_netLock(false));
     notifyListeners();
@@ -615,36 +631,25 @@ class OfflineMeshService extends ChangeNotifier {
   void _retryLater(String id) {
     final n = (_fails[id] ?? 0) + 1;
     _fails[id] = n;
-    // بعد از ۶ شکست پیاپی هر ۳۰ ثانیه یک‌بار؛ قبلاً برای شناسه‌های کهنه هر ~۸ ثانیه تا ابد درخواست می‌رفت
-    // و رادیو را از پیداکردن و وصل‌شدن به گوشی‌های واقعی باز می‌داشت.
-    final base = n > 6 ? 30000 : min(6000, 800 * n);
-    final other0 = (_names[id] ?? '').split('|').last;
-    final delay = Duration(milliseconds: myUid.compareTo(other0) < 0 ? base : base + 700 + _rng.nextInt(500));
-    Future<void>.delayed(delay, () {
-      if (!running || peers.containsKey(id) || _pending.contains(id)) return;
-      // وسط بازی، «گم‌شدن» لحظه‌ای گوشی از جستجو دلیل نمی‌شود تلاش دوباره را کنار بگذاریم
-      if (_names[id] == null && gameHandler == null) return; // دیگر پیدا نمی‌شود
-      _request(id);
-    });
-  }
-
-  /// اگر گوشی مقابل (uid کوچک‌تر) ما را پیدا نکرد، خودمان بعد از چند ثانیه درخواست می‌دهیم.
-  /// قبلاً فقط uid کوچک‌تر درخواست می‌داد و اگر او آگهی ما را نمی‌دید، اتصال هرگز برقرار نمی‌شد.
-  void _fallbackRequest(String id) {
-    // کوتاه (۰٫۷ تا ۱٫۲ ثانیه): اگر طرف مقابل (uid کوچک‌تر) درخواست داد _pending پر می‌شود و ما درخواست نمی‌دهیم
-    Future<void>.delayed(Duration(milliseconds: 700 + _rng.nextInt(500)), () {
-      if (!running || peers.containsKey(id) || _pending.contains(id)) return;
-      if (_names[id] == null) return;
-      _request(id);
-    });
+    // چند شکست پیاپی: این گوشی مدتی نامزد هاب نیست (مثلاً خاموش شده یا پر است) تا نفر بعدی انتخاب شود
+    if (n >= 3) {
+      final u = _vis[id];
+      if (u != null) _skipUntil[u] = DateTime.now().millisecondsSinceEpoch + (n > 6 ? 60000 : 25000);
+    }
+    final base = n > 6 ? 15000 : min(4000, 500 * n);
+    _scheduleElect(ms: base + _rng.nextInt(400));
   }
 
   void _request(String id) {
     if (_pending.contains(id) || peers.containsKey(id)) return;
     _pending.add(id);
+    _requested.add(id);
     // اگر نتیجه‌ی اتصال هرگز نرسید، id تا ابد «در حال اتصال» نماند
     Future<void>.delayed(const Duration(seconds: 15), () {
-      if (_pending.remove(id) && running && !peers.containsKey(id)) _retryLater(id);
+      if (_pending.remove(id) && running && !peers.containsKey(id)) {
+        _requested.remove(id);
+        _retryLater(id);
+      }
     });
     Nearby().requestConnection(
       _label(),
@@ -654,6 +659,7 @@ class OfflineMeshService extends ChangeNotifier {
       onDisconnected: _onDisc,
     ).catchError((_) {
       _pending.remove(id);
+      _requested.remove(id);
       if (running && !peers.containsKey(id)) _retryLater(id);
       return false;
     });
@@ -705,11 +711,12 @@ class OfflineMeshService extends ChangeNotifier {
         await nearby.stopAdvertising();
       } catch (_) {}
       if (!running) return;
+      _vis.clear(); // بعد از راه‌اندازی دوباره، گوشی‌های نزدیک دوباره پیدا و ثبت می‌شوند
       final label = _label();
       try {
         await nearby.startAdvertising(
           label,
-          Strategy.P2P_CLUSTER,
+          _strategy,
           onConnectionInitiated: _onInit,
           onConnectionResult: _onResult,
           onDisconnected: _onDisc,
@@ -719,11 +726,9 @@ class OfflineMeshService extends ChangeNotifier {
       try {
         await nearby.startDiscovery(
           label,
-          Strategy.P2P_CLUSTER,
+          _strategy,
           onEndpointFound: _onFound,
-          onEndpointLost: (id) {
-            if (gameHandler == null) _names.remove(id);
-          },
+          onEndpointLost: _onLost,
           serviceId: _serviceId,
         );
       } catch (_) {}
@@ -732,19 +737,144 @@ class OfflineMeshService extends ChangeNotifier {
     }
   }
 
+  // ---------------------------------------------------------------- انتخاب هاب (P2P_STAR)
+  final Map<String, String> _vis = <String, String>{}; // endpointId → uid (گوشی‌های دیده‌شده)
+  final Set<String> _requested = <String>{}; // اتصال‌هایی که خودمان درخواست داده‌ایم
+  final Map<String, Timer> _lostT = <String, Timer>{};
+  final Map<String, int> _skipUntil = <String, int>{}; // uid → تا این زمان نامزد هاب نیست (چند بار وصل نشد)
+  String? _hubEp; // اگر اسپوک هستیم: هابی که به آن وصلیم
+  Timer? _electT;
+
+  /// نام تبلیغ‌شده: «uid» یا در نسخه‌ی قدیمی «نام|uid»
+  String _uidOfName(String raw) {
+    final i = raw.lastIndexOf('|');
+    return i >= 0 ? raw.substring(i + 1) : raw;
+  }
+
+  /// آیا گوشی درخواست‌دهنده ما را هاب می‌داند و ما واقعاً هاب هستیم؟
+  bool _iAmHubFor(String requesterUid) {
+    if (_hubEp != null) return false;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    var best = myUid;
+    _vis.forEach((ep, u) {
+      if (u.isEmpty || (_skipUntil[u] ?? 0) > now) return;
+      if (u.compareTo(best) < 0) best = u;
+    });
+    for (final p in peers.values) {
+      if (p.uid.compareTo(best) < 0) best = p.uid;
+    }
+    if (requesterUid.isNotEmpty && requesterUid.compareTo(best) < 0) best = requesterUid;
+    return best == myUid;
+  }
+
+  void _scheduleElect({int ms = 500}) {
+    if (!running) return;
+    _electT?.cancel();
+    _electT = Timer(Duration(milliseconds: ms), _elect);
+  }
+
+  /// کوچک‌ترین شناسه (از میان گوشی‌های دیده‌شده و خودمان) هاب است. همه‌ی گوشی‌ها همین قاعده را اجرا می‌کنند،
+  /// پس بدون هماهنگی قبلی همه به یک هاب می‌رسند؛ با آمدن گوشی با شناسه‌ی کوچک‌تر، هاب عوض می‌شود.
+  void _elect() {
+    if (!running) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final byUid = <String, String>{}; // uid → endpointId
+    _vis.forEach((ep, u) {
+      if (u.isEmpty || u == myUid) return;
+      if ((_skipUntil[u] ?? 0) > now && !peers.containsKey(ep)) return;
+      byUid[u] = ep;
+    });
+    for (final p in peers.values) {
+      byUid[p.uid] = p.endpointId;
+    }
+    var best = myUid;
+    for (final u in byUid.keys) {
+      if (u.compareTo(best) < 0) best = u;
+    }
+    if (best == myUid) {
+      // ما هاب هستیم؛ اگر قبلاً اسپوک بودیم آن اتصال را می‌بندیم
+      final h = _hubEp;
+      if (h != null) {
+        _hubEp = null;
+        _drop(h);
+      }
+      return;
+    }
+    final ep = byUid[best]!;
+    // اسپوک هستیم: فقط به هاب وصل می‌مانیم (STAR هم‌زمان هاب و اسپوک بودن را نمی‌پذیرد)
+    var dropped = false;
+    for (final other in List<String>.of(peers.keys)) {
+      if (other != ep) {
+        _drop(other);
+        dropped = true;
+      }
+    }
+    if (peers.containsKey(ep)) {
+      _hubEp = ep;
+      return;
+    }
+    if (_pending.contains(ep)) return;
+    if (dropped) {
+      Future<void>.delayed(const Duration(milliseconds: 350), () {
+        if (running && !peers.containsKey(ep) && !_pending.contains(ep)) _request(ep);
+      });
+    } else {
+      _request(ep);
+    }
+  }
+
+  /// قطع اتصال از سمت خودمان (onDisconnected محلی صدا زده نمی‌شود؛ پس همتا را خودمان حذف می‌کنیم)
+  void _drop(String ep) {
+    peers.remove(ep);
+    _requested.remove(ep);
+    _pending.remove(ep);
+    _rate.remove(ep);
+    if (_hubEp == ep) _hubEp = null;
+    unawaited(() async {
+      try {
+        await Nearby().disconnectFromEndpoint(ep);
+      } catch (_) {}
+    }());
+    notifyListeners();
+  }
+
+  void _onLost(String? endpoint) {
+    final id = endpoint;
+    if (id == null) return;
+    if (gameHandler == null) _names.remove(id);
+    _lostT[id]?.cancel();
+    // گم‌شدن لحظه‌ای بلوتوث دلیل کنار گذاشتن گوشی نیست؛ ۶ ثانیه صبر می‌کنیم
+    _lostT[id] = Timer(const Duration(seconds: 6), () {
+      _lostT.remove(id);
+      if (peers.containsKey(id)) return;
+      _vis.remove(id);
+      _scheduleElect(ms: 300);
+    });
+  }
+
   void _onFound(String id, String name, String serviceId) {
     _names[id] = name;
-    final other = name.contains('|') ? name.split('|').last : name;
-    if (peers.containsKey(id) || _pending.contains(id)) return;
-    if (myUid.compareTo(other) < 0) {
-      _request(id);
-    } else {
-      _fallbackRequest(id);
-    }
+    _lostT.remove(id)?.cancel();
+    final u = _uidOfName(name);
+    if (u.isNotEmpty && u != myUid) _vis[id] = u;
+    // کمی صبر تا اگر گوشی با شناسه‌ی کوچک‌تری هم نزدیک است، اول همان دیده شود و هاب دوبار عوض نشود
+    _scheduleElect(ms: peers.isEmpty ? 450 : 900);
   }
 
   void _onInit(String id, ConnectionInfo info) {
     _names[id] = info.endpointName;
+    if (!_requested.contains(id)) {
+      // درخواست ورودی: فقط هاب می‌پذیرد (و تا سقف ظرفیت)؛ اسپوک نباید اتصال ورودی داشته باشد
+      if (!_iAmHubFor(_uidOfName(info.endpointName)) || peers.length >= _hubCap) {
+        unawaited(() async {
+          try {
+            await Nearby().rejectConnection(id);
+          } catch (_) {}
+        }());
+        _scheduleElect(ms: 400);
+        return;
+      }
+    }
     // اتصال در حال برقراری (چه ما درخواست داده باشیم چه طرف مقابل): تا نتیجه نیامده نه درخواست تکراری
     // بدهیم (تصادم دو درخواست هم‌زمان) و نه نگهبان رادیو را ری‌استارت کند و دست‌دادن را وسط کار بکشد.
     _pending.add(id);
@@ -773,12 +903,15 @@ class OfflineMeshService extends ChangeNotifier {
       }
       _fails.remove(id);
       peers[id] = OfflinePeer(id, uid, name);
+      if (_requested.contains(id)) _hubEp = id;
+      _scheduleElect(ms: 1500);
       _hello(id);
       unawaited(_syncTo(id, uid));
     } else {
       // اگر همین همتا قبلاً وصل بوده (درخواست هم‌زمان دو طرف)، نتیجهٔ ناموفق نباید او را از فهرست حذف کند؛
       // قطع واقعی را _onDisc خبر می‌دهد.
       if (!peers.containsKey(id)) {
+        _requested.remove(id);
         if (running) _retryLater(id);
       }
     }
@@ -789,9 +922,12 @@ class OfflineMeshService extends ChangeNotifier {
     _rate.remove(id);
     peers.remove(id);
     _pending.remove(id);
+    _requested.remove(id);
+    if (_hubEp == id) _hubEp = null;
     notifyListeners();
     if (running) _announce();
-    if (running) _retryLater(id);
+    // هاب رفت یا ما را رها کرد: دوباره هاب را انتخاب می‌کنیم
+    if (running) _scheduleElect(ms: 500);
   }
 
   void _onPayload(String fromEndpoint, Payload p) {
