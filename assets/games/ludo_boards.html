@@ -176,7 +176,7 @@ function refresh(){
   Array.prototype.forEach.call(dots.children,function(d,k){d.className=k===i?'on':''});
   act.disabled=false;act.className='act';
   if(own){
-    if(st.cur===i){act.textContent='در حال استفاده';act.disabled=true;act.className='act use'}
+    if(st.cur===i){act.textContent='ثبت و ادامه بازی';act.className='act use'}
     else{act.textContent='استفاده از این تخته';act.className='act use'}
   }else{
     var need=b.price-st.bal;
@@ -196,6 +196,8 @@ function onAct(e){
   if(e&&e.type==='pointerdown')fired=true;
   if(st.busy)return;
   var i=st.idx,b=BOARDS[i];
+  // تختهٔ در حال استفاده: ثبت شده است؛ برگرد به بازی
+  if(owned(i)&&st.cur===i){if(IN_APP)eco('lbgo');else history.back();return}
   st.busy=true;
   if(owned(i)){
     if(IN_APP)eco('lb',0,'use:'+b.id).then(function(r){apply(r);done(r?r.ok:false,'این تخته انتخاب شد')});
