@@ -311,6 +311,24 @@ class MainActivity : FlutterActivity() {
         // کلاس آنلاین: ذخیرهٔ فیلم کلاس در گالری (مستقل)
         LiveClassSave(applicationContext).register(messenger)
 
+        // دستهٔ تلویزیون روی «صفحهٔ دوم» (آینه/HDMI/Cast) — PadPresentation
+        MethodChannel(messenger, "cyrus/pres").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "displays" -> result.success(PadPresentation.displays(this))
+                "start" -> result.success(PadPresentation.start(this))
+                "frame" -> {
+                    val b = call.arguments as? ByteArray
+                    if (b != null) PadPresentation.frame(b)
+                    result.success(true)
+                }
+                "stop" -> {
+                    PadPresentation.stop()
+                    result.success(true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         // روشن‌کردن بلوتوث و وای‌فای برای شبکهٔ آفلاین (پنجرهٔ سیستمی)
         radios = RadiosBridge(this).also { it.register(messenger) }
 
