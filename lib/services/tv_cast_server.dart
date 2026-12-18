@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
 
@@ -22,6 +23,78 @@ class TvCastServer {
 
   /// تعداد تلویزیون‌های وصل‌شده تغییر کرد.
   void Function(int count)? onCount;
+
+  // ───────── «دستهٔ تلویزیون»: تصویر خودِ بازی (بدون ضبط صفحه و بدون Miracast) ─────────
+  // گوشی بازی را اجرا می‌کند و هر فریمِ JPEG را اینجا می‌دهد؛ مرورگر تلویزیون http://IP:8765/pad را باز می‌کند.
+  final List<_PadClient> _padClients = <_PadClient>[];
+  Uint8List? _padFrame;
+
+  /// تعداد تلویزیون‌هایی که همین الان تصویر دسته را می‌بینند.
+  int get padClients => _padClients.length;
+
+  /// آدرس صفحهٔ تصویر برای مرورگر تلویزیون (سرور را هم روشن می‌کند)؛ بدون شبکه null.
+  Future<String?> padUrl() async {
+    final base = await start();
+    return base == null ? null : '$base/pad';
+  }
+
+  /// یک فریم JPEG از بازی؛ برای همهٔ تلویزیون‌های وصل پخش می‌شود (فریم‌های عقب‌مانده دور ریخته می‌شوند).
+  void pushPadFrame(Uint8List jpeg) {
+    _padFrame = jpeg;
+    if (_padClients.isEmpty) return;
+    final head = Uint8List.fromList('--cyrusframe\r\nContent-Type: image/jpeg\r\nContent-Length: ${jpeg.length}\r\n\r\n'.codeUnits);
+    for (final c in List<_PadClient>.from(_padClients)) {
+      if (c.busy) continue;
+      c.busy = true;
+      try {
+        c.res.add(head);
+        c.res.add(jpeg);
+        c.res.add(const <int>[13, 10]);
+        c.res.flush().then((_) {
+          c.busy = false;
+        }, onError: (Object _) {
+          _padGone(c);
+        });
+      } catch (_) {
+        _padGone(c);
+      }
+    }
+  }
+
+  void _padGone(_PadClient c) {
+    if (_padClients.remove(c)) {
+      try {
+        c.res.close();
+      } catch (_) {}
+      onPadCount?.call(_padClients.length);
+    }
+  }
+
+  /// تعداد تلویزیون‌های «دسته» تغییر کرد.
+  void Function(int count)? onPadCount;
+
+  /// فقط پخش تصویر دسته را می‌بندد (سرور مسابقهٔ چندنفره می‌ماند).
+  void padStop() {
+    for (final c in List<_PadClient>.from(_padClients)) {
+      _padGone(c);
+    }
+    _padFrame = null;
+  }
+
+  static const String _padPage = '''<!doctype html><html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>CYRUS TOURIST</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#v{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain}
+#m{position:absolute;left:0;right:0;top:42%;text-align:center;color:#ffd36a;font:700 30px sans-serif}</style></head>
+<body><img id="v" alt=""><div id="m">CYRUS TOURIST<br><span style="font-size:20px;color:#fff">...</span></div>
+<script>
+var v=document.getElementById('v'),m=document.getElementById('m'),mode='mjpg',fails=0;
+function start(){v.src='/pad.mjpg?t='+new Date().getTime()}
+function poll(){v.src='/pad.jpg?t='+new Date().getTime();setTimeout(function(){if(mode==='snap')poll()},80)}
+v.onload=function(){m.style.display='none';fails=0};
+v.onerror=function(){if(mode==='mjpg'){fails++;if(fails>2){mode='snap';poll()}else setTimeout(start,800)}};
+start();
+</script></body></html>''';
 
   /// سرور را روشن می‌کند و آدرس پایه را برمی‌گرداند (مثلاً http://192.168.1.20:8765)؛ بدون شبکه null.
   Future<String?> start() async {
@@ -60,6 +133,7 @@ class TvCastServer {
   }
 
   Future<void> stop() async {
+    padStop();
     final s = _srv;
     _srv = null;
     _cfg = null;
@@ -92,6 +166,59 @@ class TvCastServer {
         ws.listen((_) {}, onDone: () => _gone(ws), onError: (Object _) => _gone(ws), cancelOnError: true);
         return;
       }
+      if (p == '/pad' || p == '/pad/') {
+        r.response.headers.contentType = ContentType('text', 'html', charset: 'utf-8');
+        r.response.headers.set('Cache-Control', 'no-store');
+        r.response.write(_padPage);
+        await r.response.close();
+        return;
+      }
+      if (p == '/pad.jpg') {
+        final f = _padFrame;
+        if (f == null) {
+          r.response.statusCode = HttpStatus.serviceUnavailable;
+        } else {
+          r.response.headers.contentType = ContentType('image', 'jpeg');
+          r.response.headers.set('Cache-Control', 'no-store');
+          r.response.add(f);
+        }
+        await r.response.close();
+        return;
+      }
+      if (p == '/pad.mjpg') {
+        final res = r.response;
+        res.bufferOutput = false;
+        res.headers.set('Content-Type', 'multipart/x-mixed-replace; boundary=cyrusframe');
+        res.headers.set('Cache-Control', 'no-store');
+        res.headers.set('Connection', 'close');
+        final c = _PadClient(res);
+        _padClients.add(c);
+        onPadCount?.call(_padClients.length);
+        // اگر فریمی هست، همین الان نشان بده
+        final f = _padFrame;
+        if (f != null) {
+          c.busy = true;
+          try {
+            res.add(Uint8List.fromList('--cyrusframe\r\nContent-Type: image/jpeg\r\nContent-Length: ${f.length}\r\n\r\n'.codeUnits));
+            res.add(f);
+            res.add(const <int>[13, 10]);
+            res.flush().then((_) {
+          c.busy = false;
+        }, onError: (Object _) {
+          _padGone(c);
+        });
+          } catch (_) {
+            _padGone(c);
+          }
+        }
+        // وقتی تلویزیون بست، res.done کامل می‌شود
+        res.done.then((_) {
+          _padGone(c);
+        }, onError: (Object _) {
+          _padGone(c);
+        });
+        return;
+      }
       String? asset;
       var type = ContentType('text', 'html', charset: 'utf-8');
       if (p == '/tv' || p == '/tv/' || p == '/') {
@@ -117,4 +244,10 @@ class TvCastServer {
       } catch (_) {}
     }
   }
+}
+
+class _PadClient {
+  _PadClient(this.res);
+  final HttpResponse res;
+  bool busy = false;
 }
