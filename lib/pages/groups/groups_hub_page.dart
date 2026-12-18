@@ -11,6 +11,7 @@ import '../../services/group_texts.dart';
 import 'create_group_page.dart';
 import 'group_chat_page.dart';
 import 'group_ui.dart';
+import '../../live/live_hub_page.dart';
 
 /// گروه‌های گردشگری: «گروه‌های من» + «جستجوی گروه‌های عمومی» + ساخت گروه.
 class GroupsHubPage extends StatefulWidget {
@@ -253,6 +254,11 @@ class _GroupsHubPageState extends State<GroupsHubPage> with SingleTickerProvider
           iconTheme: const IconThemeData(color: gGold),
           title: Text(GT.t('menu_groups'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
           actions: [
+            IconButton(
+              tooltip: 'کلاس آنلاین',
+              icon: const Icon(Icons.cast_for_education_rounded, color: gGold),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveHubPage())),
+            ),
             IconButton(
               tooltip: 'Offline',
               icon: const Icon(Icons.wifi_tethering_rounded, color: gGold),
