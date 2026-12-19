@@ -6,11 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:path_provider/path_provider.dart';
 
-import '../services/story_video_service.dart';
-import 'live_config.dart';
+import 'package:flutter/material.dart';
 
-/// ضبط کلاس روی گوشی استاد + همترازی صدا/تصویر + فشرده‌سازی (مثلاً ۴۸۰p) + ذخیرهٔ خودکار در گالری.
-/// هیچ چیزی به سرور فرستاده نمی‌شود.
+import '../services/safe_prefs.dart';
+
+/// ضبط کلاس روی گوشی استاد؛ بعد از پایان بدون فشرده‌سازی و با همترازی صدا/تصویر مستقیم در گالری ذخیره می‌شود.
+/// هیچ چیزی به سرور فرستاده نمی‌شود و اینترنتی مصرف نمی‌شود.
 class LiveRecorder {
   MediaRecorder? _rec;
   String? path;
@@ -48,124 +49,139 @@ class LiveRecorder {
   }
 }
 
+/// تنظیم «ذخیرهٔ فیلم کلاس در گوشی»: روشن/خاموش، پیش‌فرض روشن.
+class LiveSavePref {
+  static const String key = 'live_save_video';
+
+  static Future<bool> load() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      return p.getBool(key) ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<void> save(bool v) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setBool(key, v);
+    } catch (_) {}
+  }
+}
+
 class LiveSaveResult {
   const LiveSaveResult({required this.ok, this.sizeBytes = 0, this.stage = '', this.detail = '', this.note = ''});
   final bool ok;
   final int sizeBytes;
-  final String stage; // مرحله‌ای که شکست خورد: align | probe | compress | save
+  final String stage; // مرحله‌ای که شکست خورد
   final String detail;
-  final String note; // توضیح موفق ولی با هشدار (مثلاً فایل بدون فشرده‌سازی ذخیره شد)
+  final String note; // توضیح موفق ولی با هشدار (مثلاً اختلاف طول صدا و تصویر)
 }
 
 class LiveSaver {
-  static const MethodChannel _video = MethodChannel('cyrus/video');
   static const MethodChannel _save = MethodChannel('cyrus/liveclass');
 
-  static Future<bool> _good(String p) async {
-    final f = File(p);
-    return await f.exists() && await f.length() > 20000;
-  }
-
-  /// ۱) همترازی صدا و تصویر  ۲) فشرده‌سازی طبق کیفیت انتخابی (مثلاً ارتفاع ۴۸۰)  ۳) ذخیره در گالری
-  static Future<LiveSaveResult> compressAndSave(String input, {required LiveTier tier, String name = 'class', int audioKbps = 40}) async {
-    final temps = <String>[];
-    var stage = 'align';
+  /// ضبط خام را بدون فشرده‌سازی مستقیم در گالری (Movies/Cyrustourist) می‌نویسد.
+  /// کیفیت و فرمت همان است که استاد برای کلاس انتخاب کرده؛ همترازی صدا و تصویر داخل همین مرحله و در خود اندروید انجام می‌شود.
+  static Future<LiveSaveResult> saveDirect(String input, {String name = 'class'}) async {
     var saved = false;
     try {
-      final dir = await getTemporaryDirectory();
-      final ts = DateTime.now().millisecondsSinceEpoch;
-      var src = input;
-      var note = '';
-
-      // ۱) همترازی (فقط بسته‌بندی دوباره؛ سریع)
-      try {
-        final aligned = '${dir.path}/live_aligned_$ts.mp4';
-        temps.add(aligned);
-        final r = await _save.invokeMethod<Map>('align', {'input': input, 'output': aligned});
-        if (r != null && r['ok'] == true && await _good(aligned)) {
-          src = aligned;
-        } else {
-          note = 'همترازی صدا و تصویر انجام نشد (${r?['err'] ?? ''})';
-        }
-      } on PlatformException catch (e) {
-        note = 'همترازی صدا و تصویر انجام نشد (${e.code})';
-      }
-
-      // ۲) فشرده‌سازی
-      stage = 'probe';
-      final pr = await StoryVideoService.probe(src);
-      final w = pr?.width ?? 0;
-      final h = pr?.height ?? 0;
-      final dur = (pr?.durationMs ?? 0) > 0 ? pr!.durationMs : 3 * 3600 * 1000;
-      final short = (w > 0 && h > 0) ? math.min(w, h) : 0;
-      final wantH = tier.recH > 0 ? tier.recH : (short > 0 ? short : 480);
-      final targetShort = (short > 0 && short > wantH) ? wantH : (short > 0 ? short : wantH);
-      var kbps = tier.recKbps > 0 ? tier.recKbps : 600;
-      if (targetShort < wantH) {
-        final ratio = targetShort / wantH;
-        kbps = math.max(200, (kbps * ratio * ratio).round());
-      }
-      final fps = math.min(24, tier.fps > 0 ? tier.fps : 24);
-
-      stage = 'compress';
-      String use = src;
-      int size = 0;
-      final out = '${dir.path}/live_small_$ts.mp4';
-      temps.add(out);
-      String err = '';
-      for (final soft in [false, true]) {
-        try {
-          final r = await _video.invokeMethod<Map>('compress', {
-            'input': src,
-            'output': out,
-            'startMs': 0,
-            'endMs': dur,
-            'maxMs': dur + 1000,
-            'shortSide': targetShort,
-            'bitrate': kbps * 1000,
-            'exact': true,
-            'cbr': true,
-            'audioBitrate': audioKbps.clamp(16, 128).toInt() * 1000,
-            'fps': fps,
-            'mute': false,
-            'soft': soft,
-            'codec': 'avc',
-          });
-          size = (r?['size'] as num?)?.toInt() ?? 0;
-          if (size > 0 && await _good(out)) {
-            use = out;
-            break;
-          }
-        } on PlatformException catch (e) {
-          err = '${e.code}';
-          debugPrint('LiveSaver compress(soft=$soft): ${e.code} ${e.message}');
-        }
-      }
-      if (use == src) {
-        // فشرده‌سازی نشد: همان فایل همتراز‌شده را ذخیره می‌کنیم تا ضبط از بین نرود
-        size = await File(src).length();
-        note = note.isEmpty ? 'فشرده‌سازی انجام نشد ($err)؛ فیلم با حجم اصلی ذخیره شد' : '$note؛ فشرده‌سازی هم انجام نشد ($err)';
-      }
-
-      // ۳) ذخیره در گالری
-      stage = 'save';
       final st = DateTime.now();
-      final fname =
-          '${name}_${st.year}${st.month.toString().padLeft(2, '0')}${st.day.toString().padLeft(2, '0')}_${st.hour.toString().padLeft(2, '0')}${st.minute.toString().padLeft(2, '0')}.mp4';
-      final ok = await _save.invokeMethod<bool>('saveVideo', {'path': use, 'name': fname}) ?? false;
-      saved = ok;
-      if (!ok) return LiveSaveResult(ok: false, stage: 'save', detail: 'گالری فایل را قبول نکرد');
+      String two(int v) => v.toString().padLeft(2, '0');
+      final fname = '${name}_${st.year}${two(st.month)}${two(st.day)}_${two(st.hour)}${two(st.minute)}${two(st.second)}.mp4';
+      final r = await _save.invokeMethod<Map>('saveDirect', {'input': input, 'name': fname});
+      if (r == null || r['ok'] != true) {
+        return LiveSaveResult(ok: false, stage: 'save', detail: '${r?['err'] ?? 'unknown'}');
+      }
+      saved = true;
+      final size = (r['size'] as num?)?.toInt() ?? 0;
+      final drift = (r['driftMs'] as num?)?.toInt() ?? 0;
+      final off = (r['offsetMs'] as num?)?.toInt() ?? 0;
+      var note = '';
+      if (r['hasAudio'] != true) {
+        note = 'در این ضبط صدایی ثبت نشده بود.';
+      } else if (drift.abs() > 500 || off.abs() > 500) {
+        note = 'اختلاف زمان صدا و تصویر: شروع ${off}ms، طول ${drift}ms';
+      }
       return LiveSaveResult(ok: true, sizeBytes: size, note: note);
+    } on PlatformException catch (e) {
+      debugPrint('LiveSaver failed: ${e.code} ${e.message}');
+      return LiveSaveResult(ok: false, stage: 'save', detail: '${e.code} ${e.message ?? ''}');
     } catch (e) {
-      debugPrint('LiveSaver failed at $stage: $e');
-      return LiveSaveResult(ok: false, stage: stage, detail: '$e');
+      debugPrint('LiveSaver failed: $e');
+      return LiveSaveResult(ok: false, stage: 'save', detail: '$e');
     } finally {
       // فایل خام فقط وقتی پاک می‌شود که ذخیره در گالری موفق بوده باشد
-      for (final p in [if (saved) input, ...temps]) {
+      if (saved) {
         try {
-          await File(p).delete();
+          await File(input).delete();
         } catch (_) {}
       }
     }
+  }
+}
+
+/// آیکون چرخان و زیبای «دارم ذخیره می‌کنم»: حلقهٔ رنگیِ در حال چرخش با فیلم و فلش دانلود در وسط.
+class LiveSavingIcon extends StatefulWidget {
+  const LiveSavingIcon({super.key, this.size = 84});
+  final double size;
+
+  @override
+  State<LiveSavingIcon> createState() => _LiveSavingIconState();
+}
+
+class _LiveSavingIconState extends State<LiveSavingIcon> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.size;
+    return SizedBox(
+      width: s,
+      height: s,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          RotationTransition(
+            turns: _c,
+            child: Container(
+              width: s,
+              height: s,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: SweepGradient(colors: [Color(0x00B074FF), Color(0xFFB074FF), Color(0xFFFF7BC8), Color(0xFFFFC83D), Color(0x00B074FF)]),
+                boxShadow: [BoxShadow(color: Color(0x55B074FF), blurRadius: 14)],
+              ),
+            ),
+          ),
+          Container(
+            width: s - 12,
+            height: s - 12,
+            decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+            alignment: Alignment.center,
+            child: AnimatedBuilder(
+              animation: _c,
+              builder: (_, __) {
+                final t = math.sin(_c.value * 2 * math.pi);
+                return Transform.translate(
+                  offset: Offset(0, t * 2.5),
+                  child: Stack(alignment: Alignment.center, children: [
+                    Icon(Icons.movie_creation_rounded, size: s * .42, color: const Color(0xFF8E4DFF)),
+                    Positioned(bottom: s * .1, right: s * .14, child: Icon(Icons.download_for_offline_rounded, size: s * .24, color: const Color(0xFFE5368F))),
+                  ]),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
