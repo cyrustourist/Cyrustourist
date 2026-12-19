@@ -10,12 +10,15 @@ import '../config/carto_config.dart';
 
 /// پیشرفت دانلود نقشهٔ آفلاین
 class OfflineProgress {
-  const OfflineProgress(this.done, this.total, {this.finished = false, this.failed = false});
+  const OfflineProgress(this.done, this.total, {this.finished = false, this.failed = false, this.missing = 0});
 
   final int done;
   final int total;
   final bool finished;
   final bool failed;
+
+  /// کاشی‌هایی که بعد از چند بار تلاش هم دانلود نشدند (جای خالی در نقشهٔ آفلاین)
+  final int missing;
 }
 
 /// نقشهٔ آفلاین دانلودی: کاربر یک محدوده را یک‌بار دانلود می‌کند و بعد بدون آنتن هم نمایش داده می‌شود.
@@ -73,6 +76,9 @@ class OfflineTiles {
 
   static final ValueNotifier<OfflineProgress?> progress = ValueNotifier<OfflineProgress?>(null);
   static bool _cancel = false;
+
+  /// تعداد کاشی‌های جاافتادهٔ آخرین دانلود (بعد از پایان دانلود خوانده می‌شود)
+  static int lastMissing = 0;
   static bool get running => progress.value != null && !(progress.value!.finished || progress.value!.failed);
 
   static void cancel() => _cancel = true;
@@ -155,30 +161,33 @@ class OfflineTiles {
     }
 
     _cancel = false;
+    lastMissing = 0;
     final total = todo.length;
     var done = 0;
     var consecutiveFails = 0;
     var aborted = false;
+    final failedTiles = <List<int>>[];
     progress.value = OfflineProgress(0, total);
 
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 6)
       ..userAgent = 'CyrusTourist/1.0 (cyrustourist.ir)';
-    var next = 0;
 
-    Future<void> worker() async {
-      while (!_cancel && !aborted) {
-        if (next >= todo.length) return;
-        final t = todo[next++];
-        final f = fileFor(t[0], t[1], t[2])!;
-        var ok = false;
+    /// یک کاشی را تا ۳ بار امتحان می‌کند. true = ذخیره شد یا سرور می‌گوید کاشی ندارد (مثلاً وسط دریا).
+    Future<bool> fetchTile(List<int> t) async {
+      final f = fileFor(t[0], t[1], t[2])!;
+      final url = CartoConfig.tileUrlWithKey
+          .replaceAll('{z}', '${t[0]}')
+          .replaceAll('{x}', '${t[1]}')
+          .replaceAll('{y}', '${t[2]}');
+      for (var attempt = 1; attempt <= 3 && !_cancel; attempt++) {
         try {
-          final url = CartoConfig.tileUrlWithKey
-              .replaceAll('{z}', '${t[0]}')
-              .replaceAll('{x}', '${t[1]}')
-              .replaceAll('{y}', '${t[2]}');
           final req = await client.getUrl(Uri.parse(url)).timeout(const Duration(seconds: 8));
           final res = await req.close().timeout(const Duration(seconds: 8));
+          if (res.statusCode == 404 || res.statusCode == 204) {
+            await res.drain<void>();
+            return true; // کاشی وجود ندارد؛ تکرار فایده ندارد
+          }
           final ct = res.headers.contentType?.mimeType ?? '';
           if (res.statusCode == 200 && ct.startsWith('image/')) {
             final b = BytesBuilder(copy: false);
@@ -192,16 +201,30 @@ class OfflineTiles {
               final tmp = File('${f.path}.tmp');
               await tmp.writeAsBytes(bytes, flush: false);
               await tmp.rename(f.path);
-              ok = true;
+              return true;
             }
           } else {
-            await res.drain<void>();
+            await res.drain<void>(); // 429 / 5xx: بعد از کمی صبر دوباره
           }
         } catch (_) {}
+        if (attempt < 3) await Future<void>.delayed(Duration(milliseconds: 400 * attempt));
+      }
+      return false;
+    }
+
+    var next = 0;
+    Future<void> worker() async {
+      while (!_cancel && !aborted) {
+        if (next >= todo.length) return;
+        final t = todo[next++];
+        final ok = await fetchTile(t);
+        if (_cancel) return;
         if (ok) {
           consecutiveFails = 0;
-        } else if (++consecutiveFails >= 40) {
-          aborted = true; // اینترنت/سرویس در دسترس نیست
+        } else {
+          failedTiles.add(t);
+          // ۱۲ کاشی پشت‌سرهم بعد از چند تلاش هم نیامد: اینترنت یا سرویس در دسترس نیست
+          if (++consecutiveFails >= 12) aborted = true;
         }
         done++;
         progress.value = OfflineProgress(done, total);
@@ -210,12 +233,29 @@ class OfflineTiles {
 
     try {
       await Future.wait([for (var i = 0; i < 4; i++) worker()]);
+      // دور دوم: کاشی‌های جاافتاده یک‌بار دیگر (با سرعت کمتر)، تا نقشهٔ آفلاین جای خالی نداشته باشد
+      if (!_cancel && !aborted && failedTiles.isNotEmpty) {
+        final retry = List<List<int>>.of(failedTiles);
+        failedTiles.clear();
+        var ri = 0;
+        Future<void> retryWorker() async {
+          while (!_cancel) {
+            if (ri >= retry.length) return;
+            final t = retry[ri++];
+            if (!await fetchTile(t)) failedTiles.add(t);
+            if (_cancel) return;
+          }
+        }
+
+        await Future.wait([for (var i = 0; i < 2; i++) retryWorker()]);
+      }
     } finally {
       client.close(force: true);
     }
 
-    final okAll = !aborted && !_cancel;
-    progress.value = OfflineProgress(done, total, finished: okAll, failed: !okAll);
+    lastMissing = failedTiles.length;
+    final okAll = !aborted && !_cancel && failedTiles.isEmpty;
+    progress.value = OfflineProgress(done, total, finished: okAll, failed: !okAll, missing: lastMissing);
     // فقط اگر در این فاصله دانلود تازه‌ای شروع نشده باشد پیشرفت پاک شود (وگرنه پنجرهٔ دانلود جدید زود بسته می‌شد)
     Timer(const Duration(seconds: 2), () {
       final p = progress.value;
