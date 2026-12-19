@@ -12,6 +12,8 @@ import 'create_group_page.dart';
 import 'group_chat_page.dart';
 import 'group_ui.dart';
 import '../../live/live_hub_page.dart';
+import '../../live/live_api.dart';
+import '../../live/live_entry.dart';
 
 /// گروه‌های گردشگری: «گروه‌های من» + «جستجوی گروه‌های عمومی» + ساخت گروه.
 class GroupsHubPage extends StatefulWidget {
@@ -26,6 +28,7 @@ class _GroupsHubPageState extends State<GroupsHubPage> with SingleTickerProvider
   GroupMine? _mine;
   bool _loading = true;
   final Map<int, int> _seen = {};
+  final Map<int, LiveClassInfo> _liveByGroup = {}; // کلاس‌های زندهٔ گروه‌های من
   List<OfflineItem> _cachedGroups = const [];
 
   final TextEditingController _q = TextEditingController();
@@ -69,6 +72,7 @@ class _GroupsHubPageState extends State<GroupsHubPage> with SingleTickerProvider
         seen[g.id] = await GroupService.seenId(g.id);
       }
       unawaited(GroupPush.syncTopics(force: true));
+      unawaited(_loadLive());
       unawaited(OfflineCache.saveGroups(m.chats.where((g) => g.status != 'pending').map((g) => OfflineItem('${g.id}', g.name))));
     }
     if (!mounted) return;
@@ -141,6 +145,16 @@ class _GroupsHubPageState extends State<GroupsHubPage> with SingleTickerProvider
     if (mounted) _open(joined);
   }
 
+  Future<void> _loadLive() async {
+    final l = await LiveApi.mine();
+    if (!mounted) return;
+    setState(() {
+      _liveByGroup
+        ..clear()
+        ..addEntries(l.map((c) => MapEntry(c.groupId, c)));
+    });
+  }
+
   Widget _mineTab() {
     final m = _mine;
     if (_loading) return const Center(child: CircularProgressIndicator(color: gGold));
@@ -184,7 +198,21 @@ class _GroupsHubPageState extends State<GroupsHubPage> with SingleTickerProvider
                 return GroupTile(
                   group: g,
                   unread: !pending && g.lastId > (_seen[g.id] ?? 0),
-                  trailing: pending ? Text(GT.t('pending_wait'), style: const TextStyle(color: gMuted, fontSize: 11)) : null,
+                  trailing: pending
+                      ? Text(GT.t('pending_wait'), style: const TextStyle(color: gMuted, fontSize: 11))
+                      : (_liveByGroup[g.id] != null
+                          ? InkWell(
+                              onTap: () {
+                                final c = _liveByGroup[g.id]!;
+                                LiveEntry.openClass(c.id, c.title.isNotEmpty ? c.title : g.name);
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(10)),
+                                child: const Row(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.sensors, color: Colors.white, size: 14), SizedBox(width: 4), Text('زنده', style: TextStyle(color: Colors.white, fontSize: 11))]),
+                              ),
+                            )
+                          : null),
                   onTap: pending ? () => gToast(context, GT.t('pending_wait')) : () => _open(g),
                 );
               },
