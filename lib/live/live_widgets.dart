@@ -117,8 +117,26 @@ class _LiveChatOverlayState extends State<LiveChatOverlay> {
   Widget _bubble(LiveChatMsg m, int i, int n, DateTime now, int life) {
     final a = now.difference(m.at).inMilliseconds / life;
     final double timeFade = a < 0.7 ? 1.0 : (1 - (a - 0.7) / 0.3).clamp(0.0, 1.0).toDouble();
-    final posFade = 0.5 + 0.5 * ((i + 1) / n);
+    final posFade = 0.72 + 0.28 * ((i + 1) / n);
     final color = m.teacher ? const Color(0xFF4DD0E1) : _nameColor(m.from);
+    // پیام تازه از پایین وارد می‌شود و قبلی‌ها نرم به بالا می‌روند
+    return TweenAnimationBuilder<double>(
+      key: ObjectKey(m),
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, child) => ClipRect(
+        child: Align(
+          alignment: Alignment.bottomLeft,
+          heightFactor: v,
+          child: Opacity(opacity: v, child: Transform.translate(offset: Offset(0, (1 - v) * 22), child: child)),
+        ),
+      ),
+      child: _bubbleBody(m, color, timeFade, posFade),
+    );
+  }
+
+  Widget _bubbleBody(LiveChatMsg m, Color color, double timeFade, double posFade) {
     return Align(
       alignment: Alignment.centerLeft,
       child: AnimatedOpacity(
@@ -128,9 +146,10 @@ class _LiveChatOverlayState extends State<LiveChatOverlay> {
           margin: const EdgeInsets.only(top: 5),
           padding: const EdgeInsets.fromLTRB(10, 5, 6, 5),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.42),
+            color: const Color(0xFF0B1620).withValues(alpha: 0.82),
             borderRadius: BorderRadius.circular(16),
-            border: m.teacher ? Border.all(color: const Color(0xFF4DD0E1).withValues(alpha: 0.7), width: 1) : null,
+            border: Border.all(color: m.teacher ? const Color(0xFF4DD0E1).withValues(alpha: 0.85) : Colors.white24, width: 1),
+            boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 6)],
           ),
           child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             CircleAvatar(
@@ -141,8 +160,8 @@ class _LiveChatOverlayState extends State<LiveChatOverlay> {
             const SizedBox(width: 7),
             Flexible(
               child: Text.rich(TextSpan(children: [
-                TextSpan(text: '${m.from}  ', style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12)),
-                TextSpan(text: m.text, style: const TextStyle(color: Colors.white, fontSize: 13)),
+                TextSpan(text: '${m.from}  ', style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 13, shadows: const [Shadow(color: Colors.black, blurRadius: 3)])),
+                TextSpan(text: m.text, style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.35, shadows: [Shadow(color: Colors.black, blurRadius: 3)])),
               ])),
             ),
           ]),
