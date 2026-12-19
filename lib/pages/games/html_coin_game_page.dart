@@ -534,33 +534,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
       _c.runJavaScript('window.__tvPad&&window.__tvPad(1)');
       return;
     }
-    // ۲) آینه فقط کپی صفحهٔ گوشی است (صفحهٔ جدا ندارد): توضیح بده و راه شبکه را پیشنهاد کن
-    final net = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: gPanel,
-        title: Text(GameT.fa ? 'صفحهٔ جدا برای تلویزیون پیدا نشد' : 'No separate TV screen found', style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
-        content: Text(
-          GameT.fa
-              ? 'آینهٔ فعلی فقط کپی صفحهٔ گوشی است و اندروید تلویزیون را به‌عنوان صفحهٔ جدا نمی‌دهد؛ پس نمی‌شود روی تلویزیون بازی و روی گوشی دسته نشان داد.\n\nاگر تلویزیون و گوشی روی یک وای‌فای هستند، می‌توانید بازی را از راه مرورگر تلویزیون نمایش دهید.'
-              : 'The current mirror only copies the phone screen; Android does not expose the TV as a separate screen, so the game cannot be on the TV while the phone shows the pad.\n\nIf both are on the same Wi‑Fi you can show the game through the TV browser instead.',
-          style: const TextStyle(color: Colors.white, height: 1.7, fontSize: 13),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(GameT.fa ? 'لغو' : 'Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: Colors.black),
-            child: Text(GameT.fa ? 'از راه وای‌فای' : 'Via Wi‑Fi'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    if (net != true) {
-      _c.runJavaScript('window.__tvPad&&window.__tvPad(0)');
-      return;
-    }
+    // ۲) تلویزیون صفحهٔ جدا نمی‌دهد (آینه فقط کپی گوشی است): بدون پرسش اضافه، مستقیم از راه وای‌فای می‌رویم.
     // بدون ضبط صفحه و بدون Miracast: فریم‌های خود بازی مستقیم از سرور داخلی به مرورگر تلویزیون می‌رود.
     final go = await showModalBottomSheet<bool>(
       context: context,
