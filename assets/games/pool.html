@@ -86,6 +86,40 @@ input[type=text]{user-select:text;-webkit-user-select:text}
 .emq{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;justify-content:center}.emq button{padding:6px 10px;border-radius:14px;border:1.5px solid #4aa8ff66;background:#0a1d55;color:#fff;font:12px Tahoma}
 .emf{position:fixed;z-index:9;pointer-events:none;display:flex;flex-direction:column;align-items:center;width:130px;margin-left:-65px;animation:emp 2.6s ease forwards}.emf b{font-size:46px;line-height:1.1}.emf span{margin-top:2px;background:#fff;color:#123;border-radius:12px;padding:3px 9px;font:bold 12px Tahoma;white-space:nowrap}
 @keyframes emp{0%{opacity:0;transform:translateY(8px) scale(.4)}12%{opacity:1;transform:scale(1.15)}22%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+body.tvpad #hud,body.tvpad #bar,body.tvpad #pw,body.tvpad #sp,body.tvpad #tools,body.tvpad #zl,body.tvpad #msg,body.tvpad #emp,body.tvpad #err{display:none!important}
+#tvp{position:fixed;inset:0;z-index:6;display:none;overflow:hidden;touch-action:none;background:radial-gradient(90% 120% at 30% 110%,#0d4a2a 0,#0a1a3c 48%,#040814 100%);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);--sb:env(safe-area-inset-bottom);--st:env(safe-area-inset-top)}
+body.tvpad #tvp{display:block}
+#tvp:before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(45deg,#ffffff06 0 2px,transparent 2px 11px)}
+#tvt{position:absolute;left:50%;top:calc(6px + var(--st));transform:translateX(-50%);display:flex;gap:7px;z-index:3;white-space:nowrap;direction:rtl}
+.tvb{height:40px;padding:0 12px;border-radius:13px;background:#0e1d42d8;border:1.5px solid #78a5ff55;color:#fff;font:bold 13px Tahoma,system-ui;box-shadow:0 3px 10px #0008}
+.tvb:active,.tvb.on{background:#2a4aa8}.tvb.x{color:#ff9a9a}.tvb.q{color:var(--gold);border-color:#ffd23f77;min-width:108px}
+#tvSt{position:absolute;left:50%;top:calc(52px + var(--st));transform:translateX(-50%);max-width:92%;padding:5px 16px;border-radius:14px;background:#000a;border:1px solid #ffffff22;font:bold 14px Tahoma,system-ui;white-space:nowrap;z-index:2}
+#tvSt.me{color:#9bff9b;border-color:#6dff8a66}#tvSt.pl{color:var(--gold);border-color:#ffd23f88}
+#tvL{position:absolute;left:0;top:calc(92px + var(--st));bottom:0;width:48%;touch-action:none}
+#tvD{position:absolute;left:50%;top:46%;width:clamp(120px,46vh,190px);height:clamp(120px,46vh,190px);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#173a2a 0 30%,#0b1630 31%);border:3px solid #ffd23f99;box-shadow:0 0 0 7px #ffffff0d,inset 0 0 30px #0009,0 10px 30px #000b}
+#tvD:before{content:"";position:absolute;inset:-14px;border-radius:50%;background:repeating-conic-gradient(from -90deg,#ffffff50 0 .8deg,transparent .8deg 15deg);-webkit-mask:radial-gradient(circle,transparent 66%,#000 67%);mask:radial-gradient(circle,transparent 66%,#000 67%)}
+#tvD:after{content:"";position:absolute;left:50%;top:50%;width:22%;height:22%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#cfd6e6 60%,#8e98b0);box-shadow:0 3px 8px #000a}
+#tvNd{position:absolute;left:50%;top:50%;width:50%;height:0;transform-origin:0 0;z-index:1}
+#tvNd:before{content:"";position:absolute;left:12%;right:0;top:-2.5px;height:5px;border-radius:3px;background:linear-gradient(90deg,#fff0,#ffd23f 40%,#fff)}
+#tvNd:after{content:"";position:absolute;right:-9px;top:-9px;border-left:16px solid #fff;border-top:9px solid transparent;border-bottom:9px solid transparent}
+#tvDg{position:absolute;left:0;right:0;bottom:-34px;text-align:center;font:900 20px system-ui;color:var(--gold)}
+#tvLh{position:absolute;left:0;right:0;top:4px;text-align:center;font:12px Tahoma;opacity:.7}
+#tvFn{direction:ltr;position:absolute;left:calc(12px + var(--sl));width:calc(46% - 12px);bottom:calc(10px + var(--sb));display:flex;gap:8px;z-index:2}
+#tvFn button{flex:1;height:48px;border-radius:15px;background:linear-gradient(180deg,#22407c,#0e1d42);border:1.5px solid #78a5ff66;color:#fff;font:bold 18px Tahoma;box-shadow:0 4px 10px #0008;touch-action:none}
+#tvFn button.on{border-color:var(--gold);color:var(--gold)}#tvFn button:active{transform:scale(.95)}
+#tvHd{display:none}#tvHd.s{display:block}
+#tvSp{position:absolute;left:50%;bottom:calc(30px + var(--sb));width:clamp(84px,25vh,104px);height:clamp(84px,25vh,104px);margin-left:-3vw;border-radius:50%;border:3px solid #fffc;background:radial-gradient(circle at 35% 30%,#fff,#d8dde8 60%,#9aa3b8);box-shadow:0 5px 14px #000a;touch-action:none;z-index:2}
+#tvSp:before,#tvSp:after{content:'';position:absolute;background:#0003}#tvSp:before{left:50%;top:6px;bottom:6px;width:1px}#tvSp:after{top:50%;left:6px;right:6px;height:1px}
+#tvSd{position:absolute;width:15px;height:15px;border-radius:50%;background:#e22;border:2px solid #fff;left:50%;top:50%;transform:translate(-50%,-50%);box-shadow:0 1px 4px #0008}
+#tvSl{position:absolute;left:50%;bottom:calc(8px + var(--sb));margin-left:-3vw;transform:translateX(0);width:clamp(84px,25vh,104px);text-align:center;font:11px Tahoma;opacity:.75}
+#tvPw{position:absolute;right:calc(146px + var(--sr));top:calc(92px + var(--st));bottom:calc(12px + var(--sb));width:86px;border-radius:26px;background:linear-gradient(180deg,#0b1834,#14264f);border:2.5px solid #3f6bd0;overflow:hidden;touch-action:none;box-shadow:0 6px 16px #0009,inset 0 2px 8px #000a}
+#tvPw:after{content:'';position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(180deg,transparent 0 calc(10% - 1px),#ffffff22 calc(10% - 1px) 10%)}
+#tvPw i{position:absolute;left:0;right:0;top:0;height:0;background:linear-gradient(180deg,#2ecc4a,#ffd23f,#ff4d4d)}
+#tvPw span{position:absolute;inset:0;z-index:1;display:flex;align-items:center;justify-content:center;text-align:center;white-space:pre-line;line-height:1.5;font:bold 14px Tahoma;text-shadow:0 1px 3px #000,0 0 4px #000;pointer-events:none}
+#tvSh{position:absolute;right:calc(14px + var(--sr));bottom:calc(14px + var(--sb));width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#ffe58a,#d99a0a 70%,#8a5d00);border:3px solid #fff6c8;color:#2a1a00;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 8px 22px #000b,0 0 26px #ffd23f55,inset 0 2px 4px #fff8;touch-action:none}
+#tvSh b{font-size:38px;line-height:1}#tvSh span{font:900 17px Tahoma}
+#tvSh:active{transform:scale(.94);filter:brightness(1.15)}#tvSh.off{background:radial-gradient(circle at 35% 28%,#5a6070,#262a35);border-color:#ffffff30;color:#9aa;box-shadow:0 6px 14px #000a;filter:none}
+#tvTo{position:absolute;left:50%;bottom:calc(150px + var(--sb));transform:translateX(-50%);background:#b3151f;border:2px solid #ff9a9a;border-radius:14px;padding:7px 14px;font:bold 13px Tahoma;opacity:0;transition:opacity .2s;pointer-events:none;z-index:4;white-space:nowrap}
 </style></head><body>
 <style id="tvcss">
 #tvw{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(circle at 50% 42%,#1c3f9a 0,#0a1440 45%,#02040f 100%);direction:ltr;font-family:Tahoma,Arial,sans-serif;animation:tvin .45s ease-out}
@@ -121,10 +155,10 @@ function tvWin(title,sub){return new Promise(done=>{const old=document.getElemen
 <div id="hud"><div class="pc" id="p0"><i class="av">😎</i><div><div class="t"><b></b><em class="gt"></em></div><div class="bl"></div></div><div id="tmr"><i></i></div></div><div id="pot"><small>🪙</small><span></span></div><div class="pc" id="p1"><i class="av">🤖</i><div><div class="t"><b></b><em class="gt"></em></div><div class="bl"></div></div></div><button class="rb" id="mn" aria-label="تنظیمات"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div>
 <div id="msg"></div>
 <div id="pw" class="h"><i></i><span>قدرت</span></div>
-<div id="bar" dir="ltr"><button class="rb" id="fl" aria-label="چرخش ظریف چپ"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="rb" id="fr" aria-label="چرخش ظریف راست"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button class="rb" id="tr" aria-label="آموزش"><svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c3.5 3 8.5 3 12 0v-4.5M22 9v6"/></svg></button><button class="rb" id="zm" aria-label="زوم"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5"/></svg></button><button class="rb" id="rt" aria-label="چرخش صفحه"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="8" height="12" rx="2" transform="rotate(45 12 14)"/><path d="M4 9a9 9 0 0 1 14-5M18 1v4h-4"/></svg></button></div>
+<div id="bar" dir="ltr"><button class="rb" id="fl" aria-label="چرخش ظریف چپ"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button class="rb" id="fr" aria-label="چرخش ظریف راست"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><button class="rb" id="tr" aria-label="آموزش"><svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11.5V16c3.5 3 8.5 3 12 0v-4.5M22 9v6"/></svg></button><button class="rb" id="zm" aria-label="زوم"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21M10.5 8v5M8 10.5h5"/></svg></button><button class="rb" id="rt" aria-label="چرخش صفحه"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="8" height="12" rx="2" transform="rotate(45 12 14)"/><path d="M4 9a9 9 0 0 1 14-5M18 1v4h-4"/></svg></button><button class="rb" id="tvb" aria-label="نمایش روی تلویزیون"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="12.5" rx="2.2"/><path d="M8 21h8M12 17.5V21"/></svg></button></div>
 <div id="zl"></div><div id="sp"><b id="spd"></b></div>
 <div id="tools" dir="ltr"><button class="rb" id="v3" aria-label="دوربین سه‌بعدی">3D</button><button class="rb" id="ls" aria-label="آموزش متنی">📚</button><button class="rb" id="rpb" aria-label="تکرار ضربه">⏪</button><button class="rb" id="emb" aria-label="ایموجی و استیکر" onclick="emTog()">😀</button></div><div id="emp"></div><div id="err"></div>
-<div id="o"></div>
+<div id="tvp"></div><div id="o"></div>
 <script>
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
 const ld=k=>{try{return JSON.parse(localStorage.getItem(k)||'{}')}catch(e){return{}}};
@@ -145,7 +179,7 @@ const grp=n=>n==8?'8':n<8?'s':'t',bcol=n=>{if(SN()){const q=SNSETS[S.snb]||SNSET
 /* ---- Eco bridge ---- */
 const IN_APP=!!(window.Eco&&window.Eco.postMessage),pend={};let uid=1;
 window.__ecoRes=(id,ok,bal,ex)=>{const p=pend[id];if(p){delete pend[id];p({ok:!!ok,bal,ex})}};
-function eco(a,n,w){return new Promise(r=>{if(!IN_APP)return r(null);const id=a=='vib'||a=='orient'||a=='onres'||a=='online'?0:uid++;if(id)pend[id]=r;window.Eco.postMessage(JSON.stringify({id,a,n:n||0,w:w||'بیلیارد'}));if(id)setTimeout(()=>{if(pend[id]){delete pend[id];r(null)}},5000);else r(null)})}
+function eco(a,n,w){return new Promise(r=>{if(!IN_APP)return r(null);const id=a=='vib'||a=='orient'||a=='onres'||a=='online'||a=='tvpad'||a=='tvoff'?0:uid++;if(id)pend[id]=r;window.Eco.postMessage(JSON.stringify({id,a,n:n||0,w:w||'بیلیارد'}));if(id)setTimeout(()=>{if(pend[id]){delete pend[id];r(null)}},5000);else r(null)})}
 const earn=n=>IN_APP?eco('add',n).then(r=>{if(r)PR.coins=r.bal}):(PR.coins+=n,sv());
 const pay=(n,w)=>IN_APP?eco('spend',n,w).then(r=>{if(r)PR.coins=r.bal;return !!(r&&r.ok)}):Promise.resolve(PR.coins>=n?(PR.coins-=n,sv(),true):false);
 /* ---- audio ---- */
@@ -166,26 +200,27 @@ const snd={hit:v=>{const t=performance.now();if(t-hitT<22)return;hitT=t;const a=
  win:()=>{[523,659,784,1047,1319].forEach((f,i)=>tone(f,.5,'triangle',.28,i*.1));nz(1500,.5,'bandpass',.5,2,.3,2400);nz(900,.5,'bandpass',.35,2.2,.3);vib([60,40,100])},
  cheer:()=>{if(!AC||!S.cheer)return;nz(700,.6,'bandpass',.5,3.2,.05,1500);nz(1300,.5,'bandpass',.3,3,.2,2200);for(let i=0;i<46;i++){const d=.15+i*.055+Math.random()*.05;nz(1500+Math.random()*2600,1.6,'bandpass',.18+Math.random()*.14,.045,d)}[0,.35,.7].forEach((d,i)=>tone(2300+i*260,.28,'sine',.07,.4+d,2600+i*200));[392,523,659].forEach((f,i)=>tone(f,.9,'sawtooth',.05,.1+i*.05,f*1.01));vib([80,50,80,50,160])},
  lose:()=>[400,330,260].forEach((f,i)=>tone(f,.4,'sawtooth',.14,i*.18)),foul:()=>{tone(180,.3,'square',.15);vib(100)}};
+const TVX={on:false,pad:false,busy:false,t:0,c:null,x:null,hz:60,fps:60,fpsN:0,cnt:0,fa:0,ch:0,ema:0,up:0,si:null,mode:'auto',rw:1280,ql:.8,fine:false,tk:0};
 /* ---- layout / transform ---- */
 let RS_K='',SW,SH,DP,DPCAP=((navigator.deviceMemory||4)<=3?1.5:2),sc=1,cxs=0,cys=0,portrait=false,TC=null,PWV=false;
 const box=(el,o)=>{const st=$(el).style;['left','top','right','bottom','width','height'].forEach(k=>st[k]=o[k]==null?'':o[k]+'px')};
 /* چیدمان تطبیقی: از چند چیدمان، آن که بزرگ‌ترین میز را می‌دهد انتخاب می‌شود (۹:۱۶ تا ۲۱:۹، افقی و عمودی) */
-function layout(){const tw=W+2*M,th=H+2*M,fit=a=>portrait?Math.min(a.w/th,a.h/tw):Math.min(a.w/tw,a.h/th);
+function layout(){if(TVX.pad){portrait=false;PWV=true;const hh=Math.round(SH*.15);return{x:10,y:hh,w:SW-20,h:SH-hh-8}}const tw=W+2*M,th=H+2*M,fit=a=>portrait?Math.min(a.w/th,a.h/tw):Math.min(a.w/tw,a.h/th);
  const opts=portrait?[{k:'ps',a:{x:50,y:56,w:SW-54,h:SH-56-60}},{k:'pb',a:{x:3,y:56,w:SW-6,h:SH-56-108}}]:[{k:'ls',a:{x:60,y:4,w:SW-60-134,h:SH-8}},{k:'lt',a:{x:58,y:50,w:SW-116,h:SH-54}}];
  const o=fit(opts[0].a)>fit(opts[1].a)*1.01?opts[0]:opts[1],a=o.a,k=o.k,flip=!!S.side&&k!='pb';if(flip)a.x=SW-a.x-a.w;
  const side=(w,x)=>flip?{right:x,width:w}:{left:x,width:w},other=(w,x)=>flip?{left:x,width:w}:{right:x,width:w};
- $('rt').style.display=IN_APP?'':'none';$('hud').className=k=='ls'?'col':'';PWV=k!='pb';$('pw').className=PWV?'v':'h';
+ $('rt').style.display=$('tvb').style.display=IN_APP?'':'none';$('hud').className=k=='ls'?'col':'';PWV=k!='pb';$('pw').className=PWV?'v':'h';
  const bar=$('bar').style;bar.flexDirection='row';bar.flexWrap='nowrap';bar.justifyContent='center';
  if(k=='ps'||k=='pb'){box('hud',{left:6,right:6,top:5,height:46});const bb=k=='pb'?56:7;box('bar',{left:6,right:60,bottom:bb,height:46});box('sp',{right:8,bottom:bb+1});
   if(k=='pb')box('pw',{left:6,right:6,bottom:7,height:42});else{const h=Math.min(a.h-12,380);box('pw',Object.assign(side(40,5),{bottom:62,height:h}))}}
  else if(k=='ls'){box('hud',other(122,6));$('hud').style.top='6px';box('bar',Object.assign(other(122,6),{bottom:6}));bar.flexWrap='wrap';
-  const bs=SH<340?36:40;['fl','fr','tr','zm','rt'].forEach(i=>{$(i).style.width=bs+'px';$(i).style.height=bs-2+'px'});
+  const bs=SH<340?36:40;['fl','fr','tr','zm','rt','tvb'].forEach(i=>{$(i).style.width=bs+'px';$(i).style.height=bs-2+'px'});
   box('pw',Object.assign(side(42,8),{top:8,bottom:60}));box('sp',flip?{right:7,bottom:8}:{left:7,bottom:8})}
  else{box('hud',{left:Math.max(6,(SW-480)/2),right:Math.max(6,(SW-480)/2),top:4,height:44});box('bar',Object.assign(other(46,6),{bottom:6}));bar.flexDirection='column';
   box('pw',Object.assign(side(42,8),{top:8,bottom:60}));box('sp',flip?{right:7,bottom:8}:{left:7,bottom:8})}
- if(k!='ls'){const bs=k=='lt'?Math.min(44,(SH-60)/5-6):Math.min(46,(SW-66)/5-6);['fl','fr','tr','zm','rt'].forEach(i=>{$(i).style.width=bs+'px';$(i).style.height=Math.min(44,bs)+'px'})}
+ if(k!='ls'){const bs=k=='lt'?Math.min(44,(SH-60)/6-6):Math.min(46,(SW-66)/6-6);['fl','fr','tr','zm','rt','tvb'].forEach(i=>{$(i).style.width=bs+'px';$(i).style.height=Math.min(44,bs)+'px'})}
  box('tools',{left:a.x+6,top:a.y+6});box('zl',{left:a.x+6,top:a.y+48});return a}
-function rs(){RS_K=innerWidth+'|'+innerHeight;DP=Math.min(devicePixelRatio||1,DPCAP);SW=innerWidth;SH=innerHeight;if(TC){try{TC.width=TC.height=0}catch(e){}}cv.width=Math.round(SW*DP);cv.height=Math.round(SH*DP);g.setTransform(DP,0,0,DP,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';portrait=SH>SW*1.02;
+function rs(){RS_K=innerWidth+'|'+innerHeight;SW=innerWidth;SH=innerHeight;if(TVX.pad){if(SW/SH>16/9)SW=Math.round(SH*16/9);else SH=Math.round(SW*9/16)}DP=Math.min(devicePixelRatio||1,DPCAP);if(TVX.pad)DP=Math.min(DP,TVX.rw/SW);if(TC){try{TC.width=TC.height=0}catch(e){}}cv.width=Math.round(SW*DP);cv.height=Math.round(SH*DP);if(TVX.pad){cv.style.width=SW+'px';cv.style.height=SH+'px'}else{cv.style.width=cv.style.height=''}g.setTransform(DP,0,0,DP,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';portrait=SH>SW*1.02;
  const a=AV=layout(),tw=W+2*M,th=H+2*M;sc=portrait?Math.min(a.w/th,a.h/tw):Math.min(a.w/tw,a.h/th);cxs=a.x+a.w/2;cys=a.y+a.h/2;TC=null}
 let VZ=1,FX=W/2,FY=H/2,AV={};
 const s2w=(x,y)=>{const k=sc*VZ,dx=x-cxs,dy=y-cys;return portrait?[FX-dy/k,FY+dx/k]:[FX+dx/k,FY+dy/k]};
@@ -733,7 +768,81 @@ window.addEventListener('unhandledrejection',ev=>rep('promise',ev.reason));
 function dbgTap(){const n=performance.now();DBGN=n-DBGT<1500?DBGN+1:1;DBGT=n;if(DBGN>=7){DBGN=0;let on=!DBG();try{localStorage.setItem('plDbg',on?'1':'0')}catch(e){}errToast(on?'debug ON':'debug OFF',1)}}
 /* بررسی سلامت فیزیک: توپِ NaN یا بیرون از میز (مثلاً اشکال فک جیب‌ها) */
 function chk(){if(G.ph!='roll')return;for(const b of B){if(!b.on||b.sink)continue;if(!isFinite(b.x)||!isFinite(b.y)||b.x<-60||b.x>W+60||b.y<-60||b.y>H+60)rep('physics',new Error('ball '+b.n+' invalid/out of table'))}}
-let PF={n:0,s:0};(function loop(t){const dt=Math.min(.1,(t-last)/1000||0);last=t;let wh='frame';try{frame(dt);wh='draw';draw();chk();ERC=0}catch(e){rep(wh,e);if(++ERC==90)errToast('خطای بازی: اگر بازی گیر کرد، از منو خارج شوید و دوباره وارد شوید',1)}if(!paused&&dt>0){PF.n++;PF.s+=dt;if(PF.n>=90){if(PF.s/PF.n>.032&&DPCAP>1){DPCAP=DPCAP>1.5?1.5:1;rs();setPw(G.pw||0)}PF.n=0;PF.s=0}}requestAnimationFrame(loop)})(0);
+/* ================= نمایش روی تلویزیون: گوشی دسته می‌شود، میز (با کارت بازیکن‌ها) روی تلویزیون ================= */
+const TVLV=[[1280,.8],[1120,.74],[960,.68],[800,.6]];
+function tvLadder(){const M=TVX,F=Math.min(60,M.hz),F2=Math.min(30,M.hz);
+ if(M.mode=='f30')return[[0,F2],[1,F2],[2,F2]];if(M.mode=='f60')return[[0,F],[1,F],[2,F],[3,F]];return[[0,F],[1,F],[0,F2],[1,F2],[2,F2]]}
+function tvStep(i,force){const M=TVX,L=tvLadder();i=Math.max(0,Math.min(L.length-1,i));if(i==M.si&&!force)return;const o=M.rw;M.si=i;M.fps=L[i][1];M.rw=TVLV[L[i][0]][0];M.ql=TVLV[L[i][0]][1];M.ch=performance.now();M.ema=0;if(o!=M.rw&&M.pad){try{rs();setPw(G.pw||0)}catch(e){}}}
+function tvMode(m){TVX.mode=m;tvStep(0,true);tvLbl()}
+function tvLbl(){const e=$('tvQ');if(e)e.textContent='📺 '+({auto:'خودکار',f30:'۳۰ فریم',f60:'۶۰ فریم'})[TVX.mode]+' · '+fa(TVX.fpsN)}
+window.__tvHz=h=>{h=+h;if(!(h>=20))return;TVX.hz=Math.max(24,Math.min(144,Math.round(h)));if(TVX.pad)tvMode(TVX.mode)};
+function tvAdapt(n,iv){const M=TVX;if(n-M.ch<(M.up?3500:1200)||!M.ema)return;if(M.ema>iv*.85){M.up=0;tvStep(M.si+1)}else if(M.ema<iv*.3){M.up=1;tvStep(M.si-1)}}
+function tvHud(x,w,h){const k=w/SW;x.save();x.scale(k,k);x.textBaseline='middle';x.direction='rtl';
+ const R_=(X,Y,Wd,Ht,r)=>{x.beginPath();x.moveTo(X+r,Y);x.arcTo(X+Wd,Y,X+Wd,Y+Ht,r);x.arcTo(X+Wd,Y+Ht,X,Y+Ht,r);x.arcTo(X,Y+Ht,X,Y,r);x.arcTo(X,Y,X+Wd,Y,r);x.closePath()};
+ const cw=Math.min(310,SW*.37),ch=Math.round(SH*.125),cy=5;
+ [0,1].forEach(i=>{const el=$('p'+i);if(!el||el.style.display=='none')return;const X=i==0?SW-cw-8:8,on=el.classList.contains('on');
+  R_(X,cy,cw,ch,12);x.fillStyle='rgba(16,30,62,.9)';x.fill();x.lineWidth=2;x.strokeStyle=on?'#ffd23f':'rgba(120,165,255,.4)';x.stroke();
+  x.textAlign='center';x.font=Math.round(ch*.5)+'px Tahoma';x.fillStyle='#fff';x.fillText(el.querySelector('.av').textContent,X+cw-ch*.55,cy+ch/2);
+  const nm=el.querySelector('b').textContent,gt=el.querySelector('.gt').textContent;x.textAlign='right';x.font='bold '+Math.round(ch*.31)+'px Tahoma';x.fillStyle='#fff';x.fillText(nm,X+cw-ch*1.1,cy+ch*.3);
+  if(gt){x.textAlign='left';x.font='bold '+Math.round(ch*.22)+'px Tahoma';const tw=x.measureText(gt).width+12;R_(X+10,cy+ch*.12,tw,ch*.36,8);x.fillStyle=el.querySelector('.gt').className.includes('t')?'#fff':'#ffd23f';x.fill();x.fillStyle='#221a00';x.fillText(gt,X+16,cy+ch*.3)}
+  const dots=el.querySelectorAll('.bl i');let bx=X+cw-ch*1.1,by=cy+ch*.74,r=Math.max(4,ch*.115);
+  dots.forEach(d=>{const bg=d.style.background||'',m=bg.match(/(rgb\([^)]*\)|#[0-9a-f]{3,8})\s+23%/i)||bg.match(/(rgb\([^)]*\)|#[0-9a-f]{3,8})/i),c=m?m[1]:'#ccc';x.globalAlpha=d.className=='x'?.2:1;x.beginPath();x.arc(bx,by,r,0,7);x.fillStyle=c;x.fill();if(bg.includes('gradient')){x.save();x.beginPath();x.arc(bx,by,r,0,7);x.clip();x.fillStyle='#fff';x.fillRect(bx-r,by-r,2*r,r*.6);x.fillRect(bx-r,by+r*.4,2*r,r*.6);x.restore()}x.globalAlpha=1;bx-=r*2.5});
+  const cn=el.querySelector('.cn');if(cn){x.textAlign='right';x.font=Math.round(ch*.22)+'px Tahoma';x.fillStyle='#ffffffcc';x.fillText(cn.textContent,bx+r*.5,by)}});
+ const pt=$('pot');if(pt){x.textAlign='center';x.font='bold '+Math.round(ch*.34)+'px Tahoma';x.fillStyle='#ffd23f';x.fillText(pt.firstChild.textContent+' '+pt.querySelector('span').textContent,SW/2,cy+ch/2)}
+ const m=$('msg'),op=parseFloat(m.style.opacity)||0;if(op>.05&&m.textContent){x.globalAlpha=op;x.textAlign='center';x.font='900 '+Math.round(SH*.06)+'px Tahoma';x.lineWidth=5;x.strokeStyle='#000c';x.strokeText(m.textContent,SW/2,SH*.5);x.fillStyle=m.style.color||'#fff';x.fillText(m.textContent,SW/2,SH*.5);x.globalAlpha=1}
+ if($('o').className=='on'){x.fillStyle='rgba(3,8,24,.72)';x.fillRect(0,0,SW,SH);const hh=$('o').querySelector('h1');x.textAlign='center';x.fillStyle='#ffd23f';x.font='900 '+Math.round(SH*.09)+'px Tahoma';x.fillText(hh?hh.textContent:'⏸',SW/2,SH*.45);x.fillStyle='#fff';x.font='bold '+Math.round(SH*.04)+'px Tahoma';x.fillText('ادامه از روی گوشی',SW/2,SH*.57)}
+ x.textAlign='left';x.font='bold '+Math.round(SH*.03)+'px Tahoma';x.fillStyle='#ffffff55';x.direction='ltr';x.fillText('CYRUS TOURIST',10,SH-12);x.restore()}
+function tvCap(ts){const M=TVX;if(M.busy||!window.TvF)return;if(ts-M.t<1000/M.fps-5)return;M.t=ts;const w=cv.width,h=cv.height;if(!w||!h)return;const tw=Math.min(M.rw,w),th=Math.round(tw*h/w),t0=performance.now();
+ if(!M.c){M.c=document.createElement('canvas');M.x=M.c.getContext('2d',{alpha:false})}
+ if(M.c.width!=tw||M.c.height!=th){M.c.width=tw;M.c.height=th}
+ M.x.drawImage(cv,0,0,tw,th);try{tvHud(M.x,tw,th)}catch(e){}M.busy=true;
+ const fin=()=>{M.busy=false;const n=performance.now();M.ema=M.ema?M.ema*.75+(n-t0)*.25:n-t0;M.cnt++;if(n-M.fa>=1000){M.fpsN=Math.round(M.cnt*1000/(n-M.fa));M.cnt=0;M.fa=n;tvLbl()}tvAdapt(n,1000/M.fps)};
+ try{M.c.toBlob(b=>{if(!b){fin();return}const fr=new FileReader();fr.onload=()=>{try{const d=fr.result;TvF.postMessage(d.slice(d.indexOf(',')+1))}catch(e){}fin()};fr.onerror=fin;fr.readAsDataURL(b)},'image/jpeg',M.ql)}catch(e){fin()}}
+function tvTo(t){const e=$('tvTo');if(!e)return;e.textContent=t;e.style.opacity=1;clearTimeout(tvTo.t);tvTo.t=setTimeout(()=>e.style.opacity=0,1700)}
+function tvPlaceOk(){drag=2;dispatchEvent(new PointerEvent('pointerup',{pointerId:-7}));snd.good()}
+function tvBuild(){$('tvp').innerHTML=`<div id="tvt"><button class="tvb" id="tvMn">⏸ منو</button><button class="tvb" id="tvV3">🎥 دوربین</button><button class="tvb" id="tvZm">🔍 زوم</button><button class="tvb q" id="tvQ">📺</button><button class="tvb x" id="tvOf">✕ خروج از TV</button></div>
+<div id="tvSt"></div>
+<div id="tvL"><div id="tvLh">◀ برای چرخاندن هدف روی صفحه بکشید ▶</div><div id="tvD"><div id="tvNd"></div><b id="tvDg">۰°</b></div></div>
+<div id="tvFn"><button id="tvF1">◀</button><button id="tvPr">🎯 دقیق</button><button id="tvHd">🖐 توپ</button><button id="tvF2">▶</button></div>
+<div id="tvSp"><b id="tvSd"></b></div><div id="tvSl">چرخش توپ</div>
+<div id="tvPw"><i></i><span>قدرت</span></div>
+<div id="tvSh"><b>🎱</b><span>ضربه</span></div><div id="tvTo"></div>`;tvBind();tvLbl()}
+function tvBind(){
+ const tap=(id,fn)=>$(id).addEventListener('click',()=>{au();snd.clk();fn()});
+ tap('tvMn',()=>$('mn').click());tap('tvV3',()=>$('v3').click());tap('tvZm',()=>$('zm').click());tap('tvOf',()=>tvOff(false));
+ tap('tvQ',()=>{const o=['auto','f30','f60'];S.tvq=o[(o.indexOf(TVX.mode)+1)%3];sv();tvMode(S.tvq);tvTo(({auto:'خودکار: بیشترین کیفیت ممکن، هماهنگ با هرتز تلویزیون',f30:'۳۰ فریم با کیفیت بالا',f60:'۶۰ فریم روان'})[S.tvq])});
+ tap('tvPr',()=>{TVX.fine=!TVX.fine;$('tvPr').classList.toggle('on',TVX.fine);tvTo(TVX.fine?'حالت دقیق: چرخش هدف آهسته‌تر':'چرخش عادی')});
+ tap('tvHd',()=>{if(mine()&&G.ph=='aim'&&G.hand){G.ph='place';tvTo('توپ سفید را با کشیدن جابه‌جا کنید')}});
+ /* چرخش هدف: کشیدن افقی هرجای نیمهٔ چپ؛ در حالت «توپ در دست» همان‌جا توپ سفید جابه‌جا می‌شود */
+ const L=$('tvL');let pid=-1,lx=0,ly=0,acc=0;
+ L.addEventListener('pointerdown',ev=>{if(pid!=-1)return;ev.preventDefault();au();pid=ev.pointerId;try{L.setPointerCapture(pid)}catch(e){}lx=ev.clientX;ly=ev.clientY;acc=0});
+ L.addEventListener('pointermove',ev=>{if(ev.pointerId!=pid)return;const dx=ev.clientX-lx,dy=ev.clientY-ly;lx=ev.clientX;ly=ev.clientY;if(!mine())return;
+  if(G.ph=='place'){const k=sc*VZ;moveCue(B[0].x+dx*1.7/k,B[0].y+dy*1.7/k)}
+  else if(G.ph=='aim'){G.ang+=dx*(TVX.fine?.0016:.0075)*(VZ>1.2?.5:1);acc+=Math.abs(dx);if(acc>14){acc=0;snd.tick()}}});
+ const lu=ev=>{if(ev.pointerId==pid)pid=-1};['pointerup','pointercancel','lostpointercapture'].forEach(n=>L.addEventListener(n,lu));
+ /* دکمه‌های ظریف با تکرار هنگام نگه‌داشتن */
+ const rep_=(id,d)=>{const b=$(id);let t1=0,t2=0;const st=()=>{clearTimeout(t1);clearInterval(t2)};b.addEventListener('pointerdown',ev=>{ev.preventDefault();au();try{b.setPointerCapture(ev.pointerId)}catch(e){}fine(d*(TVX.fine?.4:1));t1=setTimeout(()=>{t2=setInterval(()=>fine(d*(TVX.fine?.4:1)*.6),70)},380)});['pointerup','pointercancel','lostpointercapture'].forEach(n=>b.addEventListener(n,st))};
+ rep_('tvF1',-.3);rep_('tvF2',.3);
+ /* چرخش توپ سفید */
+ const sp=$('tvSp');let son=0;const sf=ev=>{const r=sp.getBoundingClientRect(),rad=r.width/2*.78;let x=(ev.clientX-r.left-r.width/2)/rad,y=(ev.clientY-r.top-r.height/2)/rad;const m=Math.hypot(x,y);if(m>1){x/=m;y/=m}if(m<.16){x=0;y=0}setSp(x,-y)};
+ sp.addEventListener('pointerdown',ev=>{if(!mine()||G.ph!='aim')return;au();son=1;try{sp.setPointerCapture(ev.pointerId)}catch(e){}sf(ev);snd.tick()});
+ sp.addEventListener('pointermove',ev=>{if(son)sf(ev)});['pointerup','pointercancel'].forEach(n=>sp.addEventListener(n,()=>son=0));
+ /* قدرت: کشیدن به پایین = قوی‌تر (مثل بازی)؛ شلیک فقط با دکمهٔ «ضربه» */
+ const pw=$('tvPw');let pon=0;const pf=ev=>{const r=pw.getBoundingClientRect();G.pw=Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height));setPw(G.pw)};
+ pw.addEventListener('pointerdown',ev=>{if(!mine()||G.ph!='aim')return;au();pon=1;try{pw.setPointerCapture(ev.pointerId)}catch(e){}pf(ev)});
+ pw.addEventListener('pointermove',ev=>{if(pon)pf(ev)});['pointerup','pointercancel'].forEach(n=>pw.addEventListener(n,()=>pon=0));
+ $('tvSh').addEventListener('click',()=>{au();if(!mine()){tvTo('الان نوبت شما نیست');return}if(G.ph=='place'){tvPlaceOk();return}if(G.ph!='aim')return;if(G.pw>.05){snd.clk();shoot(G.pw,G.ang)}else tvTo('اول قدرت را بالا ببرید (نوار سمت راست)')})}
+function tvTick(){if(!TVX.pad)return;const ok=mine(),ph=G.ph,aim=ok&&ph=='aim',st=$('tvSt'),nd=$('tvNd');if(!st)return;
+ let tx='⚪ توپ‌ها در حرکت',cl_='';if(paused)tx='⏸ منو روی گوشی باز است';else if(ph=='over')tx='🏁 بازی تمام شد';else if(!isMe())tx=bot()?'🤖 نوبت ربات':'⏳ نوبت حریف';else if(ph=='place'){tx='✋ توپ سفید را بکشید و «تأیید» بزنید';cl_='pl'}else if(ph=='aim'){tx='🎯 هدف بگیرید، قدرت بدهید، ضربه بزنید'+(G.hand?' · توپ در دست':'');cl_='me'}
+ if(st.textContent!=tx)st.textContent=tx;st.className=cl_;
+ nd.style.transform='rotate('+G.ang+'rad)';let dg=Math.round(((G.ang*180/Math.PI)%360+360)%360);$('tvDg').textContent=fa(dg)+'°';
+ const pi=$('tvPw').firstChild,v=G.pw||0;pi.style.height=v*100+'%';$('tvPw').querySelector('span').textContent=v>0?'قدرت\n'+fa(Math.round(v*100))+'٪':'قدرت';
+ const sh=$('tvSh');sh.className=(ok&&(ph=='aim'||ph=='place'))?'':'off';const lb=ph=='place'?['✔','تأیید جا']:['🎱','ضربه'];if(sh.firstChild.textContent!=lb[0]){sh.firstChild.textContent=lb[0];sh.lastChild.textContent=lb[1]}
+ $('tvHd').className=(aim&&G.hand)?'s':'';const d=$('tvSd');if(d){d.style.left=50+SP.x*39+'%';d.style.top=50-SP.y*39+'%'}}
+function tvOff(local){TVX.on=false;TVX.pad=false;clearInterval(TVX.tk);document.body.classList.remove('tvpad');try{rs();setPw(G.pw||0)}catch(e){}if(IN_APP)eco('orient',S.ori||0);if(!local)eco('tvoff')}
+window.__tvPad=on=>{if(on){TVX.on=true;TVX.pad=true;TVX.fa=performance.now();TVX.si=null;TVX.fine=false;tvBuild();tvMode(['auto','f30','f60'].includes(S.tvq)?S.tvq:'auto');document.body.classList.add('tvpad');if(IN_APP)eco('orient',2);try{rs();setPw(G.pw||0)}catch(e){}clearInterval(TVX.tk);TVX.tk=setInterval(tvTick,90);tvTo('دسته آماده است؛ میز روی تلویزیون است')}else{tvOff(true);say('تلویزیون وصل نشد')}};
+$('tvb').onclick=()=>{au();snd.clk();if(!IN_APP){say('نمایش روی تلویزیون فقط داخل اپ');return}eco('tvpad')};
+let PF={n:0,s:0};(function loop(t){const dt=Math.min(.1,(t-last)/1000||0);last=t;let wh='frame';try{frame(dt);wh='draw';draw();chk();if(TVX.on)tvCap(t);ERC=0}catch(e){rep(wh,e);if(++ERC==90)errToast('خطای بازی: اگر بازی گیر کرد، از منو خارج شوید و دوباره وارد شوید',1)}if(!paused&&dt>0){PF.n++;PF.s+=dt;if(PF.n>=90){if(PF.s/PF.n>.032&&DPCAP>1){DPCAP=DPCAP>1.5?1.5:1;rs();setPw(G.pw||0)}PF.n=0;PF.s=0}}requestAnimationFrame(loop)})(0);
 if(IN_APP&&S.ori)eco('orient',S.ori);
 eco('bal').then(r=>{if(r)PR.coins=r.bal});mainMenu();
 </script></body></html>
