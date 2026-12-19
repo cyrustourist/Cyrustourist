@@ -55,6 +55,9 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
   void initState() {
     super.initState();
     _title.text = widget.groupName;
+    LiveSavePref.load().then((v) {
+      if (mounted) setState(() => _record = v);
+    });
     _loadCfg();
   }
 
@@ -275,7 +278,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('پایان کلاس؟'),
-        content: Text('${hub.recording ? 'کلاس برای همه بسته می‌شود و فیلم فشرده در گوشی شما ذخیره می‌شود.' : 'کلاس برای همه بسته می‌شود.'}${hub.coinHold > 0 ? '\nاگر شاگردی در کلاس حاضر شده باشد ${hub.coinHold} سکه کسر می‌شود، وگرنه به موجودی شما برمی‌گردد.' : ''}'),
+        content: Text('${hub.recording ? 'کلاس برای همه بسته می‌شود و فیلم کلاس خودکار در گوشی شما ذخیره می‌شود.' : 'کلاس برای همه بسته می‌شود.'}${hub.coinHold > 0 ? '\nاگر شاگردی در کلاس حاضر شده باشد ${hub.coinHold} سکه کسر می‌شود، وگرنه به موجودی شما برمی‌گردد.' : ''}'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('ادامهٔ کلاس')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('پایان')),
@@ -294,15 +297,21 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
       unawaited(showDialog<void>(
         context: context,
         barrierDismissible: false,
-        builder: (c) => const AlertDialog(
-          content: Row(children: [
-            SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3)),
-            SizedBox(width: 16),
-            Expanded(child: Text('در حال فشرده‌سازی و ذخیرهٔ فیلم کلاس...')),
-          ]),
+        builder: (c) => PopScope(
+          canPop: false,
+          child: const AlertDialog(
+            content: Column(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(height: 6),
+              LiveSavingIcon(size: 84),
+              SizedBox(height: 16),
+              Text('دارم فیلم کلاس را ذخیره می‌کنم...', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w800)),
+              SizedBox(height: 6),
+              Text('بدون فشرده‌سازی و بدون مصرف اینترنت؛ لطفاً صفحه را نبندید.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
+            ]),
+          ),
         ),
       ));
-      final r = await LiveSaver.compressAndSave(path, tier: hub.tier, name: 'class', audioKbps: hub.cfg.recAudioKbps);
+      final r = await LiveSaver.saveDirect(path, name: 'class');
       if (mounted) Navigator.of(context, rootNavigator: true).pop();
       if (r.ok) {
         msg = 'کلاس تمام شد. فیلم (${(r.sizeBytes / 1048576).toStringAsFixed(1)} مگابایت) در گالری، پوشهٔ Movies/Cyrustourist ذخیره شد.${r.note.isNotEmpty ? '\n${r.note}' : ''}';
@@ -382,9 +391,14 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _record && tier.video,
-            onChanged: tier.video ? (v) => setState(() => _record = v) : null,
-            title: const Text('ذخیرهٔ خودکار فیلم کلاس در گوشی من'),
-            subtitle: Text(tier.recH > 0 ? 'بعد از پایان با کیفیت ${tier.recH}p فشرده و در گالری ذخیره می‌شود؛ روی سرور ذخیره نمی‌شود.' : 'بعد از پایان فشرده و در گالری ذخیره می‌شود.'),
+            onChanged: tier.video
+                ? (v) {
+                    setState(() => _record = v);
+                    LiveSavePref.save(v);
+                  }
+                : null,
+            title: const Text('ذخیرهٔ فیلم کلاس در گوشی من'),
+            subtitle: Text(tier.video ? (_record ? 'روشن: با دکمهٔ پایان، فیلم با همان کیفیتِ کلاس (${tier.w}×${tier.h}) و بدون فشرده‌سازی در گالری، پوشهٔ Movies/Cyrustourist ذخیره می‌شود. روی سرور ذخیره نمی‌شود.' : 'خاموش: فیلمی روی گوشی ذخیره نمی‌شود.') : 'در حالت «فقط صدا و اسلاید» فیلمی وجود ندارد.'),
           ),
           if (_err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err, style: const TextStyle(color: Colors.red))),
           const SizedBox(height: 16),
