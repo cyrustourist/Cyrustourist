@@ -118,14 +118,18 @@ class LiveApi {
         ];
   }
 
-  /// تنظیمات از پنل (کیفیت‌ها، سقف، کلیدها). تا ۵ دقیقه نگه داشته می‌شود؛ اگر سرور جواب نداد تنظیم پیش‌فرض.
-  static Future<LiveConfig> config({bool fresh = false}) async {
-    if (!fresh && _cfg != null && DateTime.now().difference(_cfgAt) < const Duration(minutes: 5)) return _cfg!;
-    final j = await _call('GET', '/api/live/config');
+  /// تنظیمات از پنل (کیفیت‌ها، سقف، کلیدها). با groupId، کلید «روشن بودن» برای همان گروه حساب می‌شود
+  /// (حالت «فقط کلاس‌های انتخابی» در پنل). بدون groupId تا ۵ دقیقه نگه داشته می‌شود.
+  static Future<LiveConfig> config({bool fresh = false, int groupId = 0}) async {
+    if (groupId <= 0 && !fresh && _cfg != null && DateTime.now().difference(_cfgAt) < const Duration(minutes: 5)) return _cfg!;
+    final j = await _call('GET', '/api/live/config', query: groupId > 0 ? {'group_id': '$groupId'} : null);
     if (j != null && j['success'] == true) {
-      _cfg = LiveConfig.fromJson(j['config']);
-      _cfgAt = DateTime.now();
-      return _cfg!;
+      final c = LiveConfig.fromJson(j['config']);
+      if (groupId <= 0) {
+        _cfg = c;
+        _cfgAt = DateTime.now();
+      }
+      return c;
     }
     return _cfg ?? LiveConfig.fallback;
   }
