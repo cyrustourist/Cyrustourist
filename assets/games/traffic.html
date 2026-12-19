@@ -110,18 +110,38 @@ body.vil #pWh,body.vil #bSet,body.vil #gsel,body.vil #bExit,body.vil #wheel,body
 body:not(.cyr) #bRoof,body.port #bRoof,body.vil #bRoof,body.tvpad #bRoof{display:none!important}
 #bTv{left:calc(44px + env(safe-area-inset-left));bottom:calc(var(--wS,190px)*var(--wf,1) + 22px + env(safe-area-inset-bottom));border-color:#c8f000aa}
 body.port #bTv,body.vil #bTv,body.tvpad #bTv{display:none!important}
-#tvp{position:fixed;inset:0;z-index:12;display:none;flex-direction:column;align-items:center;gap:6px;background:radial-gradient(120% 120% at 50% 40%,#161b26,#05070d);padding:calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));touch-action:none;-webkit-user-select:none;user-select:none}
-body.tvpad.play #tvp{display:flex}
+#tvp{position:fixed;inset:0;z-index:12;display:none;background:radial-gradient(80% 110% at 22% 105%,#22350a 0,#0b1018 52%,#04060a 100%);touch-action:none;-webkit-user-select:none;user-select:none;overflow:hidden;--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right);--sb:env(safe-area-inset-bottom);--st:env(safe-area-inset-top);--ac:#c8f000;font-family:Vazirmatn,Tahoma,system-ui,sans-serif}
+#tvp:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,#ffffff07 0 2px,transparent 2px 10px);pointer-events:none}
+body.tvpad.play #tvp{display:block}
 body.tvpad .tc,body.tvpad .pd,body.tvpad #wheel,body.tvpad #gsel,body.tvpad .ar,body.tvpad #sh1,body.tvpad #sh2{display:none!important}
-#tvt{display:flex;gap:8px;flex:none}
-.tvb{height:38px;padding:0 14px;border-radius:12px;background:#0b0e18c8;border:1px solid #ffffff38;color:#fff;font:800 14px Vazirmatn,Tahoma,system-ui,sans-serif;touch-action:none}
-.tvb.on{background:#c8f00066}.tvb.x{color:#ff8a8a}
-#tvsvg{flex:1;min-height:0;width:100%;touch-action:none}
-#tvp .k rect,#tvp .k circle{fill:#1c212b;stroke:#000a;stroke-width:2}
-#tvp .k text{fill:#fff;font:800 19px system-ui,sans-serif;text-anchor:middle;pointer-events:none}
-#tvp .k text.s{font-size:13px;font-weight:700;fill:#c8f000}
-#tvp .k.fA circle{fill:#2e9e4a}#tvp .k.fB circle{fill:#d23a3a}#tvp .k.fX circle{fill:#2f6fd1}#tvp .k.fY circle{fill:#d8aa1c}
-#tvp .k.on rect,#tvp .k.on circle{fill:#fff}#tvp .k.on text{fill:#111}#tvp .k.on text.s{fill:#333}</style></head><body>
+#tvt{position:absolute;left:50%;top:calc(6px + var(--st));transform:translateX(-50%);display:flex;gap:8px;z-index:3;white-space:nowrap}
+.tvb{height:40px;padding:0 13px;border-radius:13px;background:#0e131dd0;border:1px solid #ffffff30;color:#fff;font:800 13px Vazirmatn,Tahoma,system-ui,sans-serif;touch-action:none;box-shadow:0 2px 10px #0008}
+.tvb.on,.tvb:active{background:#c8f00055}.tvb.x{color:#ff8a8a}.tvb.q{color:var(--ac);border-color:#c8f00066;min-width:104px}
+#tvL{position:absolute;left:0;top:calc(104px + var(--st));bottom:0;width:47%;touch-action:none}
+#tvR{position:absolute;left:50%;top:60%;width:var(--rs,150px);height:var(--rs,150px);--rs:clamp(118px,42vh,190px);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 50% 38%,#262e3b,#0b0f16 72%);border:3px solid #c8f00088;box-shadow:0 0 0 7px #ffffff0c,inset 0 0 34px #c8f00026,0 10px 34px #000b;transition:left .22s ease,top .22s ease,box-shadow .15s}
+#tvR.a{transition:box-shadow .15s;box-shadow:0 0 0 7px #c8f00022,inset 0 0 40px #c8f00040,0 0 40px #c8f00055,0 10px 34px #000b;border-color:var(--ac)}
+#tvR:before{content:"";position:absolute;inset:-15px;border-radius:50%;background:repeating-conic-gradient(from -90deg,#ffffff45 0 .8deg,transparent .8deg 12deg);-webkit-mask:radial-gradient(circle,transparent 66%,#000 67%);mask:radial-gradient(circle,transparent 66%,#000 67%);pointer-events:none}
+#tvR i{position:absolute;top:50%;transform:translateY(-50%);font:900 34px system-ui;color:#c8f00099;font-style:normal;pointer-events:none}
+#tvR i.l{left:7px}#tvR i.r{right:7px}
+#tvN{position:absolute;left:50%;top:50%;width:52%;height:52%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 36% 28%,#5a6270,#12161d 70%);border:2px solid #000;box-shadow:0 5px 14px #000c,inset 0 2px 3px #ffffff30;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#tvN svg{width:78%;height:78%}
+#tvG1,#tvG2{position:absolute;top:calc(54px + var(--st));width:92px;height:44px;border-radius:13px;background:linear-gradient(180deg,#232b38,#0f141d);border:1px solid #ffffff2e;color:#fff;font:800 13px Vazirmatn,Tahoma,system-ui,sans-serif;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px #0009;touch-action:none}
+#tvG2{left:calc(172px + var(--sl))}#tvG1{left:calc(270px + var(--sl))}
+#tvAc{position:absolute;right:calc(10px + var(--sr));top:calc(54px + var(--st));display:flex;gap:9px;align-items:center;direction:ltr}
+.tvc{width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:900 15px system-ui;color:#fff;border:2px solid #000a;box-shadow:0 4px 12px #000a,inset 0 2px 3px #ffffff40;touch-action:none}
+.tvc.hb{background:radial-gradient(circle at 35% 28%,#5b97ff,#1f58c4)}.tvc.hn{background:radial-gradient(circle at 35% 28%,#ff6a6a,#bd2b2b);font-size:22px}.tvc.cm{background:radial-gradient(circle at 35% 28%,#ffd24d,#c18a00);font-size:22px}
+.tvc.nt{width:104px;border-radius:26px;background:linear-gradient(180deg,#3fd067,#1b8a3c);font-size:22px;gap:6px}.tvc.nt small{font:800 12px Vazirmatn,system-ui}
+.tvc.on,.tvp-on{filter:brightness(1.35);transform:scale(.94)}
+#tvGas,#tvBrk{position:absolute;bottom:0;touch-action:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:calc(14px + var(--sb));box-shadow:0 -6px 24px #0009,inset 0 3px 4px #ffffff40;border:2px solid #000a;border-bottom:0}
+#tvGas{right:0;width:calc(27vw + var(--sr));height:calc(100% - 118px - var(--st));border-radius:42px 0 0 0;background:repeating-linear-gradient(180deg,transparent 0 16px,#00000022 16px 20px),linear-gradient(180deg,#e4ff3b,#b6e600 55%,#7ea000);color:#1b2600}
+#tvBrk{right:calc(27vw + var(--sr) + 10px);width:19vw;height:54%;border-radius:34px 34px 0 0;background:repeating-linear-gradient(180deg,transparent 0 14px,#00000030 14px 18px),linear-gradient(180deg,#ff6a5c,#d12e2e 60%,#8d1616);color:#fff}
+#tvGas b,#tvBrk b{font:900 32px system-ui;line-height:1}
+#tvGas span,#tvBrk span{font:800 16px Vazirmatn,Tahoma,system-ui,sans-serif;opacity:.85}
+#tvGas.on,#tvBrk.on{filter:brightness(1.22);box-shadow:0 0 40px #c8f00066,inset 0 0 30px #fff5}
+#tvBrk.on{box-shadow:0 0 40px #ff3b3b77,inset 0 0 30px #fff5}
+#tvGe{position:absolute;left:calc(50% - 6vw);bottom:calc(14px + var(--sb));width:12vw;min-width:86px;text-align:center;color:#fff;font:800 12px Vazirmatn,system-ui;opacity:.9;pointer-events:none;direction:rtl}
+#tvGe b{display:block;font:900 56px/1 system-ui;color:var(--ac);text-shadow:0 0 22px #c8f00088}
+</style></head><body>
 <canvas id="gl"></canvas><canvas id="hud"></canvas>
 <div id="ldg" style="position:fixed;inset:0;z-index:300;display:none;align-items:center;justify-content:center;background:#05070dcc;color:#f1d77a;font:800 18px system-ui">…</div><div id="cd"></div><div id="toast"></div>
 <div class="tc tb" id="bBack" style="left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top))"></div>
@@ -1389,7 +1409,7 @@ c.addEventListener('pointermove',e=>{if(!SH.on||!pts.has(e.pointerId))return;con
 const up=e=>{pts.delete(e.pointerId)};c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
 c.addEventListener('wheel',e=>{if(SH.on){SH.zm=cl(SH.zm*(1+e.deltaY*.001),.55,1.35);SH.t=3;e.preventDefault()}},{passive:false})})();
 function wheelS(){return H>W*1.05?mn(.5*W,230):mn(.38*H,190)}
-function resize(){W=innerWidth;H=innerHeight;document.body.classList.toggle('port',H>W*1.05);document.documentElement.style.setProperty('--wS',wheelS()+'px');DPR=TVM?Math.min(1.5,1920/W,devicePixelRatio||1):[1,Math.min(1.5,devicePixelRatio||1),Math.min(2,devicePixelRatio||1)][SV.gfx];cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);hud.width=Math.round(W*DPR);hud.height=Math.round(H*DPR)}
+function resize(){W=innerWidth;H=innerHeight;document.body.classList.toggle('port',H>W*1.05);document.documentElement.style.setProperty('--wS',wheelS()+'px');DPR=TVM?Math.min(1.5,1920/W,devicePixelRatio||1):[1,Math.min(1.5,devicePixelRatio||1),Math.min(2,devicePixelRatio||1)][SV.gfx];if(TVX.pad)DPR=Math.min(DPR,TVX.rw/W);cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);hud.width=Math.round(W*DPR);hud.height=Math.round(H*DPR)}
 addEventListener('resize',resize);
 const SHENV={sun:[.4,.85,.5],sunC:[1.05,1.02,1],amb:[.5,.52,.6],gnd:[.16,.17,.22],fog:[.02,.022,.03],top:[.008,.009,.014],hor:[.04,.045,.06],fogN:60,fogF:300,night:0,wet:.6};
 const SH={on:0,az:.62,el:.2,zm:1,t:0};let SHFLOOR=null;
@@ -1597,7 +1617,7 @@ brk:'<svg viewBox="0 0 24 24" style="width:40px;height:40px"><path d="M4 18 9 6h
 const GMS=['P','R','N','D','S','L'];
 function markGear(){const e=$('#gsel');if(!e)return;const g=G&&G.pl?G.pl.gm:'D';e.querySelectorAll('b').forEach(b=>b.classList.toggle('on',b.dataset.g==g))}
 function setGear(g){if(!G||!G.pl||G.paused)return;const p=G.pl;if((g=='P'||g=='R')&&Math.abs(p.vf)>3){toast(t('stopfirst'));SFX.err();return}if(p.gm!=g){p.gm=g;SFX.sh();vibr(1)}markGear()}
-const TVX={on:false,pad:false,busy:false,t:0,c:null,x:null};let BOOTED=0;
+const TVX={on:false,pad:false,busy:false,t:0,c:null,x:null,hz:60,fps:60,fpsN:0,cnt:0,fa:0,ch:0,ema:0,up:0,si:null,mode:'auto',rw:1280,ql:.8};let BOOTED=0;
 const CTLM=()=>TVX.pad&&SV.ctl!='tilt'?'wheel':SV.ctl=='arrows'||(SV.ctl=='wheel'&&((SV.wst|0)==6||(SV.wst|0)==7))?'arrows':SV.ctl;
 function applyUI(){document.body.classList.toggle('arrows',CTLM()=='arrows');document.body.classList.toggle('cres1',(SV.wst|0)==6&&SV.ctl=='wheel');document.body.classList.toggle('cres2',(SV.wst|0)==7&&SV.ctl=='wheel');document.documentElement.style.setProperty('--wf',SV.wsz||1);document.body.classList.remove('pst0','pst1','pst2');document.body.classList.add('pst'+(SV.pst||0))}
 function openQuick(){if(!G||(G.paused&&S.classList.contains('on')))return;G.paused=true;hornOff();if(AC){engSnd(E1,.1,0,4,0,0);engSnd(E2,.1,0,4,0,0);[SK,WN,RN,WH].forEach(n=>n.g.gain.value=0)}BACK=uiResume;uiQuick2()}
@@ -1851,41 +1871,53 @@ window.__tvConn=n=>{if(!NET)return;NET.tvn=n;uiNetLobby(true)};
 window.__back=()=>{const q=$('#exq');if(q){q.remove();EXC=false;return}const gf=$('#gft');if(gf){gf.remove();return}if(G&&!G.paused&&!G.done){uiPause();return}if(S.classList.contains('on')&&BACK){BACK();return}if(!G)exitGame()};
 window.__setLang=l=>{if(!LN.includes(l))return;LANG=l;document.documentElement.dir=(l=='fa'||l=='ar')?'rtl':'ltr';document.documentElement.lang=l;ctlIcons();if(!G&&CUR)CUR()};
 /* ---------- TV gamepad: گوشی دسته می‌شود و تصویر خودِ بازی (بدون دسته) به تلویزیون می‌رود ---------- */
-const TVS={cx:185,cy:160,r:58};
-function tvCap(ts){if(TVX.busy||ts-TVX.t<50||!window.TvF)return;TVX.t=ts;const w=cv.width,h=cv.height;if(!w||!h)return;const tw=mn(960,w),th=Math.round(tw*h/w);
-if(!TVX.c){TVX.c=document.createElement('canvas');TVX.x=TVX.c.getContext('2d',{alpha:false})}
-if(TVX.c.width!=tw||TVX.c.height!=th){TVX.c.width=tw;TVX.c.height=th}
-TVX.x.drawImage(cv,0,0,tw,th);TVX.x.drawImage(hud,0,0,tw,th);TVX.busy=true;
-try{TVX.c.toBlob(b=>{if(!b){TVX.busy=false;return}const fr=new FileReader();fr.onload=()=>{try{const d=fr.result;TvF.postMessage(d.slice(d.indexOf(',')+1))}catch(e){}TVX.busy=false};fr.onerror=()=>{TVX.busy=false};fr.readAsDataURL(b)},'image/jpeg',.58)}catch(e){TVX.busy=false}}
-function tvBuild(){const f=F2g,k=(id,cls,inner)=>`<g class="k ${cls||''}" id="${id}">${inner}</g>`,tr=(id,x,l,s)=>k(id,'',`<rect x="${x}" y="2" width="150" height="56" rx="16"/><text x="${x+75}" y="30">${l}</text><text class="s" x="${x+75}" y="49">${s}</text>`),bp=(id,x,l)=>k(id,'',`<rect x="${x}" y="62" width="120" height="26" rx="10"/><text x="${x+60}" y="82" style="font-size:14px">${l}</text>`),fc=(id,c,x,y,l)=>k(id,'f'+c,`<circle cx="${x}" cy="${y}" r="25"/><text x="${x}" y="${y+7}">${l}</text>`),dp=(id,x,y,w,h,l)=>k(id,'',`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/><text x="${x+w/2}" y="${y+h/2+6}" style="font-size:15px">${l}</text>`);
-$('#tvp').innerHTML=`<div id="tvt"><button class="tvb" id="tvPs">⏸ ${f('مکث / ادامه','Pause')}</button><button class="tvb" id="tvGr">🔧 ${f('گاراژ','Garage')}</button><button class="tvb" id="tvSt">⚙️ ${f('تنظیمات','Settings')}</button><button class="tvb x" id="tvOf">✕ ${f('خروج از TV','Exit TV')}</button></div>
-<svg id="tvsvg" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="tvg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9ff2a"/><stop offset=".6" stop-color="#b8e800"/><stop offset="1" stop-color="#eef7c8"/></linearGradient><radialGradient id="tvk" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#4d535d"/><stop offset="1" stop-color="#0b0d11"/></radialGradient></defs>
-<path d="M150 88C112 88 76 116 56 205C40 275 30 352 64 374C98 392 132 334 166 292C186 268 212 262 236 262L404 262C428 262 454 268 474 292C508 334 542 392 576 374C610 352 600 275 584 205C564 116 528 88 490 88Z" fill="url(#tvg)" stroke="#6d8300" stroke-width="3"/>
-<circle cx="185" cy="160" r="58" fill="#15181e" stroke="#000" stroke-width="3"/><circle id="tvZ" cx="185" cy="160" r="80" fill="#000" fill-opacity=".001"/><g id="tvK"><circle cx="185" cy="160" r="38" fill="url(#tvk)" stroke="#000" stroke-width="2"/><circle cx="185" cy="160" r="26" fill="none" stroke="#ffffff22" stroke-width="2"/></g>
-<circle cx="395" cy="236" r="38" fill="#15181e" stroke="#000" stroke-width="3"/><circle cx="395" cy="236" r="28" fill="url(#tvk)"/>
-<circle cx="320" cy="112" r="22" fill="#f4fbd6" stroke="#6d8300" stroke-width="2"/><text x="320" y="119" text-anchor="middle" style="font:900 17px system-ui;fill:#6d8300">TV</text>
-${tr('tvLT',70,'LT',f('ترمز','Brake'))}${tr('tvRT',420,'RT',f('گاز','Gas'))}${bp('tvLB',90,'▼ '+f('دنده','Gear'))}${bp('tvRB',430,'▲ '+f('دنده','Gear'))}
-${k('tvVw','',`<circle cx="278" cy="150" r="14"/><text x="278" y="156" style="font-size:14px">⏸</text>`)}${k('tvMn','',`<circle cx="362" cy="150" r="14"/><text x="362" y="156" style="font-size:14px">⚙</text>`)}
-${dp('tvDU',247,198,30,34,'▲')}${dp('tvDD',247,232,30,34,'▼')}${dp('tvDL',228,217,34,30,'◀')}${dp('tvDR',262,217,34,30,'▶')}
-${fc('tvY','Y',470,112,'📷')}${fc('tvX','X',428,160,MOTO?'WH':'HB')}${fc('tvB','B',512,160,'📣')}${fc('tvA','A',470,208,'⚡')}</svg>`;tvBind()}
+/* سرعت تصویر روی تلویزیون: «خودکار» بر اساس هرتز تلویزیون و توان واقعی گوشی بین کیفیت و فریم‌ریت تعادل می‌گیرد.
+   پلهٔ هر حالت = [شمارهٔ کیفیت, فریم‌بر‌ثانیه]؛ اگر ارسال کند شد یک پله پایین، اگر سبک بود یک پله بالا. */
+const TVLV=[[1280,.8],[1120,.74],[960,.68],[800,.6]];
+function tvLadder(){const M=TVX,F=mn(60,M.hz),F2=mn(30,M.hz);
+if(M.mode=='f30')return{l:[[0,F2],[1,F2],[2,F2]],s:0};
+if(M.mode=='f60')return{l:[[0,F],[1,F],[2,F],[3,F]],s:0};
+return{l:[[0,F],[1,F],[0,F2],[1,F2],[2,F2]],s:0}}
+function tvStep(i,force){const M=TVX,L=tvLadder();M.lad=L.l;i=cl(i,0,L.l.length-1);if(i==M.si&&!force)return;const o=M.rw;M.si=i;M.fps=L.l[i][1];M.rw=TVLV[L.l[i][0]][0];M.ql=TVLV[L.l[i][0]][1];M.ch=performance.now();M.ema=0;if(o!=M.rw){try{resize()}catch(e){}}}
+function tvMode(m,keep){const M=TVX;M.mode=m;const L=tvLadder();tvStep(keep&&M.si!=null?M.si:L.s,true);tvLbl()}
+function tvLbl(){const e=$('#tvQ');if(!e)return;const M=TVX,nm={auto:F2g('خودکار','Auto'),f30:'30fps',f60:'60fps'}[M.mode];e.textContent='📺 '+nm+' · '+M.fpsN+' fps'}
+window.__tvHz=h=>{h=+h;if(!(h>=20))return;TVX.hz=cl(Math.round(h),24,144);if(TVX.pad)tvMode(TVX.mode)};
+function tvAdapt(n,iv){const M=TVX;if(n-M.ch<(M.up?3500:1200)||!M.ema)return;if(M.ema>iv*.85){M.up=0;tvStep(M.si+1)}else if(M.ema<iv*.3){M.up=1;tvStep(M.si-1)}}
+function tvCap(ts){const M=TVX;if(M.busy||!window.TvF)return;if(ts-M.t<1000/M.fps-5)return;M.t=ts;const w=cv.width,h=cv.height;if(!w||!h)return;const tw=mn(M.rw,w),th=Math.round(tw*h/w),t0=performance.now();
+if(!M.c){M.c=document.createElement('canvas');M.x=M.c.getContext('2d',{alpha:false})}
+if(M.c.width!=tw||M.c.height!=th){M.c.width=tw;M.c.height=th}
+M.x.drawImage(cv,0,0,tw,th);M.x.drawImage(hud,0,0,tw,th);M.busy=true;
+const fin=()=>{M.busy=false;const n=performance.now();M.ema=M.ema?M.ema*.75+(n-t0)*.25:n-t0;M.cnt++;if(n-M.fa>=1000){M.fpsN=Math.round(M.cnt*1000/(n-M.fa));M.cnt=0;M.fa=n;tvLbl();const g=$('#tvGe b');if(g&&G&&G.pl)g.textContent=G.pl.gear||'N'}tvAdapt(n,1000/M.fps)};
+try{M.c.toBlob(b=>{if(!b){fin();return}const fr=new FileReader();fr.onload=()=>{try{const d=fr.result;TvF.postMessage(d.slice(d.indexOf(',')+1))}catch(e){}fin()};fr.onerror=fin;fr.readAsDataURL(b)},'image/jpeg',M.ql)}catch(e){fin()}}
+/* دستهٔ جدید: فرمان شناور سمت چپ (هر جای نیمهٔ چپ لمس کنید، همان‌جا فرمان می‌شود)، گاز و ترمز گوشهٔ پایین راست */
+function tvBuild(){const f=F2g;
+$('#tvp').innerHTML=`<div id="tvt"><button class="tvb" id="tvPs">⏸ ${f('مکث / ادامه','Pause')}</button><button class="tvb" id="tvGr">🔧 ${f('گاراژ','Garage')}</button><button class="tvb" id="tvSt">⚙️ ${f('تنظیمات','Settings')}</button><button class="tvb q" id="tvQ">📺</button><button class="tvb x" id="tvOf">✕ ${f('خروج از TV','Exit TV')}</button></div>
+<div id="tvG2">▼ ${f('دنده','Gear')}</div><div id="tvG1">▲ ${f('دنده','Gear')}</div>
+<div id="tvAc"><div class="tvc nt" id="tvA">⚡<small>NITRO</small></div><div class="tvc hn" id="tvB">📣</div><div class="tvc hb" id="tvX">${MOTO?'WH':'HB'}</div><div class="tvc cm" id="tvY">📷</div></div>
+<div id="tvL"><div id="tvR"><i class="l">‹</i><i class="r">›</i><div id="tvN"><svg viewBox="0 0 100 100" id="tvW"><circle cx="50" cy="50" r="40" fill="none" stroke="#c8f000" stroke-width="9"/><circle cx="50" cy="50" r="9" fill="#c8f000"/><path d="M50 50V90M50 50L14 36M50 50L86 36" stroke="#c8f000" stroke-width="8" stroke-linecap="round"/></svg></div></div></div>
+<div id="tvBrk"><b>◀◀</b><span>${f('ترمز','Brake')} · LT</span></div><div id="tvGas"><b>▲▲</b><span>${f('گاز','Gas')} · RT</span></div>
+<div id="tvGe">${f('دنده','Gear')}<b>1</b></div>`;tvBind();tvLbl()}
 function tvBind(){
-bind('#tvRT',()=>inp.gas=1,()=>inp.gas=0);bind('#tvLT',()=>inp.brk=1,()=>inp.brk=0);bind('#tvA',()=>inp.nit=1,()=>inp.nit=0);bind('#tvB',()=>hornOn(SV.horn),()=>hornOff());
-bind('#tvX',()=>{if(MOTO)inp.wh=1;else inp.hb=1},()=>{inp.wh=0;inp.hb=0});
-bind('#tvY',()=>{SV.cam=(SV.cam+1)%4;save();SFX.clk();if(G)msgT(t('cam'+SV.cam),'#fff',1.2)});
+const vb=()=>{try{navigator.vibrate&&navigator.vibrate(9)}catch(e){}},bd=(id,on,off)=>bind(id,()=>{vb();on()},off);
+bd('#tvGas',()=>inp.gas=1,()=>inp.gas=0);bd('#tvBrk',()=>inp.brk=1,()=>inp.brk=0);bd('#tvA',()=>inp.nit=1,()=>inp.nit=0);bd('#tvB',()=>hornOn(SV.horn),()=>hornOff());
+bd('#tvX',()=>{if(MOTO)inp.wh=1;else inp.hb=1},()=>{inp.wh=0;inp.hb=0});
+bd('#tvY',()=>{SV.cam=(SV.cam+1)%4;save();SFX.clk();if(G)msgT(t('cam'+SV.cam),'#fff',1.2)});
 const up=()=>{if(G&&G.pl.gear<6){G.pl.gear++;G.pl.shT=.2;SFX.sh()}},dn=()=>{if(G&&G.pl.gear>1){G.pl.gear--;G.pl.shT=.15;SFX.sh()}};
-bind('#tvRB',up);bind('#tvLB',dn);bind('#tvDU',up);bind('#tvDD',dn);
-bind('#tvDL',()=>keys.ArrowLeft=1,()=>keys.ArrowLeft=0);bind('#tvDR',()=>keys.ArrowRight=1,()=>keys.ArrowRight=0);
-bind('#tvVw',()=>{SFX.clk();uiPause()});bind('#tvMn',()=>{SFX.clk();tvSet()});
+bd('#tvG1',up);bd('#tvG2',dn);
 const cb=(id,fn)=>$(id).addEventListener('click',()=>{SFX.clk();fn()});
 cb('#tvPs',()=>uiPause());cb('#tvGr',()=>openQuick());cb('#tvSt',tvSet);cb('#tvOf',()=>tvOff(false));
-const z=$('#tvZ'),kn=$('#tvK'),sv=$('#tvsvg');let pid=-1;
-const mv=ev=>{const m=sv.getScreenCTM();if(!m)return;const pt=sv.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const p=pt.matrixTransform(m.inverse());let dx=cl((p.x-TVS.cx)/TVS.r,-1,1),dy=cl((p.y-TVS.cy)/TVS.r,-1,1);kn.setAttribute('transform','translate('+(dx*TVS.r*.55).toFixed(1)+' '+(dy*TVS.r*.55).toFixed(1)+')');if(ab(dx)<.06)dx=0;wheelHeld=true;wT=cl(dx*W_MAX,-W_MAX,W_MAX)};
-z.addEventListener('pointerdown',ev=>{ev.preventDefault();au();pid=ev.pointerId;try{z.setPointerCapture(pid)}catch(x){}mv(ev)});
+cb('#tvQ',()=>{const o=['auto','f30','f60'];SV.tvq=o[(o.indexOf(TVX.mode)+1)%3];save();tvMode(SV.tvq);toast(F2g('تصویر: ','Picture: ')+({auto:F2g('خودکار، بیشترین کیفیت ممکن','Auto, best quality possible'),f30:F2g('۳۰ فریم با کیفیت بالا','30 fps, high quality'),f60:F2g('۶۰ فریم روان','60 fps smooth')})[SV.tvq])});
+/* فرمان شناور */
+const z=$('#tvL'),ring=$('#tvR'),kn=$('#tvN'),wi=$('#tvW');let pid=-1,ax=0;
+const geo=()=>{const r=ring.offsetWidth;return{tr:r*.3,kr:r*.2}};
+const put=d=>{const g=geo(),n=cl(d/g.tr,-1,1);kn.style.transform='translate(calc(-50% + '+(n*g.kr).toFixed(1)+'px),-50%)';wi.style.transform='rotate('+(n*75).toFixed(0)+'deg)';let v=ab(n)<.05?0:sgn(n)*(ab(n)-.05)/.95;wheelHeld=true;wT=cl(v*W_MAX,-W_MAX,W_MAX)};
+const mv=ev=>{const r=z.getBoundingClientRect(),g=geo(),x=ev.clientX-r.left;let d=x-ax;const lim=g.tr*1.4;if(d>lim){ax=x-lim;d=lim}else if(d<-lim){ax=x+lim;d=-lim}ring.style.left=ax+'px';put(d)};
+z.addEventListener('pointerdown',ev=>{if(pid!=-1)return;ev.preventDefault();au();pid=ev.pointerId;try{z.setPointerCapture(pid)}catch(x){}const r=z.getBoundingClientRect(),h=ring.offsetWidth/2+6;ax=cl(ev.clientX-r.left,h,r.width-h);ring.classList.add('a');ring.style.left=ax+'px';ring.style.top=cl(ev.clientY-r.top,h,r.height-h)+'px';mv(ev)});
 z.addEventListener('pointermove',ev=>{if(ev.pointerId==pid)mv(ev)});
-const rl=ev=>{if(ev.pointerId!=pid)return;pid=-1;wheelHeld=false;kn.removeAttribute('transform')};['pointerup','pointercancel','lostpointercapture'].forEach(n=>z.addEventListener(n,rl))}
+const rl=ev=>{if(ev.pointerId!=pid)return;pid=-1;wheelHeld=false;ring.classList.remove('a');ring.style.left=ring.style.top='';kn.style.transform='';wi.style.transform=''};['pointerup','pointercancel','lostpointercapture'].forEach(n=>z.addEventListener(n,rl))}
 function tvSet(){uiPause();ACT.setp()}
-function tvOff(local){TVX.on=false;TVX.pad=false;document.body.classList.remove('tvpad');inp.gas=inp.brk=inp.nit=inp.hb=inp.wh=0;keys={};wheelHeld=false;applyUI();if(!local)msg({id:0,a:'tvoff'})}
-window.__tvPad=on=>{try{if(G&&G.paused)uiResume()}catch(e){}if(on){TVX.on=true;TVX.pad=true;tvBuild();document.body.classList.add('tvpad');applyUI();toast(F2g('روی تصویر دسته لمس کنید','Touch the gamepad'))}else{tvOff(true);toast(F2g('تلویزیون وصل نشد','TV not connected'))}};
+function tvOff(local){TVX.on=false;TVX.pad=false;document.body.classList.remove('tvpad');inp.gas=inp.brk=inp.nit=inp.hb=inp.wh=0;keys={};wheelHeld=false;applyUI();try{resize()}catch(e){}if(!local)msg({id:0,a:'tvoff'})}
+window.__tvPad=on=>{try{if(G&&G.paused)uiResume()}catch(e){}if(on){TVX.on=true;TVX.pad=true;TVX.fa=performance.now();TVX.si=null;tvBuild();tvMode(['auto','f30','f60'].includes(SV.tvq)?SV.tvq:'auto');document.body.classList.add('tvpad');applyUI();try{resize()}catch(e){}toast(F2g('روی تصویر دسته لمس کنید','Touch the gamepad'))}else{tvOff(true);toast(F2g('تلویزیون وصل نشد','TV not connected'))}};
 bind('#bRoof',()=>{const o=czOf('cyrus').roof?0:1;czSet('cyrus','roof',o);save();SFX.clk();toast(o?F2('سقف باز شد','Roof open'):F2('سقف بسته شد','Roof closed'))});
 bind('#bTv',()=>{if(!IN){toast('TV: app only');return}SFX.clk();uiPause();msg({id:0,a:'tvpad'})});
 let last=0,acc=0;
