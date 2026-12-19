@@ -65,6 +65,10 @@ class LiveConfig {
     required this.transport,
     required this.relayUrl,
     required this.slideMax,
+    this.recAudioKbps = 40,
+    this.chatLines = 6,
+    this.chatFadeSec = 12,
+    this.msgPanel = true,
   });
 
   final bool enabled;
@@ -79,6 +83,13 @@ class LiveConfig {
   final String transport; // p2p | relay (آینده)
   final String relayUrl;
   final int slideMax;
+  final int recAudioKbps; // کیفیت صدای فیلم ذخیره‌شده (kbps)
+  final int chatLines; // حداکثر پیام هم‌زمان روی تصویر
+  final int chatFadeSec; // مدت ماندن هر پیام روی تصویر
+  final bool msgPanel; // باز شدن خودکار جدول پیام‌ها وقتی معلم پیام می‌دهد
+
+  bool get unlimited => maxViewers <= 0;
+  String get maxViewersLabel => unlimited ? 'نامحدود' : '$maxViewers';
 
   bool get guestAllowed => guestMode == 'approval';
 
@@ -126,6 +137,10 @@ class LiveConfig {
       transport: '${raw['transport']}' == 'relay' ? 'relay' : 'p2p',
       relayUrl: '${raw['relay_url'] ?? ''}',
       slideMax: LiveTier._i(raw['slide_max'], 40),
+      recAudioKbps: LiveTier._i(raw['rec_audio_kbps'], 40).clamp(16, 128).toInt(),
+      chatLines: LiveTier._i(raw['chat_lines'], 6).clamp(3, 12).toInt(),
+      chatFadeSec: LiveTier._i(raw['chat_fade'], 12).clamp(4, 120).toInt(),
+      msgPanel: raw['msg_panel'] != false && raw['msg_panel'] != 0,
     );
   }
 }
