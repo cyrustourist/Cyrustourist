@@ -73,6 +73,9 @@ class TvCastServer {
   /// تعداد تلویزیون‌های «دسته» تغییر کرد.
   void Function(int count)? onPadCount;
 
+  /// مرورگر تلویزیون نرخ تازه‌سازی واقعی خودش (هرتز) را گزارش کرد.
+  void Function(int hz)? onPadHz;
+
   /// فقط پخش تصویر دسته را می‌بندد (سرور مسابقهٔ چندنفره می‌ماند).
   void padStop() {
     for (final c in List<_PadClient>.from(_padClients)) {
@@ -92,6 +95,10 @@ var v=document.getElementById('v'),m=document.getElementById('m'),mode='mjpg',fa
 function start(){v.src='/pad.mjpg?t='+new Date().getTime()}
 function poll(){v.src='/pad.jpg?t='+new Date().getTime();setTimeout(function(){if(mode==='snap')poll()},80)}
 v.onload=function(){m.style.display='none';fails=0};
+var best=0,tries=0;function snap(a){var STD=[24,25,30,48,50,60,72,75,90,100,120],b=STD[0];for(var i=0;i<STD.length;i++)if(Math.abs(STD[i]-a)<Math.abs(b-a))b=STD[i];return b}
+function meas(){var n=0,t0=0,raf=window.requestAnimationFrame||function(f){return setTimeout(function(){f(new Date().getTime())},16)};
+function tick(t){if(!t0)t0=t;n++;if(t-t0<1500)raf(tick);else{var h=snap(n*1000/(t-t0));if(h>best){best=h;(new Image()).src='/pad.hz?v='+h+'&t='+new Date().getTime()}if(++tries<3)setTimeout(meas,6000)}}raf(tick)}
+setTimeout(meas,1500);
 v.onerror=function(){if(mode==='mjpg'){fails++;if(fails>2){mode='snap';poll()}else setTimeout(start,800)}};
 start();
 </script></body></html>''';
@@ -170,6 +177,13 @@ start();
         r.response.headers.contentType = ContentType('text', 'html', charset: 'utf-8');
         r.response.headers.set('Cache-Control', 'no-store');
         r.response.write(_padPage);
+        await r.response.close();
+        return;
+      }
+      if (p == '/pad.hz') {
+        final v = int.tryParse(r.uri.queryParameters['v'] ?? '');
+        if (v != null && v >= 20 && v <= 240) onPadHz?.call(v);
+        r.response.statusCode = HttpStatus.noContent;
         await r.response.close();
         return;
       }
