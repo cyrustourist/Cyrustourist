@@ -1,0 +1,643 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>دنیای کوچولوی من</title>
+<style>:root{--p:#b074ff;--k:#ff7fb5;--bg:#fff4fb;--tx:#4a2a66}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:Vazirmatn,Tahoma,"Segoe UI",sans-serif;touch-action:manipulation}#app{display:flex;flex-direction:column;height:100dvh;max-width:560px;margin:auto;position:relative;background:linear-gradient(#fff4fb,#f1e6ff)}#top{display:flex;align-items:center;gap:6px;padding:max(6px,env(safe-area-inset-top)) 8px 6px;background:linear-gradient(#c996ff,#a066f0);color:#fff;box-shadow:0 3px 10px #7a3ad855;z-index:5}#top button{background:#ffffff33;border:0;color:#fff;font-size:18px;width:36px;height:36px;border-radius:12px;cursor:pointer}#tt{flex:1;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chip{background:#ffffff2e;border-radius:14px;padding:5px 10px;font-size:13px;font-weight:700;display:flex;gap:4px;align-items:center}.v{flex:1;min-height:0;position:relative;overflow:hidden}.sc{display:flex;flex-direction:column;height:100%}.sc2{height:100%;overflow-y:auto;padding:10px 12px 90px}.sg{flex:1;min-height:0;width:100%;display:block}.pn{background:#fff;border-radius:22px 22px 0 0;padding:10px 10px max(10px,env(safe-area-inset-bottom));box-shadow:0 -4px 16px #7a3ad822;max-height:44%;overflow-y:auto}.hint{margin:4px 0 8px;text-align:center;font-size:13px;color:#7a5a99}.btn{font:inherit;font-weight:700;background:linear-gradient(#ff9ccb,#ff6fb0);color:#fff;border:0;border-radius:16px;padding:12px 18px;box-shadow:0 4px 0 #c8387f,0 6px 12px #c8387f44;cursor:pointer;touch-action:manipulation}.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #c8387f}.btn.s{padding:8px 12px;font-size:13px;border-radius:13px;box-shadow:0 3px 0 #c8387f}.btn.ok,.btn.on{background:linear-gradient(#a98bff,#7a4ae0);box-shadow:0 4px 0 #4a2aa8}.btn.danger{background:linear-gradient(#ff8a8a,#e03a3a);box-shadow:0 3px 0 #a01818}.btn:disabled{filter:grayscale(1);opacity:.55}.bar{display:flex;gap:8px;justify-content:center;align-items:center;margin:6px 0;flex-wrap:wrap}input,textarea{font:inherit;border:2px solid #e3d2ff;border-radius:12px;padding:8px 10px;background:#fff;color:var(--tx);user-select:text;-webkit-user-select:text;min-width:0}textarea{width:100%;resize:none}.sq{width:100%;margin:4px 0}#ni,#cn{flex:1}.hd{display:flex;gap:8px;padding:8px 10px;align-items:center}.hd2{padding:4px 10px}.card{flex:1;background:#fff;border-radius:16px;padding:7px 12px;box-shadow:0 3px 10px #7a3ad822;display:flex;flex-direction:column;gap:2px}.card small{color:#8a6aa8;font-size:11px}.card em,.pr,.ms em{display:block;height:7px;background:#eadcff;border-radius:6px;overflow:hidden}.card u,.pr u,.ms u{display:block;height:100%;background:linear-gradient(90deg,#ff9ccb,#b074ff);border-radius:6px;transition:width .3s}.pr{margin:4px 6px 8px;height:11px}.mt{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px;width:150px}.m{display:flex;align-items:center;gap:3px;font-size:12px}.m b{flex:1;height:8px;background:#e8dcf8;border-radius:5px;overflow:hidden}.m u{display:block;height:100%;transition:width .4s;border-radius:5px}.ban{margin:0 10px;padding:8px 12px;border-radius:14px;color:#fff;font-weight:700;font-size:13px;box-shadow:0 3px 8px #0002;text-shadow:0 1px 2px #0003}.sc2>.ban{margin:0 0 10px}.dock{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:8px 8px max(8px,env(safe-area-inset-bottom));background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -4px 14px #7a3ad822}.dk{position:relative;border:0;background:linear-gradient(#fff,#f3e8ff);border-radius:16px;padding:6px 2px;font:inherit;font-size:11px;font-weight:700;color:var(--tx);box-shadow:0 3px 0 #d7c0f5;cursor:pointer}.dk:active{transform:translateY(2px)}.dk i{display:block;font-style:normal;font-size:24px}.dot{position:absolute;top:2px;right:4px;width:12px;height:12px;background:#ff3d6e;border-radius:50%;animation:bn 1s infinite}.tabs{display:flex;gap:6px;overflow-x:auto;padding:6px 8px;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tb{flex:none;border:0;background:#fff;border-radius:14px;padding:7px 12px;font:inherit;font-size:13px;font-weight:700;color:var(--tx);box-shadow:0 2px 0 #d7c0f5;display:flex;flex-direction:column;align-items:center;cursor:pointer}.tb.on{background:linear-gradient(#c996ff,#a066f0);color:#fff}.tb small{font-size:10px}.row,.row2{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px;align-items:center;touch-action:pan-x;scrollbar-width:none}.row::-webkit-scrollbar,.row2::-webkit-scrollbar{display:none}.fi,.ci{flex:none;min-width:68px;background:linear-gradient(#fff,#f6edff);border-radius:16px;padding:6px 8px;text-align:center;box-shadow:0 3px 0 #d7c0f5;font-size:11px;position:relative;cursor:pointer;touch-action:pan-x}.fi i{display:block;font-style:normal;font-size:30px}.fi b{position:absolute;top:-4px;left:-2px;background:#ff6fb0;color:#fff;border-radius:9px;padding:0 6px;font-size:11px}.ci{width:84px}.ci span{display:block;margin-top:2px}.ci.sel,.fi.sel{outline:3px solid #ffb02e;background:#fff7dc}.th{width:70px;height:70px;display:block;margin:auto}.ic{display:block;font-size:42px;font-weight:400;text-align:center;line-height:70px}.pr2{color:#c8387f}.sw{flex:none;width:44px;height:44px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px #0003,inset 0 -6px 8px #0002,inset 0 4px 6px #fff8;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px}.sw.sel{outline:4px solid #ffb02e}.sw.lk{opacity:.5}.sp{width:12px;flex:none}.sw2{width:56px;height:56px;border-radius:50%;margin:7px auto;box-shadow:inset 0 -8px 10px #0003,inset 0 6px 8px #fff9,0 3px 6px #0003;display:flex;align-items:center;justify-content:center;font-size:22px}.gr{width:100%}.gr small{color:#8a6aa8}.gh{position:fixed;left:0;top:0;z-index:50;pointer-events:none;margin:-30px 0 0 -30px}.gi{font-size:56px;filter:drop-shadow(0 6px 6px #0004)}.pp{position:fixed;z-index:60;font-weight:800;font-size:18px;pointer-events:none;animation:fu 1.1s ease-out forwards;text-shadow:0 2px 3px #0006}#toast{position:fixed;bottom:110px;left:50%;transform:translate(-50%,20px);background:#3a2a58ee;color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:80;max-width:86%;text-align:center}#toast.on{opacity:1;transform:translate(-50%,0)}.md{position:fixed;inset:0;background:#2a104a99;display:flex;align-items:center;justify-content:center;z-index:70;animation:fi .2s}.mb{background:#fff;border-radius:26px;padding:18px;width:min(88%,380px);max-height:86vh;overflow:auto;text-align:center;box-shadow:0 12px 40px #0006;animation:pp .25s}.mb h2,.mb h3{margin:6px 0}.mb p{margin:6px 0;line-height:1.7}.mbt{display:flex;gap:8px;justify-content:center;margin-top:12px}.big{font-size:56px}.shops{display:grid;grid-template-columns:1fr 1fr;gap:10px}.shop{position:relative;border:0;background:#fff;border-radius:18px;padding:6px 6px 10px;font:inherit;font-weight:700;color:var(--tx);box-shadow:0 4px 0 #d7c0f5;cursor:pointer}.shop svg{width:100%;height:auto;display:block}.shop i{position:absolute;top:30px;left:50%;transform:translateX(-50%);font-style:normal;font-size:30px}.shop b{display:block;margin-top:6px;font-size:13px}.shop em{position:absolute;top:4px;left:4px;background:#ff3d6e;color:#fff;font-size:10px;border-radius:8px;padding:1px 6px;font-style:normal}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.it{position:relative;background:#fff;border-radius:16px;padding:8px 4px;text-align:center;box-shadow:0 3px 0 #d7c0f5;font-size:12px;cursor:pointer}.it span{display:block;font-weight:700;margin-top:2px}.it b{display:block;font-size:12px;color:#c8387f;margin-top:2px}.it s{color:#999;font-size:10px}.it small{display:block;color:#8a6aa8;font-size:10px}.it.own{background:#effff3}.it.lk{opacity:.6}.bd{position:absolute;top:-6px;left:-4px;background:#7a4ae0;color:#fff;border-radius:10px;padding:1px 8px;font-style:normal}.pol{padding:10px 6px}.pol svg{margin:auto;display:block}.cb{position:fixed;bottom:0;left:0;right:0;max-width:560px;margin:auto;display:flex;gap:8px;justify-content:center;padding:10px 10px max(10px,env(safe-area-inset-bottom));background:linear-gradient(#fff0,#fff 40%)}.cl{max-height:40vh;overflow:auto;text-align:right}.cr{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 0;border-bottom:1px dashed #e3d2ff;font-size:13px}.ms{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border-radius:16px;padding:10px 12px;margin:8px 0;box-shadow:0 3px 0 #d7c0f5}.ms>div{flex:1}.ms.cl{opacity:.55}.ms small{color:#8a6aa8}.gf{background:linear-gradient(135deg,#ffb36b,#ff6fb0);color:#fff;border-radius:20px;padding:14px;text-align:center;display:flex;flex-direction:column;gap:4px;box-shadow:0 5px 0 #c8387f;cursor:pointer;animation:bn 1.6s infinite}.gf.off{filter:grayscale(.7);animation:none}.gf b{font-size:18px}.ncard{background:#fff;border-radius:18px;padding:10px;box-shadow:0 3px 0 #d7c0f5;text-align:center;margin-bottom:8px}.nm{font-size:26px;font-weight:800;color:#a066f0}.al{display:flex;gap:5px;overflow-x:auto;padding:6px 0;scrollbar-width:none}.ch{flex:none;border:0;background:#fff;border-radius:10px;padding:6px 11px;font:inherit;font-weight:700;color:var(--tx);box-shadow:0 2px 0 #d7c0f5;cursor:pointer}.ch.on{background:#a066f0;color:#fff}.nl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.nc{background:#fff;border-radius:16px;padding:8px;box-shadow:0 3px 0 #d7c0f5;display:flex;flex-direction:column;gap:4px}.nc p{margin:0;font-size:12px;color:#6a4a88;flex:1;line-height:1.6}.nh{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.nh b{font-size:20px}.cat{color:#fff;border-radius:8px;padding:1px 7px;font-size:10px}.hz{margin-right:auto;font-style:normal;font-size:24px;color:#ddd;cursor:pointer}.hz.on{color:#ff3d6e}@keyframes bn{50%{transform:scale(1.07)}}@keyframes fu{to{transform:translateY(-60px);opacity:0}}@keyframes fi{from{opacity:0}}@keyframes pp{from{transform:scale(.8);opacity:0}}@keyframes blk{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}@keyframes brh{50%{transform:translateY(-2px) scale(1.01)}}@keyframes fl{to{transform:translateY(-40px);opacity:0}}@keyframes zz{50%{transform:translateY(-8px)}}.bl{animation:blk 4.5s infinite;transform-box:fill-box;transform-origin:center}.brh{animation:brh 3.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center bottom}.fl{animation:fl 1.2s ease-out forwards}.zz{animation:zz 1.8s ease-in-out infinite}.pet{cursor:pointer}@media(max-height:620px){.mt{width:120px}.dk i{font-size:20px}}</style></head><body><svg id="dfs" style="position:absolute;width:0;height:0" aria-hidden="true"><defs></defs></svg>
+<div id="app"><div id="top"><button id="bk">✕</button><span id="tt"></span><span class="chip">🪙<b id="co">0</b></span><span class="chip">⭐<b id="sr">0</b></span><button id="gs">⚙</button></div><div class="v" id="v"></div></div><div id="toast"></div>
+<script>window.NAMES_RAW=`g آناهیتا old ایزدبانوی آب‌ها و باروری در اوستا
+g آرمیتا old فروتنی و بردباری؛ ایزدبانوی زمین (سپندارمذ)
+g آتوسا old نام ملکهٔ هخامنشی؛ ریشهٔ کهن پارسی
+g آرزو fa خواسته و امید
+g آوا fa صدا و نوا
+g آذین fa زینت و آراستگی
+g آسمان nat بلندای آبی بالای سر
+g آیدا rev ریشه‌های گوناگونی برایش گفته‌اند؛ باید راستی‌آزمایی شود
+g آترین rev برگرفته از «آتر» (آتش)؛ ریشه نیازمند بررسی
+g ارغوان nat درخت و گل ارغوانی
+g افسانه fa قصه و داستان
+g بهار nat نخستین فصل سال
+g بنفشه nat گلی خوش‌بو و بنفش‌رنگ
+g بیتا fa یکتا و بی‌مانند
+g بانو fa خانم بزرگوار
+g پرستو nat پرندهٔ مهاجر؛ نشان بهار
+g پگاه fa سپیده‌دم
+g پرنیان fa پارچهٔ ابریشمی نرم
+g پریسا fa مانند پری
+g پروانه nat حشرهٔ زیبا و بالدار
+g ترانه fa آواز و سرود
+g تارا rev ستاره؛ ریشه نیازمند بررسی
+g جانان fa معشوق و دلبر
+g چکاوک nat پرندهٔ خوش‌آواز
+g چهره fa رخسار
+g خورشید nat آفتاب
+g دنا nat نام رشته‌کوهی در زاگرس
+g دریا nat پهنهٔ بزرگ آب
+g دلارام fa آرام‌بخش دل
+g دیبا fa پارچهٔ ابریشمی زربفت
+g رودابه shah شاهدخت کابل و مادر رستم در شاهنامه
+g رها fa آزاد
+g رز nat گل و بوتهٔ رز
+g رخشان fa درخشان
+g ژاله nat قطره‌های ریز شبنم و باران
+g زرین fa زرنشان و طلایی
+g زیبا fa خوش‌چهره
+g ساناز fa ظریف و نازک‌اندام
+g سیمین fa نقره‌ای
+g سپیده fa روشنی بامداد
+g ستاره nat اختر آسمان
+g سمن nat گل یاس
+g سودابه shah همسر کاووس در شاهنامه
+g سیندخت shah مادر رودابه، همسر مهراب کابلی
+g شقایق nat گل سرخ وحشی
+g شیرین fa شیرین‌سخن؛ نام یار خسرو در منظومهٔ نظامی
+g شبنم nat قطره‌های آب بر گیاه در بامداد
+g شهرزاد rev برگرفته از «چهرآزاد»؛ ریشه نیازمند بررسی
+g فرنگیس shah دختر افراسیاب و همسر سیاوش
+g فریبا fa زیبا و دلفریب
+g فرزانه fa دانا و خردمند
+g فرشته fa موجود نیک و آسمانی
+g کتایون shah همسر گشتاسب در شاهنامه
+g کیانا old برگرفته از «کیان»؛ شاهانه
+g گلناز fa گل نازنین
+g گلنار nat گل انار
+g گلشن fa باغ پر از گل
+g لاله nat گل لاله
+g لادن nat گیاهی خوش‌بو
+g مهسا fa چون ماه
+g مهتاب nat نور ماه
+g مینا fa لعاب رنگی و درخشان
+g مهناز fa ماه نازنین
+g ماهک fa ماه کوچک
+g نیلوفر nat گل آبی روی آب
+g نازنین fa ظریف و دوست‌داشتنی
+g نگار fa نقش زیبا؛ معشوق
+g نیکا fa نیک و خوب
+g نسترن nat گل سفید معطر
+g هستی fa وجود و جهان
+g هما old پرندهٔ اساطیری، نشان فرخندگی
+g همتا fa همانند و مانند
+g ویدا fa آشکار و پیدا
+g یگانه fa یکتا
+b آرش old تیرانداز اسطوره‌ای که با تیر مرز را نشان کرد
+b آرمان fa آرزو و هدف بلند
+b آرین old ایرانی؛ آریایی
+b آریا old آریایی؛ نجیب
+b آبتین shah پدر فریدون در شاهنامه
+b آرام fa آرامش
+b اردشیر old از «ارتخشتر»؛ نام شاهان هخامنشی و ساسانی
+b اسفندیار shah شاهزادهٔ رویین‌تن شاهنامه
+b اشکان old نام دودمان اشکانی
+b افراسیاب shah پادشاه توران در شاهنامه
+b ایرج shah فرزند کوچک فریدون
+b بهرام old پیروزی؛ ایزد پیروزی
+b بیژن shah پهلوان شاهنامه و دلداد منیژه
+b بابک old نام پدر اردشیر بابکان
+b برزو shah فرزند سهراب
+b بهزاد fa خوش‌زاده و اصیل
+b پارسا fa پاک‌دامن و پرهیزگار
+b پویا fa جوینده و پرتکاپو
+b پیمان fa عهد و قول
+b پشنگ shah پدر افراسیاب
+b پرهام rev ریشه نیازمند بررسی
+b تورج shah نام پسر فریدون؛ توانا
+b تیرداد old از «تیر» (ایزد) و «داد»
+b تهمورث shah پادشاه پیشدادی
+b تهمتن shah لقب رستم؛ تنومند
+b جمشید shah پادشاه پیشدادی
+b جاماسب old وزیر دانای گشتاسب
+b خسرو old شاه نیک‌نام
+b داریوش old «دارندهٔ نیکی»؛ شاه هخامنشی
+b دارا fa دارنده و توانگر
+b دیاکو old نخستین شاه ماد
+b دانا fa خردمند
+b رستم shah جهان‌پهلوان شاهنامه
+b رامین fa شادمان؛ یار ویس در منظومهٔ ویس و رامین
+b رهام shah پهلوان ایرانی، فرزند گودرز
+b رادمهر fa جوانمرد و مهربان
+b رویین fa آهنین؛ ناگذر از تیر
+b رادین fa جوانمرد
+b زال shah پدر رستم؛ سپیدموی
+b زرتشت old پیامبر ایران باستان
+b سیاوش shah شاهزادهٔ بی‌گناه شاهنامه
+b سهراب shah پسر دلاور رستم
+b سام shah نیای رستم
+b سروش old ایزد فرمان‌برداری و پیام‌آور
+b سهند nat نام کوهی در آذربایجان
+b سامان fa نظم و آرامش
+b سپهر fa آسمان
+b سیامک shah فرزند کیومرث
+b شاهین nat پرندهٔ شکاری تیزبین
+b شروین old نام شاهان باوندی؛ ریشهٔ پهلوی
+b شاهرخ fa چهره‌ای شاهانه
+b شایان fa شایسته
+b فریدون shah پادشاه پیشدادی و پیروز بر ضحاک
+b فرهاد old از «فرهات»؛ کوهکن در منظومهٔ نظامی
+b فرامرز shah پسر رستم
+b فرزاد fa خوش‌زاده
+b فرشاد fa شادمان
+b فرخ fa خجسته
+b فریبرز shah پسر کاووس
+b کیان old شاهان؛ دودمان کیانی
+b کیارش old «کی» و «آرش»
+b کوروش old کوروش بزرگ هخامنشی
+b کاوه shah آهنگر قیام‌کننده بر ضحاک
+b کامران fa کامیاب
+b کیوان nat سیارهٔ زحل
+b کیومرث shah نخستین شاه در شاهنامه
+b گرشاسب shah پهلوان و نیای رستم
+b گودرز shah پهلوان کیانی
+b گیو shah پهلوان، فرزند گودرز
+b گشتاسب shah شاه کیانی و حامی زرتشت
+b لهراسب shah پادشاه کیانی
+b مهران old نام خاندان پارتی؛ مهربان
+b مانی old پیامبر و نگارگر ایرانی
+b منوچهر shah پادشاه پیشدادی
+b مهیار fa یار مهر
+b مهرداد old «دادهٔ مهر»
+b مازیار old فرمانروای طبرستان
+b نیما rev ریشه نیازمند بررسی
+b نوید fa مژده
+b نریمان shah نیای رستم؛ دلیر
+b نوذر shah پادشاه پیشدادی
+b نامور fa مشهور
+b هومن old «وهومنه» در اوستا؛ اندیشهٔ نیک
+b هوشنگ shah پادشاه پیشدادی
+b همایون fa خجسته و فرخنده
+b هرمز old شکل پهلوی «اهورامزدا»
+b ویشتاسب old شکل کهن گشتاسب
+b یزدان old ایزد؛ خدا`</script><script>/* ================= My Little World | دنیای کوچولوی من =================
+تک‌فایل، آفلاین، گرافیک SVG کدنویسی‌شده با سایه‌روشن سه‌بعدی (بدون تصویر) */
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const IN=!!(window.Eco&&Eco.postMessage);
+const FA='۰۱۲۳۴۵۶۷۸۹',fn=n=>String(Math.round(n)).replace(/\d/g,d=>FA[d]);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.floor(Math.random()*a.length)];
+const f1=n=>Math.round(n*10)/10;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const seedRnd=seed=>{let s=0;for(const c of String(seed))s=(s*31+c.charCodeAt(0))>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}};
+const bridge=o=>{try{if(IN)Eco.postMessage(JSON.stringify(o))}catch(e){}};
+const vib=(n=20)=>{if(S.set&&S.set.vib)bridge({id:0,a:'vib',n,k:2})};
+const exitGame=()=>{if(IN)bridge({id:0,a:'exit'});else history.length>1&&history.back()};
+window.__setLang=()=>{};window.__bal=()=>{};window.__ecoRes=()=>{};
+const KEY='mlw1',BK='mlw1_bak';
+const DEF=()=>({v:1,created:Date.now(),last:Date.now(),name:'',gender:'g',age:0,auto:true,skin:1,eye:0,hair:'#7a4a2a',hairStyle:'tuft',
+coins:600,stars:0,xp:0,st:{joy:75,energy:85,food:70,clean:85},own:{},wear:{},makeup:{},nails:[],inv:{diaper:6,powder:3,soap:3,puree:3,banana:3,juice:2},
+room:{wall:0,floor:0,items:[]},album:[],favs:{},hist:[],daily:{day:'',claimed:{},prog:{},gift:'',streak:0},ach:{},
+set:{sfx:1,mus:1,vib:1,theme:'auto'},pet:'',tut:0,cnt:{},best:0,fashion:{day:'',done:0}});
+let S=DEF();
+const merge=(d,s)=>{for(const k in s){if(s[k]&&typeof s[k]=='object'&&!Array.isArray(s[k])&&d[k]&&typeof d[k]=='object'&&!Array.isArray(d[k]))merge(d[k],s[k]);else d[k]=s[k]}return d};
+function load(){try{const j=localStorage.getItem(KEY);if(j){const o=JSON.parse(j);if(o&&o.v)S=merge(DEF(),o)}}catch(e){try{const j=localStorage.getItem(BK);if(j)S=merge(DEF(),JSON.parse(j))}catch(e2){}}
+const mins=clamp((Date.now()-(S.last||Date.now()))/60000,0,720);if(mins>2){const k=mins/60;S.st.food=Math.max(25,S.st.food-k*6);S.st.clean=Math.max(25,S.st.clean-k*4);S.st.joy=Math.max(25,S.st.joy-k*4);S.st.energy=Math.min(100,S.st.energy+k*3)}}
+let _sv=0;const save=()=>{clearTimeout(_sv);_sv=setTimeout(saveNow,350)};
+function saveNow(){try{S.last=Date.now();const j=JSON.stringify(S);localStorage.setItem(KEY,j);if(Math.random()<.1)localStorage.setItem(BK,j)}catch(e){}}
+addEventListener('pagehide',saveNow);document.addEventListener('visibilitychange',()=>{if(document.hidden){saveNow();Au.pause()}else Au.resume()});
+const Au=(()=>{let c,m,mg,timer,step=0,musicOn=false;
+const ctx=()=>{if(!c){try{c=new(window.AudioContext||window.webkitAudioContext)();mg=c.createGain();mg.gain.value=.5;mg.connect(c.destination)}catch(e){}}if(c&&c.state=='suspended')c.resume();return c};
+const tone=(fq,t0,d,type='sine',v=.15,fq2)=>{const x=ctx();if(!x)return;const o=x.createOscillator(),g=x.createGain();o.type=type;o.frequency.setValueAtTime(fq,x.currentTime+t0);if(fq2)o.frequency.exponentialRampToValueAtTime(fq2,x.currentTime+t0+d);g.gain.setValueAtTime(0,x.currentTime+t0);g.gain.linearRampToValueAtTime(v,x.currentTime+t0+.015);g.gain.exponentialRampToValueAtTime(.0001,x.currentTime+t0+d);o.connect(g);g.connect(mg);o.start(x.currentTime+t0);o.stop(x.currentTime+t0+d+.05)};
+const noise=(d,v=.1,fq=1800)=>{const x=ctx();if(!x)return;const b=x.createBuffer(1,x.sampleRate*d,x.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length);const s=x.createBufferSource(),fl=x.createBiquadFilter(),g=x.createGain();s.buffer=b;fl.type='bandpass';fl.frequency.value=fq;g.gain.value=v;s.connect(fl);fl.connect(g);g.connect(mg);s.start()};
+const sfx={click:()=>tone(660,0,.07,'triangle',.12),pick:()=>{tone(520,0,.06,'triangle',.12);tone(780,.06,.08,'triangle',.12)},open:()=>tone(380,0,.12,'sine',.12,720),back:()=>tone(520,0,.1,'sine',.1,300),
+coin:()=>{tone(988,0,.08,'square',.07);tone(1319,.07,.18,'square',.07)},buy:()=>{[523,659,784,1047].forEach((q,i)=>tone(q,i*.07,.16,'triangle',.12))},win:()=>{[523,659,784,1047,1319].forEach((q,i)=>tone(q,i*.09,.22,'triangle',.13))},
+err:()=>tone(200,0,.2,'sawtooth',.08,120),splash:()=>noise(.3,.12,2400),pop:()=>tone(900,0,.08,'sine',.14,300),munch:()=>{noise(.07,.18,900);noise(.07,.14,700)},
+giggle:()=>{for(let i=0;i<5;i++)tone(600+Math.random()*300+i*40,i*.09,.08,'sine',.1)},cry:()=>{tone(700,0,.3,'sawtooth',.06,420);tone(680,.35,.3,'sawtooth',.06,400)},
+rattle:()=>{for(let i=0;i<6;i++)noise(.04,.12,4000)},boing:()=>tone(300,0,.25,'sine',.15,700),yawn:()=>tone(500,0,.5,'sine',.08,220)};
+const mel=[[0,4],[1,6],[2,7],[3,9],[4,7],[5,6],[6,4],[7,2]],sc=[261.6,293.7,329.6,392,440,523.3,587.3,659.3,784,880];
+const lull=()=>{if(!musicOn)return;const n=[0,2,4,2,0,2,4,5,4,2,0,2,4,2,0,-1],i=step++%16;const q=sc[(n[i]+10)%10];tone(q,0,.7,'sine',.07);if(i%4==0)tone(q/2,0,1.2,'triangle',.05);timer=setTimeout(lull,520)};
+return{sfx:k=>{if(S.set.sfx&&sfx[k])try{sfx[k]()}catch(e){}},unlock:ctx,music:on=>{clearTimeout(timer);musicOn=on&&S.set.mus;if(musicOn){ctx();lull()}},pause:()=>{clearTimeout(timer);if(c&&c.state=='running')c.suspend()},resume:()=>{if(c)c.resume();if(musicOn)lull()}}})();
+const snd=k=>Au.sfx(k);
+const hx=h=>{h=h.replace('#','');return[parseInt(h.substr(0,2),16),parseInt(h.substr(2,2),16),parseInt(h.substr(4,2),16)]};
+const toHex=a=>'#'+a.map(v=>clamp(Math.round(v),0,255).toString(16).padStart(2,'0')).join('');
+const mix=(h,t,k)=>{const a=hx(h),b=hx(t);return toHex(a.map((v,i)=>v+(b[i]-v)*k))};
+const lite=(h,k)=>mix(h,'#ffffff',k),dark=(h,k)=>mix(h,'#1c0a38',k);
+let DEFS;const GC={};
+function G(c){const id='g'+c.slice(1);if(!GC[id]){GC[id]=1;DEFS.insertAdjacentHTML('beforeend',`<radialGradient id="${id}" cx=".5" cy=".5" r=".85" fx=".34" fy=".3"><stop offset="0" stop-color="${lite(c,.55)}"/><stop offset=".42" stop-color="${c}"/><stop offset="1" stop-color="${dark(c,.45)}"/></radialGradient><linearGradient id="l${id.slice(1)}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${dark(c,.32)}"/><stop offset=".3" stop-color="${lite(c,.38)}"/><stop offset=".68" stop-color="${c}"/><stop offset="1" stop-color="${dark(c,.42)}"/></linearGradient>`)}return'url(#'+id+')'}
+const LG=c=>{G(c);return'url(#l'+c.slice(1)+')'};
+const VG=(a,b)=>{const id='v'+a.slice(1)+b.slice(1);if(!GC[id]){GC[id]=1;DEFS.insertAdjacentHTML('beforeend',`<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`)}return'url(#'+id+')'};
+const STATIC_DEFS=`<radialGradient id="shn"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<radialGradient id="shd"><stop offset="0" stop-color="#3a1458" stop-opacity=".5"/><stop offset=".6" stop-color="#3a1458" stop-opacity=".16"/><stop offset="1" stop-color="#3a1458" stop-opacity="0"/></radialGradient>
+<radialGradient id="bls"><stop offset="0" stop-color="#ff6f9c" stop-opacity=".75"/><stop offset="1" stop-color="#ff6f9c" stop-opacity="0"/></radialGradient>
+<radialGradient id="eyw" fx=".4" fy=".35"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#f2f5ff"/><stop offset="1" stop-color="#c4cdf5"/></radialGradient>
+<radialGradient id="spot" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<linearGradient id="rbw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6fb5"/><stop offset=".45" stop-color="#b074ff"/><stop offset=".75" stop-color="#4fa9ff"/><stop offset="1" stop-color="#3fe0c0"/></linearGradient>
+<filter id="sft" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="2.2"/><feOffset dy="2.5"/><feComponentTransfer><feFuncA type="linear" slope=".32"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<pattern id="pdt" width="26" height="26" patternUnits="userSpaceOnUse"><circle cx="6" cy="6" r="3" fill="#fff" fill-opacity=".4"/><circle cx="19" cy="19" r="3" fill="#fff" fill-opacity=".4"/></pattern>
+<pattern id="pck" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="#fff" fill-opacity=".38"/><rect x="20" y="20" width="20" height="20" fill="#fff" fill-opacity=".38"/></pattern>
+<pattern id="ppl" width="80" height="30" patternUnits="userSpaceOnUse"><path d="M0 29H80M40 0V29" stroke="#6a3a10" stroke-opacity=".28" stroke-width="2"/></pattern>
+<pattern id="ptl" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0 0H34V34" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2"/></pattern>`;
+const shine=(x,y,rx,ry,rot=-30,op=1)=>`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(rx)}" ry="${f1(ry)}" fill="url(#shn)" opacity="${op}" transform="rotate(${rot} ${f1(x)} ${f1(y)})"/>`;
+const sph=(x,y,r,c,hl=1)=>`<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="${G(c)}"/>${hl?shine(x-r*.32,y-r*.38,r*.38,r*.22):''}`;
+const star5=(r,ri)=>{const p=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,q=i%2?ri:r;p.push(f1(Math.cos(a)*q)+','+f1(Math.sin(a)*q))}return p.join(' ')};
+const HEART='M0 8C-14 -2 -12 -14 -5 -14C-2 -14 0 -11 0 -9C0 -11 2 -14 5 -14C12 -14 14 -2 0 8Z';
+const limb=(x1,y1,x2,y2,wd,c)=>{const dx=x2-x1,dy=y2-y1,l=Math.hypot(dx,dy),a=Math.atan2(-dx,dy)*180/Math.PI;return`<rect x="${f1(-wd/2)}" y="${-wd/2}" width="${wd}" height="${f1(l+wd)}" rx="${f1(wd/2)}" fill="${LG(c)}" transform="translate(${f1(x1)} ${f1(y1)}) rotate(${f1(a)})"/>`};
+const SKIN=['#ffe3cc','#ffd3b0','#efb58b','#c88a60','#8f5c3c'],EYEC=['#4aa8ff','#3fbf8f','#8a5a35','#7a7f9a','#9b6bff'];
+const HAIRC=['#2b1a10','#5a3520','#8a5a35','#c99560','#f3c24a','#d65a31','#ff6fb5','#a66bff','#4fa9ff','rainbow'];
+const HSTY=[['none','بدون مو'],['tuft','فرفری کوچک'],['short','کوتاه'],['long','بلند'],['pig','دو بافت'],['bun','گیس‌گرد'],['curly','پفی']];
+const AGES=['نوزاد تازه‌متولد','نوزاد چندماهه','کودک نوپا','کودک','نوجوان'];
+const AGE=[{hr:76,T:74,L:26,w:38,arm:46},{hr:68,T:84,L:40,w:39,arm:52},{hr:60,T:98,L:70,w:38,arm:62},{hr:54,T:118,L:110,w:37,arm:76},{hr:50,T:136,L:150,w:38,arm:88}];
+const hairFill=c=>c=='rainbow'?'url(#rbw)':G(c);
+const PC={};
+function PT(c1,c2,k){const id='p'+k+c1.slice(1)+c2.slice(1);if(!PC[id]){PC[id]=1;const body=k=='s'?`<rect width="14" height="7" fill="${c2}"/>`:k=='d'?`<circle cx="5" cy="5" r="2.6" fill="${c2}"/><circle cx="12" cy="12" r="2.6" fill="${c2}"/>`:`<path d="M0 0L14 14M-3 11L3 17M11 -3L17 3" stroke="${c2}" stroke-width="3"/>`;DEFS.insertAdjacentHTML('beforeend',`<pattern id="${id}" width="14" height="14" patternUnits="userSpaceOnUse">${body}</pattern>`)}return'url(#'+id+')'}
+const lay=(d,c1,pat,c2)=>`<path d="${d}" fill="${LG(c1)}"/>${pat?`<path d="${d}" fill="${PT(c1,c2,pat)}" opacity=".9"/>`:''}`;
+function hairBack(st,c){const h=hairFill(c);
+if(st=='long')return`<path d="M-68 -6C-80 -66 -36 -82 0 -82S80 -66 68 -6C86 40 82 98 64 142L-64 142C-82 98 -86 40 -68 -6Z" fill="${h}"/>`;
+if(st=='pig')return`<circle cx="-74" cy="0" r="25" fill="${h}"/><circle cx="74" cy="0" r="25" fill="${h}"/>${shine(-80,-8,10,6)}${shine(68,-8,10,6)}`;
+if(st=='bun')return`<circle cx="0" cy="-74" r="26" fill="${h}"/>${shine(-8,-82,9,5)}`;
+if(st=='curly')return[[-52,-30],[-30,-52],[0,-60],[30,-52],[52,-30],[-62,0],[62,0]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="24" fill="${h}"/>`).join('');
+return''}
+function hairFront(st,c,age){const h=hairFill(c);
+if(st=='none')return age==0?`<path d="M-8 -54Q0 -72 10 -56" stroke="${hairFill(c)}" stroke-width="4" fill="none" stroke-linecap="round"/>`:'';
+if(st=='tuft')return`<path d="M-61 -10C-64 -52 -30 -64 0 -64S64 -52 61 -10C50 -30 34 -34 20 -30C14 -22 4 -20 0 -34C-6 -20 -16 -22 -22 -30C-36 -34 -50 -30 -61 -10Z" fill="${h}"/><path d="M0 -63C-6 -82 14 -88 18 -74" stroke="${h}" stroke-width="8" fill="none" stroke-linecap="round"/>${shine(-24,-50,20,6,-12,.7)}`;
+if(st=='curly')return`<path d="M-58 -14C-50 -50 50 -50 58 -14C44 -34 26 -38 0 -36C-26 -38 -44 -34 -58 -14Z" fill="${h}"/>${shine(-24,-48,18,6,-10,.6)}`;
+return`<path d="M-62 -6C-66 -56 -30 -68 0 -68S66 -56 62 -6C54 -30 40 -38 26 -42C10 -30 -10 -30 -26 -42C-40 -38 -54 -30 -62 -6Z" fill="${h}"/>${shine(-26,-52,22,6,-12,.7)}`}
+function face(b,mood){const sk=SKIN[b.skin],sd=dark(sk,.2),ec=EYEC[b.eye],g=b.gender=='g',M=b.age>=2?b.makeup||{}:{},lash=g||b.age>=3;
+const eye=cx=>{const s=cx<0?-1:1,l=lash?`<path d="M${cx+s*12} 1l${s*6} -4M${cx+s*13} 6l${s*7} -1" stroke="#3a2530" stroke-width="2.2" stroke-linecap="round"/>`:'',sh=M.shadow?`<ellipse cx="${cx}" cy="-3" rx="16" ry="9" fill="${M.shadow}" opacity=".5"/>`:'';
+return sh+(mood=='sleep'?`<path d="M${cx-12} 5Q${cx} 16 ${cx+12} 5" stroke="#5a3a3a" stroke-width="3.2" fill="none" stroke-linecap="round"/>${lash?l:''}`:
+`<g class="bl"><ellipse cx="${cx}" cy="6" rx="13.5" ry="15.5" fill="url(#eyw)"/><ellipse cx="${cx}" cy="8" rx="10.5" ry="12.5" fill="${G(ec)}"/><ellipse cx="${cx}" cy="9" rx="5.6" ry="7.2" fill="#1d1630"/><circle cx="${cx-4}" cy="2" r="4.2" fill="#fff"/><circle cx="${cx+4}" cy="13" r="2" fill="#fff" opacity=".9"/><path d="M${cx-13.5} 0Q${cx} -10 ${cx+13.5} 0" stroke="#3a2530" stroke-width="2.6" fill="none" stroke-linecap="round"/>${l}</g>`)};
+const brow=cx=>`<path d="M${cx-9} -17Q${cx} -${mood=='sad'?19:23} ${cx+9} -17" stroke="${sd}" stroke-width="2.6" fill="none" stroke-linecap="round" opacity=".85"/>`;
+const lip=M.lip||'';
+const mouth={smile:lip?`<path d="M-12 30Q0 44 12 30Q0 35 -12 30Z" fill="${lip}" stroke="${lip}" stroke-width="2.5" stroke-linejoin="round"/>`:`<path d="M-11 31Q0 41 11 31" stroke="#b8324f" stroke-width="3.2" fill="none" stroke-linecap="round"/>`,
+open:`<path d="M-13 29Q0 31 13 29Q11 46 0 46Q-11 46 -13 29Z" fill="#8f2340"/><ellipse cx="0" cy="41" rx="6.5" ry="3.8" fill="#ff8fa3"/><path d="M-9 30Q0 33 9 30" stroke="#fff" stroke-width="3" fill="none" opacity=".9" stroke-linecap="round"/>`,
+yum:`<path d="M-14 28Q0 31 14 28Q12 48 0 48Q-12 48 -14 28Z" fill="#8f2340"/><ellipse cx="0" cy="42" rx="8" ry="5" fill="#ff8fa3"/>`,sleep:`<path d="M-6 32Q0 37 6 32" stroke="#b8324f" stroke-width="3" fill="none" stroke-linecap="round"/>`,sad:`<path d="M-9 40Q0 31 9 40" stroke="#b8324f" stroke-width="3.2" fill="none" stroke-linecap="round"/>`}[mood]||'';
+return `${brow(-22)}${brow(22)}${eye(-23)}${eye(23)}<ellipse cx="0" cy="21" rx="4.2" ry="3" fill="${sd}" opacity=".6"/><circle cx="-41" cy="25" r="12" fill="${M.blush?M.blush:'url(#bls)'}" ${M.blush?'opacity=".45"':''}/><circle cx="41" cy="25" r="12" fill="${M.blush?M.blush:'url(#bls)'}" ${M.blush?'opacity=".45"':''}/>${mouth}`}
+const hstyle=b=>b.age==0&&!['none','tuft'].includes(b.hairStyle)?'tuft':b.hairStyle;
+function head(b,mood,W){const sk=SKIN[b.skin],st=hstyle(b),hat=ITEM[W.hat],hacc=ITEM[W.hairacc],gl=ITEM[W.glasses];
+return `<ellipse cx="-62" cy="8" rx="11" ry="13" fill="${G(sk)}"/><ellipse cx="62" cy="8" rx="11" ry="13" fill="${G(sk)}"/><ellipse cx="0" cy="0" rx="63" ry="57" fill="${G(sk)}"/><ellipse cx="0" cy="46" rx="48" ry="14" fill="${dark(sk,.35)}" opacity=".16"/>${shine(-26,-28,26,13,-22,.8)}${hairFront(st,b.hair,b.age)}${face(b,mood)}${gl?ART[gl.d](gl.c1,gl.c2,'g'):''}${hacc?ART[hacc.d](hacc.c1,hacc.c2,'h'):''}${hat?ART[hat.d](hat.c1,hat.c2,'t'):''}`}
+const ART={};
+const topBody=(x,y0,y1)=>{const w=x.w;return`M${-w} 18Q${-w} 2 ${f1(-w*.5)} -1Q0 12 ${f1(w*.5)} -1Q${w} 2 ${w} 18L${f1(w*1.03)} ${y1-2}Q0 ${y1+8} ${f1(-w*1.03)} ${y1-2}Z`};
+const sleeve=(x,c,len=.42,pat,c2)=>['l','r'].map(s=>{const a=x.A[s];return limb(a[0],a[1],a[0]+(a[2]-a[0])*len,a[1]+(a[3]-a[1])*len,x.aw+7,c)}).join('');
+ART.tee=(x,c1,c2)=>sleeve(x,c1)+lay(topBody(x,0,x.T),c1)+`<ellipse cx="0" cy="3" rx="${x.w*.44}" ry="6" fill="${dark(c1,.25)}" opacity=".55"/>`+(c2?`<polygon points="${star5(10,4.6)}" transform="translate(0 ${x.T*.52})" fill="${c2}"/>`:'');
+ART.stripe=(x,c1,c2)=>sleeve(x,c1)+lay(topBody(x,0,x.T),c1,'s',c2);
+ART.hoodie=(x,c1,c2)=>`<ellipse cx="0" cy="-2" rx="${x.w*.7}" ry="14" fill="${dark(c1,.2)}"/>`+sleeve(x,c1,.95)+lay(topBody(x,0,x.T),c1)+`<path d="M${-x.w*.5} ${x.T*.62}H${x.w*.5}L${x.w*.6} ${x.T-6}H${-x.w*.6}Z" fill="${dark(c1,.15)}" opacity=".7"/><path d="M-5 2V${x.T*.4}M5 2V${x.T*.4}" stroke="${c2||'#fff'}" stroke-width="2.4" stroke-linecap="round"/>`;
+ART.shirt=(x,c1,c2)=>sleeve(x,c1,.5)+lay(topBody(x,0,x.T),c1)+`<path d="M${-x.w*.5} -1L0 18L${x.w*.5} -1L${x.w*.2} 10L-${x.w*.2} 10Z" fill="#fff"/>`+[.3,.5,.7].map(k=>`<circle cx="0" cy="${x.T*k}" r="2.4" fill="${c2||'#fff'}"/>`).join('');
+ART.sweater=(x,c1,c2)=>sleeve(x,c1,1)+lay(topBody(x,0,x.T),c1,'d',lite(c1,.45))+`<rect x="${-x.w*1.03}" y="${x.T-12}" width="${x.w*2.06}" height="12" rx="5" fill="${dark(c1,.2)}"/>`;
+ART.tank=(x,c1,c2)=>lay(`M${-x.w*.7} -2L${-x.w*.9} 22L${f1(-x.w*1.02)} ${x.T-2}Q0 ${x.T+8} ${f1(x.w*1.02)} ${x.T-2}L${x.w*.9} 22L${x.w*.7} -2Q0 14 ${-x.w*.7} -2Z`,c1,'d',c2||'#fff');
+const skirtD=(x,top,yb,k)=>`M${-x.w*1.02} ${top}Q${f1(-x.w*k*.8)} ${yb-14} ${f1(-x.w*k)} ${yb}Q0 ${yb+16} ${f1(x.w*k)} ${yb}Q${f1(x.w*k*.8)} ${yb-14} ${f1(x.w*1.02)} ${top}Z`;
+ART.sun=(x,c1,c2)=>lay(topBody(x,0,x.T*.7),c1)+lay(skirtD(x,x.T*.66,x.gy-(x.sit?6:34),2.1),c1,'d',c2||'#fff')+sleeve(x,c1,.3);
+ART.ball=(x,c1,c2)=>lay(topBody(x,0,x.T*.7),c1)+lay(skirtD(x,x.T*.66,x.gy-6,2.9),c1,'d',lite(c1,.6))+`<path d="M${-x.w} ${x.T*.7}Q0 ${x.T*.9} ${x.w} ${x.T*.7}" stroke="${c2||'#ffd34d'}" stroke-width="6" fill="none"/>`+[[-30,.9],[24,1],[-8,1.05],[44,.92]].map(p=>`<polygon points="${star5(5,2.4)}" transform="translate(${p[0]} ${x.gy*p[1]*.82})" fill="#fff" opacity=".9"/>`).join('');
+ART.tutu=(x,c1,c2)=>lay(topBody(x,0,x.T*.72),c1)+[0,1,2].map(i=>`<ellipse cx="0" cy="${x.T*.74+i*7}" rx="${x.w*(2.5-i*.2)}" ry="${12-i*2}" fill="${i%2?lite(c2||c1,.3):lite(c1,.25)}" opacity=".92"/>`).join('')+sleeve(x,c1,.2);
+ART.party=(x,c1,c2)=>lay(topBody(x,0,x.T*.7),c1)+[0,1,2].map(i=>lay(skirtD(x,x.T*.66+i*10,x.gy-(x.sit?10:44)+i*14,2.2+i*.2),i%2?c2||lite(c1,.4):c1,i==1?'d':null,'#fff')).join('')+sleeve(x,c1,.3);
+ART.gown=(x,c1,c2)=>sleeve(x,c1,.9)+lay(`M${-x.w} 18Q${-x.w} 2 ${-x.w*.5} -1Q0 12 ${x.w*.5} -1Q${x.w} 2 ${x.w} 18L${x.w*1.5} ${x.gy-4}Q0 ${x.gy+10} ${-x.w*1.5} ${x.gy-4}Z`,c1,'d',c2||'#fff')+`<path d="M${x.w*.4} ${x.T*.4}a9 9 0 1 0 6 12a7 7 0 1 1 -6 -12Z" fill="#ffe27a"/>`;
+const legsT=(x,c,end,wd)=>['l','r'].map((s,i)=>{const sg=i?1:-1,fx=x.F[i][0],hx_=x.sit?(sg*x.w*.42):(sg*x.w*.42),hy=x.T-8,ex=hx_+(fx-hx_)*end,ey=hy+(x.F[i][1]-hy)*end;return limb(hx_,hy,ex,ey,wd,c)}).join('');
+const band=(x,c)=>`<path d="M${-x.w*1.03} ${x.T-16}Q0 ${x.T-6} ${x.w*1.03} ${x.T-16}L${x.w*1.03} ${x.T+2}Q0 ${x.T+12} ${-x.w*1.03} ${x.T+2}Z" fill="${dark(c,.12)}"/>`;
+ART.shorts=(x,c1,c2)=>legsT(x,c1,.4,x.lw+8)+band(x,c1);
+ART.pants=(x,c1,c2)=>legsT(x,c1,.94,x.lw+6)+band(x,c1);
+ART.leggings=(x,c1,c2)=>legsT(x,c1,.96,x.lw+2)+band(x,c1)+`<path d="M${-x.w*.4} ${x.T}L${-x.w*.4} ${x.gy-10}" stroke="${c2||'#fff'}" stroke-width="2" opacity=".0"/>`;
+ART.skirt=(x,c1,c2)=>lay(skirtD(x,x.T-14,x.T+x.L*.42,1.85),c1,'d',c2||'#fff')+band(x,c1);
+const setBody=(x,c1,c2,long,legs)=>sleeve(x,c1,long?1:.35)+legsT(x,c1,legs,x.lw+8)+lay(topBody(x,0,x.T+4),c1,'d',c2||'#fff')+`<path d="M${-x.w*.5} 1Q0 12 ${x.w*.5} 1" stroke="${lite(c1,.6)}" stroke-width="3" fill="none"/>`;
+ART.romper=(x,c1,c2)=>setBody(x,c1,c2,0,.55)+`<circle cx="0" cy="${x.T*.55}" r="5" fill="#fff"/>`;
+ART.pajama=(x,c1,c2)=>setBody(x,c1,c2,1,.95);
+ART.sport=(x,c1,c2)=>setBody(x,c1,'#fff',1,.95)+`<path d="M${-x.w} 22L${-x.w*1.02} ${x.T}M${x.w} 22L${x.w*1.02} ${x.T}" stroke="${c2||'#fff'}" stroke-width="4"/>`;
+ART.suit=(x,c1,c2)=>sleeve(x,c1,1)+legsT(x,c1,.95,x.lw+7)+lay(topBody(x,0,x.T+6),c1)+`<path d="M${-x.w*.4} -1L0 ${x.T*.6}L${x.w*.4} -1L${x.w*.15} 8L-${x.w*.15} 8Z" fill="#fff"/><path d="M-4 8L4 8L6 ${x.T*.5}L0 ${x.T*.56}L-6 ${x.T*.5}Z" fill="${c2||'#ee5566'}"/>`;
+ART.onesie=(x,c1,c2)=>setBody(x,c1,c2,0,.5)+`<ellipse cx="0" cy="${x.T*.5}" rx="10" ry="8" fill="${lite(c1,.5)}"/>`;
+const feet=(x,fnc)=>x.F.map((p,i)=>`<g transform="translate(${f1(p[0])} ${f1(p[1])}) scale(${i?-1:1} 1)">${fnc(i)}</g>`).join('');
+ART.sneaker=(x,c1,c2)=>feet(x,()=>`<path d="M-17 4Q-17 -12 -6 -12H4Q8 -4 20 -2Q23 8 18 12H-14Q-17 12 -17 4Z" fill="${LG(c1)}"/><path d="M-17 8H21" stroke="#fff" stroke-width="4.5"/><path d="M-4 -9L2 -3M0 -11L6 -5" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`);
+ART.sandal=(x,c1)=>feet(x,()=>`<path d="M-16 8H20Q22 12 18 13H-14Q-17 12 -16 8Z" fill="${LG(c1)}"/><path d="M-8 8Q0 -8 10 8" stroke="${c1}" stroke-width="5" fill="none"/>`);
+ART.boot=(x,c1)=>feet(x,()=>`<path d="M-14 -22H8L10 -6Q22 -2 22 8Q22 13 17 13H-14Z" fill="${LG(c1)}"/><rect x="-14" y="-24" width="22" height="7" rx="3" fill="${lite(c1,.5)}"/>`);
+ART.ballet=(x,c1)=>feet(x,()=>`<path d="M-15 6Q-15 -6 -4 -6H6Q10 0 18 2Q20 12 12 13H-12Q-15 12 -15 6Z" fill="${LG(c1)}"/><path d="M-4 -4Q6 0 6 -4" stroke="#fff" stroke-width="2" fill="none"/><path d="M-3 -6L-9 -14M3 -6L9 -14" stroke="${c1}" stroke-width="2"/>`);
+ART.bootie=(x,c1)=>feet(x,()=>`<ellipse cx="2" cy="4" rx="17" ry="12" fill="${G(c1)}"/><rect x="-10" y="-8" width="20" height="9" rx="4" fill="#fff"/><circle cx="2" cy="-4" r="3" fill="${c1}"/>`);
+ART.socks=(x,c1,c2)=>feet(x,()=>`<rect x="-9" y="-20" width="19" height="26" rx="8" fill="${G(c1)}"/><rect x="-9" y="-20" width="19" height="7" rx="3" fill="${c2||'#fff'}"/><ellipse cx="3" cy="6" rx="14" ry="9" fill="${G(c1)}"/>`);
+ART.beanie=(c1,c2)=>`<path d="M-63 -12C-66 -80 66 -80 63 -12Q0 -28 -63 -12Z" fill="${LG(c1)}"/><path d="M-64 -14Q0 -30 64 -14L61 0Q0 -16 -61 0Z" fill="${c2||'#fff'}"/>${shine(-26,-52,22,7,-12,.7)}${sph(0,-76,12,c2||'#fff')}`;
+ART.sunhat=(c1,c2)=>`<ellipse cx="0" cy="-32" rx="88" ry="23" fill="${G(c1)}"/><path d="M-52 -34C-56 -102 56 -102 52 -34Q0 -18 -52 -34Z" fill="${LG(c1)}"/><path d="M-52 -34Q0 -18 52 -34L52 -48Q0 -32 -52 -48Z" fill="${c2||'#fff'}"/>${sph(-36,-44,8,c2||'#ffd34d')}${shine(-24,-76,22,7,-10,.7)}`;
+ART.cap=(c1,c2)=>`<path d="M-62 -14C-64 -76 64 -76 62 -14Z" fill="${LG(c1)}"/><path d="M-4 -18Q40 -14 70 -2Q60 8 -4 -4Z" fill="${G(c2||dark(c1,.2))}"/><circle cx="0" cy="-70" r="5" fill="${c2||'#fff'}"/>${shine(-24,-56,20,7,-12,.7)}`;
+ART.crown=(c1)=>`<path d="M-40 -48L-40 -78L-20 -62L0 -88L20 -62L40 -78L40 -48Q0 -40 -40 -48Z" fill="${LG('#ffcf3a')}" stroke="#d99a14" stroke-width="2" stroke-linejoin="round"/>${sph(0,-62,6,c1,1)}${sph(-26,-54,4.5,'#ff6db3')}${sph(26,-54,4.5,'#5aa9f0')}`;
+ART.bunny=(c1,c2)=>[-26,26].map((s,i)=>`<g transform="rotate(${i?14:-14} ${s} -50)"><ellipse cx="${s}" cy="-92" rx="14" ry="38" fill="${G(c1)}"/><ellipse cx="${s}" cy="-90" rx="7" ry="28" fill="${c2||'#ff9fcb'}" opacity=".8"/></g>`).join('')+`<path d="M-60 -22Q0 -74 60 -22" stroke="${c2||'#ff9fcb'}" stroke-width="7" fill="none" stroke-linecap="round"/>`;
+ART.glassR=(c1)=>[-23,23].map(c=>`<circle cx="${c}" cy="6" r="18" fill="#fff" fill-opacity=".18" stroke="${c1}" stroke-width="4"/>`).join('')+`<path d="M-5 5Q0 0 5 5" stroke="${c1}" stroke-width="3" fill="none"/>`;
+ART.glassS=(c1)=>[-23,23].map(c=>`<polygon points="${star5(20,9)}" transform="translate(${c} 6)" fill="${c1}" fill-opacity=".55" stroke="${c1}" stroke-width="3" stroke-linejoin="round"/>`).join('');
+ART.glassH=(c1)=>[-23,23].map(c=>`<g transform="translate(${c} 8) scale(1.5)"><path d="${HEART}" fill="${c1}" fill-opacity=".6" stroke="${c1}" stroke-width="2.4"/></g>`).join('')+`<path d="M-8 4Q0 -2 8 4" stroke="${c1}" stroke-width="3" fill="none"/>`;
+ART.glassU=(c1)=>[-23,23].map(c=>`<ellipse cx="${c}" cy="6" rx="19" ry="15" fill="#1c1030" stroke="${c1}" stroke-width="4"/>${shine(c-6,0,8,4)}`).join('')+`<path d="M-5 4Q0 0 5 4" stroke="${c1}" stroke-width="3" fill="none"/>`;
+ART.bow=(c1,c2)=>`<g transform="translate(38 -48) rotate(14)"><path d="M0 0L-26 -17L-26 17Z" fill="${LG(c1)}"/><path d="M0 0L26 -17L26 17Z" fill="${LG(c1)}"/>${sph(0,0,7,c2||'#fff')}</g>`;
+ART.clip=(c1)=>`<g transform="translate(-40 -46) rotate(-20)"><polygon points="${star5(11,5)}" fill="${LG(c1)}" stroke="#fff" stroke-width="1.5"/></g><g transform="translate(-26 -54) rotate(10)"><polygon points="${star5(8,3.6)}" fill="${LG(c1)}" stroke="#fff" stroke-width="1.2"/></g>`;
+ART.band=(c1,c2)=>`<path d="M-60 -16Q0 -86 60 -16" stroke="${c1}" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M-50 -34Q0 -76 50 -34" stroke="#fff" stroke-opacity=".4" stroke-width="2" fill="none"/>${sph(-40,-48,8,c2||'#fff')}`;
+ART.flower=(c1,c2)=>`<g transform="translate(-40 -46)">${[0,72,144,216,288].map(a=>`<ellipse cx="0" cy="-10" rx="7" ry="10" fill="${G(c1)}" transform="rotate(${a})"/>`).join('')}${sph(0,0,6,c2||'#ffd34d')}</g>`;
+ART.bowtie=(x,c1)=>`<g transform="translate(0 6)"><path d="M0 0L-16 -9L-16 9Z" fill="${LG(c1)}"/><path d="M0 0L16 -9L16 9Z" fill="${LG(c1)}"/>${sph(0,0,4.5,dark(c1,.2),0)}</g>`;
+ART.scarf=(x,c1,c2)=>`<path d="M${-x.w*.8} -2Q0 22 ${x.w*.8} -2L${x.w*.7} 12Q0 32 ${-x.w*.7} 12Z" fill="${LG(c1)}"/><path d="M${x.w*.3} 14L${x.w*.55} 50L${x.w*.2} 48L${x.w*.05} 20Z" fill="${G(c2||c1)}"/>`;
+ART.necklace=(x,c1)=>Array.from({length:11},(_,i)=>{const t=i/10,a=Math.PI*(.15+.7*t);return sph(-x.w*.7+t*x.w*1.4,6+Math.sin(Math.PI*t)*17,i==5?5.5:3.4,i==5?c1:'#ffffff',0)}).join('');
+ART.backpack=(x,c1)=>`<path d="M${-x.w*.6} 0L${-x.w*.5} ${x.T*.7}M${x.w*.6} 0L${x.w*.5} ${x.T*.7}" stroke="${dark(c1,.1)}" stroke-width="7" stroke-linecap="round"/>`;
+ART.purse=(x,c1)=>`<path d="M${-x.w*.7} 0L${x.w*1.1} ${x.T*.9}" stroke="${dark(c1,.2)}" stroke-width="4"/><g transform="translate(${x.w*1.1} ${x.T*.95})"><rect x="-17" y="-12" width="34" height="26" rx="7" fill="${LG(c1)}"/><path d="M-17 -4Q0 8 17 -4" stroke="${lite(c1,.5)}" stroke-width="2.4" fill="none"/>${sph(0,-1,4,'#ffd34d',0)}</g>`;
+const backBag=(x,c1)=>`<rect x="${-x.w*.9}" y="6" width="${x.w*1.8}" height="${x.T*.85}" rx="14" fill="${dark(c1,.25)}"/>`;
+const ARMP={down:(w,a)=>({l:[-w,10,-w-a*.12,10+a],r:[w,10,w+a*.12,10+a]}),up:(w,a)=>({l:[-w,10,-w-a*.5,10-a*.8],r:[w,10,w+a*.5,10-a*.8]}),wave:(w,a)=>({l:[-w,10,-w-a*.12,10+a],r:[w,10,w+a*.7,10-a*.55]}),hold:(w,a)=>({l:[-w,10,-w*.2,10+a*.75],r:[w,10,w*.2,10+a*.75]})};
+function fig(b,o={}){const a=AGE[b.age],hr=a.hr,hs=hr/62,w=a.w,T=a.T,L=a.L,sk=SKIN[b.skin],mood=o.mood||'smile',sit=b.age<2,gy=T+L;
+const A=ARMP[o.arms||'down'](w,a.arm),lw=14+b.age*2.4,aw=11+b.age*1.6;
+const F=sit?[[-(w*1.05+14),gy-6],[w*1.05+14,gy-6]]:[[-w*.44,gy-6],[w*.44,gy-6]];
+const X={w,T,L,gy,sit,A,F,lw,aw,age:b.age};
+const W0=o.wear||b.wear||{},W={};for(const k in W0){const q=ITEM[W0[k]];if(q&&q.min<=b.age)W[k]=W0[k]}
+const it=k=>ITEM[W[k]],full=it('set'),dr=it('dress'),top=!dr&&!full?it('top'):null,bot=!dr&&!full?it('bottom'):null;
+const draw=i=>i?ART[i.d](X,i.c1,i.c2):'';
+let s='';
+if(!o.noHead)s+=`<g transform="translate(0 ${f1(-hr*.9)}) scale(${f1(hs)})">${hairBack(hstyle(b),b.hair)}</g>`;
+if(!o.headOnly){
+s+=`<ellipse cx="0" cy="${gy+3}" rx="${w*2.1}" ry="12" fill="url(#shd)"/>`;
+[0,1].forEach(i=>{const sg=i?1:-1,hx0=sg*w*.42;s+=limb(hx0,T-8,F[i][0],F[i][1]-(sit?0:4),lw,sk)});
+s+=F.map(p=>`<ellipse cx="${f1(p[0])}" cy="${f1(p[1]+2)}" rx="${lw*.9}" ry="${lw*.58}" fill="${G(sk)}"/>`).join('');
+s+=limb(...A.l,aw,sk)+limb(...A.r,aw,sk)+`<circle cx="${f1(A.l[2])}" cy="${f1(A.l[3])}" r="${aw*.78}" fill="${G(sk)}"/><circle cx="${f1(A.r[2])}" cy="${f1(A.r[3])}" r="${aw*.78}" fill="${G(sk)}"/>`;
+s+=`<rect x="${-w}" y="0" width="${w*2}" height="${T}" rx="${w*.5}" fill="${LG(sk)}"/>`;
+if(!dr&&!full){ if(b.age<2)s+=`<path d="M${-w*1.05} ${T-26}C${-w*1.1} ${T+8} ${-w*.5} ${T+16} 0 ${T+16}S${w*1.1} ${T+8} ${w*1.05} ${T-26}Q0 ${T-8} ${-w*1.05} ${T-26}Z" fill="${LG('#ffffff')}"/><circle cx="-14" cy="${T+2}" r="3" fill="#ffb3d9"/><circle cx="12" cy="${T+6}" r="3" fill="#9fd4ff"/><circle cx="0" cy="${T-2}" r="3" fill="#ffd34d"/>`;
+else {s+=`<path d="M${-w*1.03} ${T-16}Q0 ${T-6} ${w*1.03} ${T-16}L${w*.9} ${T+8}L${w*.1} ${T+14}L-${w*.1} ${T+14}L${-w*.9} ${T+8}Z" fill="${LG('#f4f4ff')}"/>`;if(!top)s+=`<path d="M${-w*.7} -2L${-w*.9} 22L${-w*1.02} ${T-18}Q0 ${T-8} ${w*1.02} ${T-18}L${w*.9} 22L${w*.7} -2Q0 12 ${-w*.7} -2Z" fill="${LG('#f4f4ff')}"/>`}}
+s+=`<ellipse cx="0" cy="-3" rx="${w*.5}" ry="10" fill="${dark(sk,.25)}"/>`;
+s+=draw(bot)+draw(top)+draw(dr)+draw(full);
+s+=draw(it('socks'))+draw(it('shoes'))+draw(it('neck'));
+const bg=it('bag');if(bg&&bg.d=='backpack')s=s.replace(/<ellipse cx="0" cy="-3"/,backBag(X,bg.c1)+'<ellipse cx="0" cy="-3"');
+if(bg)s+=ART[bg.d](X,bg.c1);
+s+=`<circle cx="${f1(A.l[2])}" cy="${f1(A.l[3])}" r="${aw*.78}" fill="${G(sk)}"/><circle cx="${f1(A.r[2])}" cy="${f1(A.r[3])}" r="${aw*.78}" fill="${G(sk)}"/>`;
+if(b.nails&&b.nails.length)s+=[A.l,A.r].map((q,i)=>`<circle cx="${f1(q[2])}" cy="${f1(q[3]-aw*.3)}" r="3" fill="${b.nails[i*5]||'#ff4f9f'}"/>`).join('');
+}
+if(!o.noHead)s+=`<g transform="translate(0 ${f1(-hr*.9)}) scale(${f1(hs)})"><g class="${o.sleep?'':'brh'}">${head(b,mood,W)}</g></g>`;
+return {svg:s,h:gy+hr*1.85,hd:hr*.9,gy,A,X}}
+const figAt=(b,x,y,s,o)=>{const F=fig(b,o);return`<g transform="translate(${x} ${y-F.gy*s}) scale(${s})" id="${o&&o.id||''}">${F.svg}</g>`};
+const fitScale=(b,maxH)=>Math.min(1.2,maxH/(AGE[b.age].T+AGE[b.age].L+AGE[b.age].hr*1.85));
+const PAL=[['#ff7fb5','#ffffff','صورتی'],['#6ec1ff','#ffffff','آبی'],['#ffd34d','#ff7fb5','زرد'],['#9be37d','#ffffff','سبز'],['#b074ff','#ffd34d','بنفش'],['#ff8a5c','#ffffff','نارنجی'],['#f5f5fa','#ff7fb5','سفید'],['#e84a5f','#ffe27a','قرمز'],['#3fb9a8','#ffffff','فیروزه‌ای'],['#3a3f7a','#ffd34d','سرمه‌ای']];
+const DES=[['set','onesie','بادی',40,'baby',0],['set','romper','رامپر',55,'baby',0],['set','pajama','پیژامه',60,'baby',0],['shoes','bootie','پاپوش نرم',30,'baby',0],['socks','socks','جوراب',15,'baby',0],['hat','beanie','کلاه بافتنی',35,'baby',0],['hat','bunny','کلاه خرگوشی',60,'baby',0],['hairacc','bow','پاپیون مو',25,'baby',0],['hairacc','band','هدبند',25,'baby',0],
+['dress','sun','سارافون',70,'girl',2],['dress','ball','لباس توپی',95,'girl',2],['dress','tutu','لباس تور',110,'girl',2],['dress','party','لباس مجلسی',140,'girl',2],['dress','gown','لباس شاهدخت',200,'girl',2],['bottom','skirt','دامن',50,'girl',2],['top','tank','رکابی',35,'girl',2],
+['top','tee','تی‌شرت',40,'sport',2],['top','stripe','تی‌شرت راه‌راه',45,'sport',2],['top','hoodie','هودی',80,'sport',2],['top','shirt','پیراهن',70,'sport',2],['top','sweater','پلیور',75,'sport',2],['bottom','shorts','شلوارک',40,'sport',2],['bottom','pants','شلوار',55,'sport',2],['bottom','leggings','ساق‌بلند',45,'sport',2],['set','sport','ست ورزشی',90,'sport',2],['set','suit','کت‌شلوار',160,'sport',2],
+['shoes','sneaker','کفش کتانی',65,'shoe',2],['shoes','sandal','صندل',45,'shoe',2],['shoes','boot','بوت',85,'shoe',2],['shoes','ballet','کفش عروسکی',70,'shoe',2],
+['hat','sunhat','کلاه حصیری',50,'acc',1],['hat','cap','کلاه لبه‌دار',45,'acc',2],['hat','crown','تاج',250,'acc',1],['glasses','glassR','عینک گرد',40,'acc',2],['glasses','glassS','عینک ستاره‌ای',55,'acc',2],['glasses','glassH','عینک قلبی',55,'acc',2],['glasses','glassU','عینک آفتابی',60,'acc',2],['hairacc','clip','گیره ستاره',20,'acc',1],['hairacc','flower','گل سر',30,'acc',1],['neck','bowtie','پاپیون',35,'acc',2],['neck','scarf','شال‌گردن',55,'acc',2],['neck','necklace','گردنبند',80,'acc',2],['bag','backpack','کوله‌پشتی',90,'acc',2],['bag','purse','کیف دوشی',80,'acc',2]];
+const ITEM={},SHOPS=[{id:'baby',n:'نوزاد و کوچولو',ic:'🍼',c:'#9fd4ff'},{id:'girl',n:'بوتیک دخترانه',ic:'👗',c:'#ff9fcb'},{id:'sport',n:'لباس روزمره',ic:'👕',c:'#7fe0b0'},{id:'shoe',n:'کفش‌فروشی',ic:'👟',c:'#ffd37a'},{id:'acc',n:'اکسسوری',ic:'👑',c:'#c9a0ff'},{id:'beauty',n:'لوازم آرایش',ic:'💄',c:'#ff8fb0'},{id:'food',n:'خوراکی و مراقبت',ic:'🥣',c:'#ffb36b'},{id:'toy',n:'اسباب‌بازی و دکور',ic:'🧸',c:'#8fd0ff'}];
+DES.forEach((d,i)=>{for(let k=0;k<3;k++){const p=PAL[(i*3+k*4)%10],id=d[0]+'_'+d[1]+k;ITEM[id]={id,slot:d[0],d:d[1],c1:p[0],c2:p[1],n:d[2]+' '+p[2],p:d[3]+k*5,shop:d[4],min:d[5],k:'w'}}});
+const LIP=['#ff4f7b','#e8334f','#ff8fa8','#c2185b','#ff7a59'],BLUSH=['#ff6f9c','#ff9f7a','#ff5c8a'],SHAD=['#b074ff','#4fa9ff','#ff9fcb','#3fe0c0'],NAILC=['#ff4f9f','#e8334f','#b074ff','#4fa9ff','#3fe0c0','#ffd34d','#ff8a5c','#ffffff','#2b2b45','#ff9fcb'];
+LIP.forEach((c,i)=>ITEM['lip'+i]={id:'lip'+i,slot:'lip',c1:c,n:'رژ لب '+fn(i+1),p:30,shop:'beauty',min:2,k:'m'});
+BLUSH.forEach((c,i)=>ITEM['bl'+i]={id:'bl'+i,slot:'blush',c1:c,n:'رژگونه '+fn(i+1),p:25,shop:'beauty',min:2,k:'m'});
+SHAD.forEach((c,i)=>ITEM['sh'+i]={id:'sh'+i,slot:'shadow',c1:c,n:'سایه چشم '+fn(i+1),p:30,shop:'beauty',min:2,k:'m'});
+NAILC.forEach((c,i)=>ITEM['nl'+i]={id:'nl'+i,slot:'nail',c1:c,n:'لاک '+fn(i+1),p:20,shop:'beauty',min:0,k:'n'});
+const HSTP={none:0,tuft:0,short:0,long:60,pig:60,bun:80,curly:80};
+const CONS=[{id:'milk',n:'شیر',e:'🍼',p:0,ef:{food:22,joy:2},t:'food',free:1},{id:'puree',n:'پوره میوه',e:'🥣',p:8,ef:{food:20,joy:4},t:'food'},{id:'banana',n:'موز',e:'🍌',p:5,ef:{food:14,joy:3},t:'food'},{id:'apple',n:'سیب',e:'🍎',p:5,ef:{food:14,joy:3},t:'food'},{id:'juice',n:'آب‌میوه',e:'🧃',p:6,ef:{food:8,joy:7},t:'food'},{id:'cookie',n:'کلوچه',e:'🍪',p:7,ef:{food:8,joy:11},t:'food'},{id:'soup',n:'سوپ',e:'🍲',p:12,ef:{food:30,joy:3},t:'food'},{id:'cake',n:'کیک تولد',e:'🍰',p:25,ef:{food:12,joy:20},t:'food'},
+{id:'diaper',n:'پوشک (۶ تایی)',e:'🧷',p:12,pack:6,t:'care'},{id:'powder',n:'پودر بچه',e:'🧴',p:9,pack:3,t:'care'},{id:'soap',n:'صابون و حباب',e:'🧼',p:8,pack:3,t:'care'}];
+const CONSM={};CONS.forEach(c=>CONSM[c.id]=c);
+const TOYS=[{id:'rattle',n:'جغجغه',p:0},{id:'ball',n:'توپ رنگی',p:0},{id:'teddy',n:'خرس مهربان',p:45},{id:'duck',n:'اردک حمام',p:30},{id:'blocks',n:'مکعب‌ها',p:40},{id:'drum',n:'طبل',p:50},{id:'car',n:'ماشین',p:55}];
+const ROOMS=[['crib','تخت نوزاد',120,120],['bed','تخت',150,150],['sofa','مبل',130,130],['shelf','کتابخانه',90,90],['rug','فرشینه',70,150],['lamp','آباژور',45,44],['plant','گلدان',40,50],['window','پنجره',60,100],['toybox','جعبه اسباب‌بازی',55,80],['poster','پوستر',30,64],['balloon','بادکنک',25,50],['clock','ساعت دیواری',35,56],['hs','سفرهٔ هفت‌سین',0,130],['wm','هندوانهٔ شب یلدا',0,80]];
+const WALLS=['#ffe3ef','#e2f0ff','#e6ffe9','#fff2cc','#efe2ff','#ffe9de'],FLOORS=['#e9c79a','#c89d73','#d9e3f0','#bfe3c6','#f0d6e8'];
+ROOMS.forEach(r=>ITEM['rm_'+r[0]]={id:'rm_'+r[0],slot:'room',n:r[1],p:r[2],shop:'toy',min:0,k:'r',w:r[3],seas:r[0]=='hs'||r[0]=='wm'});
+TOYS.forEach(t=>ITEM['ty_'+t.id]={id:'ty_'+t.id,slot:'toy',n:t.n,p:t.p,shop:'toy',min:0,k:'t'});
+WALLS.forEach((c,i)=>ITEM['wl'+i]={id:'wl'+i,slot:'wall',c1:c,n:'کاغذدیواری '+fn(i+1),p:i?30:0,shop:'toy',min:0,k:'v'});
+FLOORS.forEach((c,i)=>ITEM['fl'+i]={id:'fl'+i,slot:'floor',c1:c,n:'کف‌پوش '+fn(i+1),p:i?30:0,shop:'toy',min:0,k:'v'});
+const PETS=[['cat','گربه',150],['dog','سگ',180],['bunny','خرگوش',160]];
+const XPT=[0,160,420,850,1500];
+const stageOf=xp=>{let a=0;XPT.forEach((t,i)=>{if(xp>=t)a=i});return a};
+const MIS=[['feed','به کوچولو غذا بده',3,25],['bath','حمامش کن',1,30],['diaper','پوشکش را عوض کن',2,20],['sleep','بخوابانش',1,25],['play','با او بازی کن',3,25],['dress','لباسش را عوض کن',2,25],['buy','از مرکز خرید چیزی بخر',1,30],['name','یک اسم را به علاقه‌مندی‌ها اضافه کن',1,20],['room','دکور اتاق را تغییر بده',2,25],['photo','یک عکس در آلبوم بگیر',1,30],['fashion','در مسابقهٔ مد شرکت کن',1,40],['cake','کیک تزیین کن',1,40],['salon','در سالن زیبایی کار کن',1,30]];
+const ACH=[['feed',10,'اولین غذاها','۱۰ بار غذا دادن'],['bath',8,'شاهزادهٔ حباب','۸ بار حمام'],['dress',15,'طراح لباس','۱۵ بار تعویض لباس'],['buy',10,'مشتری ویژه','۱۰ خرید'],['photo',5,'عکاس خانواده','۵ عکس در آلبوم'],['name',5,'نام‌شناس','۵ اسم مورد علاقه'],['fashion',5,'ستارهٔ مد','۵ مسابقهٔ مد'],['cake',3,'شیرینی‌پز','۳ کیک'],['play',20,'همبازی خوب','۲۰ بار بازی'],['sleep',8,'خواب شیرین','۸ بار خواب']];
+function season(){const d=new Date(),m=d.getMonth()+1,y=d.getDate();if(m==12&&y>=18&&y<=24)return{id:'yalda',n:'شب یلدا مبارک',em:'🍉',c:'#b3203f',bg:'#3a0d2a'};if((m==3&&y>=17)||(m==4&&y<=3))return{id:'nowruz',n:'نوروزتان پیروز',em:'🌸',c:'#2e9b5f',bg:'#17402f'};return null}
+const NAMES=[];const CATS={shah:['شاهنامه','#c58a1a'],old:['ایران باستان','#7a5bb8'],nat:['طبیعت','#2e9b5f'],fa:['فارسی اصیل','#e0568b'],rev:['ریشه نیازمند بررسی','#8a8f9a']};
+function parseNames(){const raw=window.NAMES_RAW||'';raw.trim().split('\n').forEach(l=>{const m=l.match(/^(g|b)\s+(\S+)\s+(\w+)\s+(.+)$/);if(m)NAMES.push({g:m[1],n:m[2],c:m[3],m:m[4]})})}
+const TM=[];const later=(f,ms)=>{const t=setTimeout(f,ms);TM.push(t);return t},every=(f,ms)=>{const t=setInterval(f,ms);TM.push(t);return t};
+const clr=()=>{TM.splice(0).forEach(t=>{clearTimeout(t);clearInterval(t)})};
+let V,cur='',SC={};
+const toast=(m,ms=1800)=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),ms)};
+const updTop=()=>{$('#co').textContent=fn(S.coins);$('#sr').textContent=fn(S.stars)};
+function pop(x,y,txt,col){const d=document.createElement('div');d.className='pp';d.textContent=txt;d.style.cssText=`left:${x}px;top:${y}px;color:${col||'#fff'}`;document.body.appendChild(d);setTimeout(()=>d.remove(),1100)}
+const center=el=>{const r=el.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height*.3]};
+function earn(n,el){S.coins+=n;updTop();snd('coin');const c=el?center(el):[innerWidth/2,innerHeight/2];pop(c[0],c[1],'+'+fn(n)+' 🪙','#ffe27a');save()}
+function spend(n){if(S.coins<n){toast('سکه‌ات کافی نیست 🪙');snd('err');return false}S.coins-=n;updTop();save();return true}
+function grew(a){snd('win');vib(40);modal(`<div class=big>🎉</div><h2>بزرگ شد!</h2><p>${esc(S.name||'کوچولو')} حالا «${AGES[a]}» است.<br>لباس‌ها و کارهای تازه باز شد.</p>`,[['عالیه!']])}
+function addXp(n){S.xp+=n;if(S.auto){const a=stageOf(S.xp);if(a>S.age){S.age=a;later(()=>grew(a),600)}}}
+const yest=()=>{const d=new Date(Date.now()-864e5);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+function daily(){const d=S.daily;if(d.day!=today()){d.day=today();d.claimed={};d.prog={}}return d}
+const todayMis=()=>{const r=seedRnd('m'+today()),a=MIS.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,4)};
+function ev(k,n=1){S.cnt[k]=(S.cnt[k]||0)+n;const d=daily();d.prog[k]=(d.prog[k]||0)+n;ACH.forEach(a=>{if(!S.ach[a[0]]&&S.cnt[a[0]]>=a[1]){S.ach[a[0]]=1;S.stars+=3;later(()=>{toast('🏆 دستاورد: '+a[2]+' (+۳ ⭐)',2600);snd('win')},700)}});updTop();save()}
+function bump(k,v){S.st[k]=clamp(S.st[k]+v,0,100);}
+const mood=()=>{const m=Math.min(...Object.values(S.st));return m<22?'sad':'smile'};
+function modal(html,btns,cb){const m=document.createElement('div');m.className='md';m.innerHTML=`<div class=mb>${html}<div class=mbt></div></div>`;const bt=m.querySelector('.mbt');btns.forEach((b,i)=>{const e=document.createElement('button');e.className='btn '+(b[1]||'');e.textContent=b[0];e.onclick=()=>{snd('click');m.remove();cb&&cb(i)};bt.appendChild(e)});document.body.appendChild(m);return m}
+function drag(e,ghost,onMove,onDrop){e.preventDefault();const g=document.createElement('div');g.className='gh';g.innerHTML=ghost;document.body.appendChild(g);const mv=p=>{g.style.transform=`translate(${p.clientX}px,${p.clientY}px)`;onMove&&onMove(p)};mv(e);const up=p=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);g.remove();onDrop&&onDrop(p)};addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
+const hit=(p,sel,pad=0)=>{const el=typeof sel=='string'?$(sel):sel;if(!el)return false;const r=el.getBoundingClientRect();return p.clientX>r.left-pad&&p.clientX<r.right+pad&&p.clientY>r.top-pad&&p.clientY<r.bottom+pad};
+const svgPt=(svg,p)=>{const q=svg.createSVGPoint();q.x=p.clientX;q.y=p.clientY;return q.matrixTransform(svg.getScreenCTM().inverse())};
+function go(n,a){clr();$$('.gh,.md').forEach(e=>e.remove());cur=n;V.innerHTML='';V.className='v';const s=SC[n];$('#tt').textContent=s.t||'';s.r(V,a);snd('open');if(n!='home')save()}
+const back=()=>{snd('back');go('home')};
+const VB='0 0 360 420',BY=388;
+const bsc=()=>fitScale(S,300);
+const bpos=(lx,ly)=>{const s=bsc(),g=AGE[S.age].T+AGE[S.age].L;return[180+lx*s,BY-g*s+ly*s]};
+const babyG=o=>figAt(S,180,BY,bsc(),o);
+function setBaby(o){const g=$('#bw');if(g)g.innerHTML=babyG(o)}
+const scene=(bg,o,extra)=>`<svg class=sg viewBox="${VB}" preserveAspectRatio="xMidYMax slice">${bg}<g id=bw>${babyG(o||{mood:mood()})}</g>${extra||''}<g id=fxg></g></svg>`;
+const wallFloor=(w,f,fy=292)=>`<rect width=360 height=420 fill="${VG(w,mix(w,'#ffffff',.5))}"/><rect width=360 height=${fy} fill="url(#pdt)" opacity=".35"/><rect y=${fy} width=360 height=${420-fy} fill="${VG(f,dark(f,.3))}"/><path d="M0 ${fy}H360" stroke="${dark(f,.4)}" stroke-width="4"/><rect y=${fy-12} width=360 height=14 fill="${lite(w,.5)}" opacity=".8"/>`+[0,1,2,3,4].map(i=>`<path d="M${i*90-20} ${fy}L${i*90-90+(i-2)*-14} 420" stroke="${dark(f,.3)}" stroke-width="1.5" opacity=".35"/>`).join('');
+const BG={
+room:()=>wallFloor(WALLS[S.room.wall]||WALLS[0],FLOORS[S.room.floor]||FLOORS[0])+roomItems(),
+bath:()=>`<rect width=360 height=420 fill="${VG('#bfe9ff','#e8f8ff')}"/><rect width=360 height=292 fill="url(#ptl)" opacity=".7"/><rect y=292 width=360 height=128 fill="${VG('#9fd0e8','#6fa8c8')}"/><g transform="translate(180 330)"><ellipse cx=0 cy=40 rx=165 ry=22 fill="url(#shd)"/><path d="M-160 -10H160L140 70Q0 100 -140 70Z" fill="${VG('#ffffff','#efe4ff')}"/><path d="M-160 -10H160" stroke="#cfe6f5" stroke-width="10" stroke-linecap="round"/><path d="M-150 -4H150L134 38Q0 60 -134 38Z" fill="${VG('#8fd8ff','#5fb6ea')}" opacity=".85"/>${shine(-90,22,50,8,-6,.5)}</g>`,
+kitchen:()=>wallFloor('#fff1d6','#d9b48a')+`<rect x=20 y=40 width=130 height=110 rx=10 fill="${VG('#ffffff','#efe4ff')}" stroke="#e8d3b0" stroke-width=4 /><rect x=34 y=54 width=102 height=82 rx=6 fill="${VG('#bfe9ff','#e8f8ff')}"/><path d="M85 54V136M34 95H136" stroke="#fff" stroke-width=5 /><rect x=230 y=70 width=100 height=70 rx=10 fill="${LG('#ffb3d0')}"/><circle cx=262 cy=105 r=14 fill="${G('#fff')}"/><circle cx=300 cy=105 r=14 fill="${G('#fff')}"/><rect x=0 y=262 width=360 height=40 fill="${LG('#f0c48a')}"/>`,
+night:()=>`<rect width=360 height=420 fill="${VG('#2a1f5e','#4b3a8c')}"/>`+[[40,40],[110,80],[250,50],[310,110],[200,30],[70,140],[330,40]].map((p,i)=>`<polygon points="${star5(i%2?5:7,2.5)}" transform="translate(${p[0]} ${p[1]})" fill="#ffe9a6" opacity=".9"><animate attributeName="opacity" values=".4;1;.4" dur="${2+i*.3}s" repeatCount="indefinite"/></polygon>`).join('')+`<circle cx=290 cy=80 r=34 fill="${G('#fff3c0')}"/><circle cx=302 cy=72 r=30 fill="#3a2d78"/><rect y=300 width=360 height=120 fill="${VG('#6a4aa8','#3d2a78')}"/><rect x=30 y=290 width=300 height=60 rx=26 fill="${LG('#8e6fd8')}"/>`,
+salon:()=>wallFloor('#ffe0ef','#f2c8dd')+`<rect x=40 y=30 width=120 height=170 rx=60 fill="${VG('#ffffff','#efe4ff')}" stroke="#f0b0cc" stroke-width=6 /><rect x=52 y=42 width=96 height=146 rx=48 fill="${VG('#e6f6ff','#b9dcf2')}"/>${shine(80,80,28,10,-35,.8)}<rect x=220 y=60 width=110 height=14 rx=7 fill="${VG('#ffffff','#efe4ff')}"/>${['#ff7fb5','#b074ff','#6ec1ff','#ffd34d'].map((c,i)=>`<rect x=${228+i*26} y=34 width=16 height=28 rx=5 fill="${LG(c)}"/>`).join('')}`,
+closet:()=>wallFloor('#efe2ff','#d9c4f2')+`<rect x=16 y=34 width=328 height=230 rx=12 fill="${VG('#ffffff','#efe4ff')}" stroke="#d6bff0" stroke-width=5 opacity=".92"/><path d="M180 34V264" stroke="#d6bff0" stroke-width=4 /><path d="M20 90H340" stroke="#c9a9ea" stroke-width=5 /><g opacity=".9">${['#ff7fb5','#6ec1ff','#ffd34d','#9be37d','#b074ff','#ff8a5c'].map((c,i)=>`<path d="M${40+i*52} 94L${54+i*52} 94L${64+i*52} 140L${30+i*52} 140Z" fill="${LG(c)}"/>`).join('')}</g>`,
+play:()=>wallFloor('#e6f7ff','#9be0a8',280)+`<ellipse cx=180 cy=360 rx=170 ry=30 fill="${G('#ffb3d0')}" opacity=".8"/>`+[[40,250,'#ff7fb5'],[310,240,'#6ec1ff']].map(p=>`<path d="M${p[0]} ${p[1]}Q${p[0]-20} ${p[1]-40} ${p[0]} ${p[1]-60}" stroke="#aaa" fill="none"/>${sph(p[0],p[1]-80,24,p[2])}`).join('')
+};
+const RA={
+crib:()=>`<rect x=-60 y=-70 width=120 height=70 rx=8 fill="${LG('#fff')}" opacity=".5"/>${Array.from({length:9},(_,i)=>`<rect x=${-56+i*14} y=-76 width=5 height=82 rx=2.5 fill="${LG('#f5d6a8')}"/>`).join('')}<rect x=-64 y=-80 width=128 height=9 rx=4 fill="${LG('#e8b97a')}"/><rect x=-60 y=-30 width=120 height=26 rx=10 fill="${LG('#9fd4ff')}"/>`,
+bed:()=>`<rect x=-75 y=-60 width=150 height=60 rx=10 fill="${LG('#c98a52')}"/><rect x=-75 y=-96 width=18 height=96 rx=8 fill="${LG('#a76a38')}"/><rect x=-66 y=-46 width=134 height=32 rx=12 fill="${LG('#ff9fcb')}"/><rect x=-60 y=-58 width=44 height=18 rx=9 fill="${LG('#fff')}"/>`,
+sofa:()=>`<rect x=-65 y=-70 width=130 height=48 rx=18 fill="${LG('#b074ff')}"/><rect x=-72 y=-44 width=144 height=44 rx=16 fill="${LG('#c8a0ff')}"/><rect x=-72 y=-52 width=22 height=54 rx=10 fill="${LG('#9a5ce8')}"/><rect x=50 y=-52 width=22 height=54 rx=10 fill="${LG('#9a5ce8')}"/>`,
+shelf:()=>`<rect x=-45 y=-120 width=90 height=120 rx=6 fill="${LG('#d49a5a')}"/>${[0,1,2].map(i=>`<rect x=-39 y=${-112+i*38} width=78 height=32 rx=3 fill="${dark('#d49a5a',.25)}"/>${['#ff7fb5','#6ec1ff','#ffd34d'].map((c,j)=>`<rect x=${-34+j*22+i*3} y=${-108+i*38} width=16 height=${24-j*2} rx=2 fill="${LG(c)}"/>`).join('')}`).join('')}`,
+rug:()=>`<ellipse cx=0 cy=-6 rx=76 ry=20 fill="${G('#ff9fcb')}"/><ellipse cx=0 cy=-6 rx=56 ry=13 fill="${G('#ffd3e6')}"/><ellipse cx=0 cy=-6 rx=34 ry=7 fill="${G('#ff9fcb')}"/>`,
+lamp:()=>`<rect x=-3 y=-70 width=6 height=70 fill="${LG('#8a6a50')}"/><ellipse cx=0 cy=-2 rx=16 ry=5 fill="${G('#8a6a50')}"/><path d="M-20 -62L-12 -92H12L20 -62Z" fill="${LG('#ffe27a')}"/><circle cx=0 cy=-70 r=36 fill="url(#spot)" opacity=".5"/>`,
+plant:()=>`<path d="M-15 -26H15L11 0H-11Z" fill="${LG('#d9794a')}"/>${[[-20,-50,-30],[0,-62,0],[20,-50,30],[-8,-44,-14],[8,-44,14]].map(p=>`<ellipse cx=${p[0]} cy=${p[1]} rx=8 ry=22 fill="${G('#4fc27a')}" transform="rotate(${p[2]} ${p[0]} ${p[1]+14})"/>`).join('')}`,
+window:()=>`<rect x=-46 y=-96 width=92 height=96 rx=8 fill="${LG('#fff')}"/><rect x=-38 y=-88 width=76 height=80 rx=4 fill="${VG('#8fd0ff','#e8f8ff')}"/><path d="M0 -88V-8M-38 -48H38" stroke="#fff" stroke-width=5 /><circle cx=16 cy=-66 r=9 fill="${G('#ffe27a')}"/>`,
+toybox:()=>`<rect x=-38 y=-40 width=76 height=40 rx=6 fill="${LG('#6ec1ff')}"/><rect x=-42 y=-48 width=84 height=12 rx=5 fill="${LG('#4a9fe0')}"/>${sph(-14,-56,10,'#ff7fb5')}<rect x=4 y=-66 width=16 height=16 rx=3 fill="${LG('#ffd34d')}"/>`,
+poster:()=>`<rect x=-30 y=-70 width=60 height=70 rx=4 fill="${LG('#fff')}"/><rect x=-25 y=-65 width=50 height=60 fill="${VG('#a8e0ff','#ffe0f0')}"/><polygon points="${star5(14,6)}" transform="translate(0 -40)" fill="#ffd34d"/>`,
+balloon:()=>`<path d="M0 -50Q-6 -20 0 0" stroke="#999" fill="none"/>${sph(0,-70,22,'#ff6f9c')}${sph(-22,-60,16,'#6ec1ff')}${sph(20,-58,16,'#ffd34d')}`,
+clock:()=>`<circle cx=0 cy=-28 r=26 fill="${LG('#fff')}" stroke="#e8b97a" stroke-width=6 /><path d="M0 -28V-44M0 -28L12 -22" stroke="#555" stroke-width=3 stroke-linecap="round"/>`,
+hs:()=>`<rect x=-65 y=-40 width=130 height=10 rx=4 fill="${LG('#fff')}"/><rect x=-60 y=-30 width=8 height=30 fill="${LG('#c98a52')}"/><rect x=52 y=-30 width=8 height=30 fill="${LG('#c98a52')}"/>${['#e84a5f','#ffd34d','#4fc27a','#b074ff','#ff8a5c','#6ec1ff','#f5f5fa'].map((c,i)=>sph(-50+i*17,-48,7,c)).join('')}<path d="M-20 -58h40" stroke="#ffd34d" stroke-width=3 />`,
+wm:()=>`<path d="M-36 -30A36 36 0 0 0 36 -30Z" fill="${LG('#e84a5f')}"/><path d="M-36 -30A36 36 0 0 0 36 -30" stroke="#3fa65a" stroke-width=7 fill="none"/>${[-18,0,18].map(x=>`<ellipse cx=${x} cy=-18 rx=2.4 ry=4 fill="#2b1a10"/>`).join('')}`
+};
+function roomItems(){return[...S.room.items].sort((a,b)=>a.y-b.y).map((it,i)=>{const r=RA[it.id];return r?`<g class=ri data-i="${S.room.items.indexOf(it)}" transform="translate(${it.x} ${it.y}) scale(${it.s||1})"><ellipse cx=0 cy=2 rx=${(ITEM['rm_'+it.id].w||80)*.45} ry=6 fill="url(#shd)"/>${r()}</g>`:''}).join('')}
+const MET=[['food','🍼','#ff9f5c'],['clean','🛁','#4fb8f0'],['joy','😊','#ff7fb5'],['energy','😴','#9a7cf0']];
+const meters=()=>`<div class=mt>${MET.map(m=>`<div class=m title="${m[0]}"><i>${m[1]}</i><b><u data-k=${m[0]} style="width:${S.st[m[0]]}%;background:${m[2]}"></u></b></div>`).join('')}</div>`;
+const updMeters=()=>$$('.mt u').forEach(u=>u.style.width=S.st[u.dataset.k]+'%');
+const sparkle=(n=6)=>{const g=$('#fxg');if(!g)return;const c=bpos(0,AGE[S.age].T*.4);for(let i=0;i<n;i++){const x=c[0]+rnd(-60,60),y=c[1]+rnd(-80,40),d=document.createElementNS('http://www.w3.org/2000/svg','text');d.textContent=pick(['💖','✨','⭐','💕']);d.setAttribute('x',x);d.setAttribute('y',y);d.setAttribute('font-size',rnd(14,24));d.setAttribute('class','fl');g.appendChild(d);setTimeout(()=>d.remove(),1300)}};
+const stageOfBaby=()=>`${esc(S.name||'کوچولو')} · ${AGES[S.age]}`;
+const tickAll=()=>{bump('food',-.9);bump('clean',-.6);bump('joy',-.7);bump('energy',-.5);updMeters()};
+SC.home={t:'دنیای کوچولوی من',r(el){
+const se=season(),nx=S.age<4?XPT[S.age+1]:0,pc=S.age<4?clamp((S.xp-XPT[S.age])/(nx-XPT[S.age])*100,0,100):100,dg=daily(),gift=S.daily.giftDay!=today();
+const pet=S.pet?`<g transform="translate(70 ${BY-2})" id=pt class=pet>${PA[S.pet]()}</g>`:'';
+el.innerHTML=`<div class=sc><div class=hd><div class=card><b>${stageOfBaby()}</b><small>${S.age<4?'تجربه '+fn(S.xp)+' / '+fn(nx):'بزرگ‌ترین مرحله'}</small><em><u style="width:${pc}%"></u></em></div>${meters()}</div>${se?`<div class=ban style="background:${se.c}">${se.em} ${se.n} ${se.em} — جایزهٔ ویژه امروز!</div>`:''}${scene(BG.room(),{mood:mood()},pet)}
+<div class=dock>${[['care','🍼','مراقبت'],['dress','👗','لباس'],['salon','💇','سالن'],['mall','🛍️','خرید'],['room','🏠','اتاق'],['names','📖','اسم‌ها'],['album','📷','آلبوم'],['miss','🎯','ماموریت'],['fashion','🌟','مسابقه مد'],['cake','🎂','کیک']].map(d=>`<button class=dk data-g=${d[0]}><i>${d[1]}</i><span>${d[2]}</span>${d[0]=='miss'&&gift?'<em class=dot></em>':''}</button>`).join('')}</div></div>`;
+el.querySelectorAll('.dk').forEach(b=>b.onclick=()=>go(b.dataset.g));
+const bb=$('#bw');bb.style.cursor='pointer';let tk=0;bb.onpointerdown=()=>{tk++;snd(tk%3?'giggle':'boing');vib(15);bump('joy',2);sparkle(3);updMeters();if(tk%5==0){ev('play');addXp(1)}if(S.st.joy>=99&&tk%8==0)toast('چقدر خوشحاله! 😍')};
+const p=$('#pt');if(p)p.onpointerdown=()=>{snd('boing');toast(({cat:'میو میو 🐱',dog:'هاپ هاپ 🐶',bunny:'قلقلی! 🐰'})[S.pet])};
+every(()=>{tickAll();if(Math.random()<.5)setBaby({mood:mood()})},12000);
+}};
+const PA={cat:()=>`<ellipse cx=0 cy=-2 rx=26 ry=8 fill="url(#shd)"/><ellipse cx=0 cy=-20 rx=22 ry=18 fill="${G('#ffb36b')}"/><circle cx=0 cy=-46 r=17 fill="${G('#ffb36b')}"/><path d="M-14 -56L-12 -70L-3 -60ZM14 -56L12 -70L3 -60Z" fill="${G('#ffb36b')}"/><circle cx=-6 cy=-48 r=3 fill="#222"/><circle cx=6 cy=-48 r=3 fill="#222"/><path d="M-3 -41Q0 -38 3 -41" stroke="#b8324f" fill="none" stroke-width=2 /><path d="M20 -16Q40 -24 34 -42" stroke="#ffb36b" stroke-width=7 fill="none" stroke-linecap="round"/>`,
+dog:()=>`<ellipse cx=0 cy=-2 rx=28 ry=8 fill="url(#shd)"/><ellipse cx=0 cy=-20 rx=24 ry=18 fill="${G('#e8c49a')}"/><circle cx=0 cy=-46 r=18 fill="${G('#e8c49a')}"/><ellipse cx=-18 cy=-44 rx=8 ry=14 fill="${G('#a06a3a')}" /><ellipse cx=18 cy=-44 rx=8 ry=14 fill="${G('#a06a3a')}"/><circle cx=-6 cy=-48 r=3 fill="#222"/><circle cx=6 cy=-48 r=3 fill="#222"/><ellipse cx=0 cy=-40 rx=5 ry=3.5 fill="#222"/>`,
+bunny:()=>`<ellipse cx=0 cy=-2 rx=24 ry=7 fill="url(#shd)"/><ellipse cx=0 cy=-18 rx=20 ry=16 fill="${G('#f5f5fa')}"/><circle cx=0 cy=-42 r=15 fill="${G('#f5f5fa')}"/><ellipse cx=-8 cy=-68 rx=6 ry=18 fill="${G('#f5f5fa')}"/><ellipse cx=8 cy=-68 rx=6 ry=18 fill="${G('#f5f5fa')}"/><ellipse cx=-8 cy=-68 rx=3 ry=12 fill="#ffb3d0"/><ellipse cx=8 cy=-68 rx=3 ry=12 fill="#ffb3d0"/><circle cx=-5 cy=-44 r=2.5 fill="#222"/><circle cx=5 cy=-44 r=2.5 fill="#222"/><circle cx=0 cy=-38 r=2.6 fill="#ff7f9f"/>`};
+const CARE=[['feed','🍼','غذا'],['bath','🛁','حمام'],['diaper','🧷','پوشک'],['sleep','🌙','خواب'],['play','🧸','بازی']];
+SC.care={t:'مراقبت',r(el,a){a=a||'feed';const tabs=`<div class=tabs>${CARE.map(c=>`<button class="tb ${c[0]==a?'on':''}" data-t=${c[0]}>${c[1]} ${c[2]}</button>`).join('')}</div>`;
+const bgm={feed:BG.kitchen,bath:BG.bath,diaper:BG.room,sleep:BG.night,play:BG.play}[a]();
+el.innerHTML=`<div class=sc>${tabs}<div class=hd2>${meters()}</div>${scene(bgm,{mood:mood(),sleep:a=='sleep'},'<g id=ov></g>')}<div class=pn id=pn></div></div>`;
+el.querySelectorAll('.tb').forEach(b=>b.onclick=()=>go('care',b.dataset.t));
+CA[a]($('#pn'))}};
+const CA={};
+CA.feed=pn=>{const fs=CONS.filter(c=>c.t=='food');pn.innerHTML=`<p class=hint>غذا را بکش و روی دهان کوچولو بینداز 👶</p><div class=row>${fs.map(c=>`<div class="fi" data-id=${c.id}><i>${c.e}</i><span>${c.n}</span><b>${c.free?'∞':fn(S.inv[c.id]||0)}</b></div>`).join('')}</div>`;
+pn.querySelectorAll('.fi').forEach(d=>d.onpointerdown=e=>{const c=CONSM[d.dataset.id];if(!c.free&&!(S.inv[c.id]>0)){toast('تمام شده! از بخش «خوراکی» بخر');snd('err');return}
+drag(e,`<div class=gi>${c.e}</div>`,null,p=>{if(!hit(p,'#bw',10))return;if(S.st.food>=98&&c.id!='cake'&&c.id!='cookie'){toast('سیر است! 😋');snd('err');return}
+if(!c.free)S.inv[c.id]--;for(const k in c.ef)bump(k,c.ef[k]);snd('munch');vib(20);setBaby({mood:'yum'});sparkle(4);later(()=>setBaby({mood:mood()}),1100);ev('feed');addXp(3);earn(2,$('#bw'));updMeters();CA.feed(pn)})})};
+CA.bath=pn=>{let ph=0,pr=0,tool='soap';const hasSoap=S.inv.soap>0;
+pn.innerHTML=`<p class=hint id=bh>۱) اسفنج را روی بدن بکش تا کف کند 🧽</p><div class=pr><u id=bp></u></div><div class=row><div class=fi id=t1><i>🧽</i><span>اسفنج</span></div><div class=fi id=t2><i>🚿</i><span>دوش</span></div></div>`;
+const svg=$('.sg'),ov=$('#ov'),bub=[];let last=null;
+const mv=(p,mode)=>{if(!hit(p,'#bw'))return;const q=svgPt(svg,p);if(last){const d=Math.hypot(p.clientX-last[0],p.clientY-last[1]);if(mode==1&&ph<100){ph=Math.min(100,ph+d*.09);if(Math.random()<.5){const b=document.createElementNS('http://www.w3.org/2000/svg','circle');b.setAttribute('cx',q.x+rnd(-10,10));b.setAttribute('cy',q.y+rnd(-10,10));b.setAttribute('r',rnd(5,13));b.setAttribute('fill','#fff');b.setAttribute('stroke','#bfe6ff');b.setAttribute('opacity',.9);ov.appendChild(b);if(Math.random()<.2)snd('pop')}$('#bp').style.width=ph+'%';if(ph>=100){$('#bh').textContent='۲) حالا با دوش آب بکش و کف‌ها را بشوی 🚿';snd('win')}}
+if(mode==2&&ph>=100&&pr<100){pr=Math.min(100,pr+d*.1);[...ov.children].forEach(b=>{if(Math.hypot(b.getAttribute('cx')-q.x,b.getAttribute('cy')-q.y)<46)b.remove()});if(Math.random()<.25)snd('splash');$('#bp').style.width=(100-pr)+'%';if(ov.children.length<2||pr>=100){done()}}}last=[p.clientX,p.clientY]};
+let fin=0;const done=()=>{if(fin)return;fin=1;ov.innerHTML='';bump('clean',100);bump('joy',hasSoap?14:6);if(hasSoap)S.inv.soap--;setBaby({mood:'open'});snd('giggle');sparkle(8);ev('bath');addXp(6);earn(6,$('#bw'));updMeters();$('#bh').textContent='تمیز و خوشبو شد! ✨';later(()=>CA.bath(pn),1600);later(()=>setBaby({mood:'smile'}),1200)};
+$('#t1').onpointerdown=e=>{last=null;drag(e,'<div class=gi>🧽</div>',p=>mv(p,1),()=>{last=null})};
+$('#t2').onpointerdown=e=>{if(ph<100){toast('اول کف بزن!');snd('err');return}last=null;drag(e,'<div class=gi>🚿</div>',p=>mv(p,2),()=>{last=null})}};
+CA.diaper=pn=>{if(S.inv.diaper<1&&S.age<3){pn.innerHTML=`<p class=hint>پوشک نداری! از «خوراکی و مراقبت» بخر 🧷</p><button class=btn id=gm>رفتن به خرید</button>`;$('#gm').onclick=()=>go('mall','food');return}
+let st=0;const T=AGE[S.age].T,P=bpos(0,T-4),W=AGE[S.age].w*bsc();
+$('#ov').innerHTML=`<g id=dd transform="translate(${P[0]} ${P[1]})"><path d="M${-W*1.1} -14Q0 ${8*bsc()} ${W*1.1} -14L${W*.9} 14Q0 ${26*bsc()} ${-W*.9} 14Z" fill="#f7e9a0" stroke="#e0c860" stroke-width=2 /><circle cx=0 cy=0 r=7 fill="#a8743a"/><text y=5 font-size=14 text-anchor="middle">💩</text></g>`;
+const msgs=['۱) پوشک کثیف را بکش و دور بینداز 🗑️','۲) پودر بچه را روی بدن بپاش 🧴','۳) پوشک تازه را بکش و بپوشان 🧷'];
+const draw=()=>{pn.innerHTML=`<p class=hint>${st<3?msgs[st]:'تمیز و راحت شد! 💕'}</p><div class=row><div class=fi id=d1 style="opacity:${st==0?1:.35}"><i>🧷</i><span>پوشک کثیف</span></div><div class=fi id=d2 style="opacity:${st==1?1:.35}"><i>🧴</i><span>پودر</span></div><div class=fi id=d3 style="opacity:${st==2?1:.35}"><i>🩲</i><span>پوشک تازه</span></div></div>`;
+const go_=(id,need,ico,fnc)=>{$(id).onpointerdown=e=>{if(st!=need){toast('مرحله‌های قبل را انجام بده');snd('err');return}drag(e,`<div class=gi>${ico}</div>`,null,p=>fnc(p))}};
+go_('#d1',0,'🧷',p=>{if(hit(p,'#bw',30)){toast('باید دورش بیندازی!');return}$('#dd').remove();st=1;snd('pop');setBaby({mood:'sad'});draw()});
+go_('#d2',1,'🧴',p=>{if(!hit(p,'#bw',10))return;st=2;snd('splash');sparkle(5);draw()});
+go_('#d3',2,'🩲',p=>{if(!hit(p,'#bw',10))return;st=3;if(S.inv.diaper>0)S.inv.diaper--;bump('clean',40);bump('joy',10);setBaby({mood:'open'});snd('giggle');sparkle(6);ev('diaper');addXp(4);earn(4,$('#bw'));updMeters();draw();later(()=>setBaby({mood:'smile'}),1300);later(()=>CA.diaper(pn),2200)})};draw()};
+CA.sleep=pn=>{let slp=0,on=false;pn.innerHTML=`<p class=hint id=sh>پتو را روی کوچولو بکش تا بخوابد 🌙</p><div class=pr><u id=sp style="width:${S.st.energy}%"></u></div><div class=row><div class=fi id=bl><i>🛏️</i><span>پتو</span></div><div class=fi id=lu><i>🎵</i><span>لالایی</span></div></div>`;
+let mus=false;$('#lu').onclick=()=>{mus=!mus;Au.music(mus);snd('click');$('#lu').style.outline=mus?'3px solid #ffd34d':''};
+$('#bl').onpointerdown=e=>drag(e,'<div class=gi>🛏️</div>',null,p=>{if(!hit(p,'#bw',10)||on)return;on=true;snd('yawn');setBaby({mood:'sleep',sleep:true});$('#sh').textContent='Zzz… شب‌بخیر 💤';
+$('#ov').innerHTML=`<g class=zz><text x=250 y=150 font-size=34 fill="#fff">Z</text><text x=280 y=116 font-size=26 fill="#fff">z</text><text x=300 y=88 font-size=20 fill="#fff">z</text></g><rect x=${bpos(-70,AGE[S.age].T*.3)[0]} y=${bpos(0,AGE[S.age].T*.4)[1]} width=${140*bsc()} height=${(AGE[S.age].T+AGE[S.age].L)*bsc()*.55} rx=24 fill="${LG('#6ec1ff')}" opacity=".95"/>`;
+const iv=every(()=>{S.st.energy=clamp(S.st.energy+5,0,100);bump('joy',1);$('#sp').style.width=S.st.energy+'%';updMeters();if(S.st.energy>=100){clearInterval(iv);Au.music(false);snd('yawn');setBaby({mood:'open'});ev('sleep');addXp(5);earn(6,$('#bw'));$('#ov').innerHTML='';$('#sh').textContent='بیدار شد! سرحال و خوشحال ☀️';later(()=>{setBaby({mood:'smile'});CA.sleep(pn)},1800)}},700)})};
+CA.play=pn=>{const own=TOYS.filter(t=>S.own['ty_'+t.id]);pn.innerHTML=`<p class=hint>اسباب‌بازی را روی کوچولو بیندازید 🎈 (روی خودش هم بزن قلقلک می‌شود)</p><div class=row>${own.map(t=>`<div class=fi data-id=${t.id}><i>${TE[t.id]}</i><span>${t.n}</span></div>`).join('')}<div class=fi id=sh2><i>🛍️</i><span>اسباب‌بازی بیشتر</span></div></div>`;
+$('#sh2').onclick=()=>go('mall','toy');
+const snds={rattle:'rattle',ball:'boing',teddy:'giggle',duck:'pop',blocks:'pop',drum:'boing',car:'boing'};
+pn.querySelectorAll('.fi[data-id]').forEach(d=>d.onpointerdown=e=>drag(e,`<div class=gi>${TE[d.dataset.id]}</div>`,null,p=>{if(!hit(p,'#bw',10))return;snd(snds[d.dataset.id]);vib(25);bump('joy',12);bump('energy',-3);setBaby({mood:'open'});sparkle(6);later(()=>setBaby({mood:'smile'}),900);ev('play');addXp(3);earn(2,$('#bw'));updMeters()}));
+const bw=$('#bw');bw.onpointerdown=()=>{snd('giggle');bump('joy',3);sparkle(3);updMeters()}};
+const TE={rattle:'🔔',ball:'⚽',teddy:'🧸',duck:'🦆',blocks:'🧱',drum:'🥁',car:'🚗'};
+PETS.forEach(p=>ITEM['pet_'+p[0]]={id:'pet_'+p[0],n:p[1]+' خانگی',p:p[2],shop:'toy',min:0,k:'p',pid:p[0]});
+CONS.filter(c=>!c.free).forEach(c=>ITEM['cs_'+c.id]={id:'cs_'+c.id,cid:c.id,n:c.n,p:c.p,shop:'food',k:'c',e:c.e,pack:c.pack||1});
+const SLOTS=[['top','👕','بالاتنه'],['dress','👗','لباس'],['bottom','🩳','پایین'],['set','🧸','ست'],['shoes','👟','کفش'],['socks','🧦','جوراب'],['hat','🎩','کلاه'],['glasses','🕶️','عینک'],['hairacc','🎀','سرزلف'],['neck','📿','گردن'],['bag','👜','کیف']];
+const TVB={hat:'-95 -130 190 130',glasses:'-70 -85 140 70',hairacc:'-80 -125 160 120',top:'-65 -8 130 120',dress:'-90 -8 180 185',set:'-90 -8 180 185',bottom:'-65 78 130 100',shoes:'-70 125 140 65',socks:'-70 125 140 65',neck:'-55 -22 110 64',bag:'-90 -8 180 130'};
+const TC={};
+function thumb(it){if(TC[it.id])return TC[it.id];const hs=['hat','glasses','hairacc'].includes(it.slot),b={age:2,skin:1,eye:0,gender:'g',hair:'#7a4a2a',hairStyle:'short',makeup:{},nails:[],wear:{[it.slot]:it.id}},F=fig(b,hs?{headOnly:true}:{noHead:true});return TC[it.id]=`<svg viewBox="${TVB[it.slot]}" class=th>${F.svg}</svg>`}
+const owned=it=>it.k=='c'?true:!!S.own[it.id]||(it.p==0&&it.k!='p');
+function wear(it){const w=S.wear;if(w[it.slot]==it.id)delete w[it.slot];else{w[it.slot]=it.id;if(it.slot=='dress'||it.slot=='set'){delete w.top;delete w.bottom;if(it.slot=='dress')delete w.set;else delete w.dress}if(it.slot=='top'||it.slot=='bottom'){delete w.dress;delete w.set}}snd('pick');vib(12);setBaby({mood:'open'});later(()=>setBaby({mood:'smile'}),600);sparkle(3);ev('dress');addXp(1);save()}
+function snap(){if(S.album.length>=40)S.album.shift();S.album.push({t:Date.now(),name:S.name,look:JSON.parse(JSON.stringify({age:S.age,skin:S.skin,eye:S.eye,gender:S.gender,hair:S.hair,hairStyle:S.hairStyle,makeup:S.makeup,nails:S.nails,wear:S.wear})),note:''});snd('win');toast('📷 عکس در آلبوم ذخیره شد');ev('photo');addXp(2);earn(3)}
+function holdDrag(el,ghost,onTap,onDrop){el.onpointerdown=e=>{const x=e.clientX,y=e.clientY;let st=0;const cl=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};const mv=p=>{if(!st&&Math.hypot(p.clientX-x,p.clientY-y)>10){st=1;cl();drag(p,ghost,null,onDrop)}},up=()=>{cl();if(!st)onTap()};addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)}}
+SC.dress={t:'اتاق لباس',r(el,slot){slot=slot||S._sl||'top';S._sl=slot;
+const its=Object.values(ITEM).filter(i=>i.k=='w'&&i.slot==slot&&owned(i)&&i.min<=S.age);
+el.innerHTML=`<div class=sc><div class=tabs>${SLOTS.map(s=>`<button class="tb ${s[0]==slot?'on':''}" data-t=${s[0]}>${s[1]}<small>${s[2]}</small></button>`).join('')}</div>${scene(BG.closet(),{mood:'smile'})}<div class=pn><div class=row2>${its.map(i=>`<div class="ci ${S.wear[slot]==i.id?'sel':''}" data-id=${i.id}>${thumb(i)}<span>${i.n}</span></div>`).join('')||`<p class=hint>در این بخش چیزی نداری${S.age<2&&slot!='set'?' (برای کودک کوچک مناسب نیست)':''}. <button class="btn s" id=gm>برو به خرید</button></p>`}</div><div class=bar><button class="btn s" id=ph>📷 عکس</button><button class="btn s" id=nk>↺ برهنه‌کردن همه</button><button class="btn s" id=fc>🌟 مسابقهٔ مد</button></div></div></div>`;
+el.querySelectorAll('.tb').forEach(b=>b.onclick=()=>{snd('click');SC.dress.r(el,b.dataset.t)});
+const re=()=>SC.dress.r(el,slot);
+el.querySelectorAll('.ci').forEach(c=>{const it=ITEM[c.dataset.id];holdDrag(c,`<div class=gi style="width:70px">${thumb(it)}</div>`,()=>{wear(it);re()},p=>{if(hit(p,'#bw',20)){wear(it);re()}})});
+$('#ph').onclick=snap;$('#nk').onclick=()=>{S.wear={};snd('pop');setBaby({mood:'smile'});re();save()};$('#fc').onclick=()=>go('fashion');const g=$('#gm');if(g)g.onclick=()=>go('mall')}};
+const hth=h=>`<svg class=th viewBox="-95 -118 190 130">${fig({...S,age:2,wear:{},hairStyle:h,makeup:{}},{headOnly:true}).svg}</svg>`;
+const SALT=[['hair','💇','مدل مو'],['col','🎨','رنگ مو'],['mk','💄','آرایش'],['nl','💅','ناخن'],['face','👁️','چهره']];
+SC.salon={t:'سالن زیبایی سایروس',r(el,tab){tab=tab||S._st||'hair';S._st=tab;
+let body='';const sw=(c,on,id,extra='')=>`<div class="sw ${on?'sel':''}" data-id="${id}" style="background:${c=='rainbow'?'linear-gradient(#ff6fb5,#b074ff,#4fa9ff,#3fe0c0)':c}">${extra}</div>`;
+if(tab=='hair')body=HSTY.map(h=>{const ok=!HSTP[h[0]]||S.own['hs_'+h[0]];return`<div class="ci ${S.hairStyle==h[0]?'sel':''}" data-h=${h[0]}>${hth(h[0])}<span>${h[1]}</span>${ok?'':`<small class=pr2>🔒 ${fn(HSTP[h[0]])}</small>`}</div>`}).join('');
+if(tab=='col')body=HAIRC.map(c=>sw(c,S.hair==c,c,c=='rainbow'&&!S.own.hc_rainbow?'🔒':'')).join('');
+if(tab=='mk'){body=S.age<2?'<p class=hint>آرایش برای کودک‌های بزرگ‌تر است 😊</p>':['lip','blush','shadow'].map(k=>`<div class=gr><small>${{lip:'رژلب',blush:'رژگونه',shadow:'سایهٔ چشم'}[k]}</small><div class=row2>${sw('#eee',!S.makeup[k],k+'|','✖')}${Object.values(ITEM).filter(i=>i.slot==k&&S.own[i.id]).map(i=>sw(i.c1,S.makeup[k]==i.c1,k+'|'+i.c1)).join('')}</div></div>`).join('')+'<p class=hint>رنگ تازه می‌خواهی؟ <button class="btn s" id=gm>مغازهٔ لوازم آرایش</button></p>'}
+if(tab=='nl')body=sw('#eee',!S.nails.length,'x','✖')+Object.values(ITEM).filter(i=>i.slot=='nail'&&(S.own[i.id]||i.id=='nl0')).map(i=>sw(i.c1,S.nails[0]==i.c1,i.c1)).join('')+'<p class=hint style="width:100%">رنگ را بزن تا ناخن‌ها لاک بخورند. <button class="btn s" id=gm>لاک بیشتر</button></p>';
+if(tab=='face')body=`<div class=gr><small>رنگ پوست</small><div class=row2>${SKIN.map((c,i)=>sw(c,S.skin==i,'s'+i)).join('')}</div></div><div class=gr><small>رنگ چشم</small><div class=row2>${EYEC.map((c,i)=>sw(c,S.eye==i,'e'+i)).join('')}</div></div>`;
+el.innerHTML=`<div class=sc><div class=tabs>${SALT.map(s=>`<button class="tb ${s[0]==tab?'on':''}" data-t=${s[0]}>${s[1]}<small>${s[2]}</small></button>`).join('')}</div>${scene(BG.salon(),{mood:'smile'})}<div class=pn><div class=row2 style="flex-wrap:wrap;justify-content:center">${body}</div></div></div>`;
+el.querySelectorAll('.tb').forEach(b=>b.onclick=()=>{snd('click');SC.salon.r(el,b.dataset.t)});
+const re=()=>{ev('salon');addXp(1);setBaby({mood:'open'});snd('pick');sparkle(4);later(()=>setBaby({mood:'smile'}),700);save();SC.salon.r(el,tab)};
+el.querySelectorAll('[data-h]').forEach(c=>c.onclick=()=>{const h=c.dataset.h;if(HSTP[h]&&!S.own['hs_'+h]){if(!spend(HSTP[h]))return;S.own['hs_'+h]=1;snd('buy')}S.hairStyle=h;re()});
+el.querySelectorAll('.sw').forEach(c=>c.onclick=()=>{const id=c.dataset.id;
+if(tab=='col'){if(id=='rainbow'&&!S.own.hc_rainbow){if(!spend(120))return;S.own.hc_rainbow=1;snd('buy')}S.hair=id}
+else if(tab=='mk'){const [k,v]=id.split('|');if(v)S.makeup[k]=v;else delete S.makeup[k]}
+else if(tab=='nl'){S.nails=id=='x'?[]:Array(10).fill(id)}
+else if(tab=='face'){if(id[0]=='s')S.skin=+id.slice(1);else S.eye=+id.slice(1)}
+re()});
+const g=$('#gm');if(g)g.onclick=()=>go('mall','beauty')}};
+let CART={};const cartN=()=>Object.values(CART).reduce((a,b)=>a+b,0);
+const deal=()=>SHOPS[Math.floor(seedRnd('d'+today())()*SHOPS.length)];
+const price=it=>Math.round(it.p*(it.shop==deal().id?.8:1));
+const cartTotal=()=>Object.keys(CART).reduce((a,id)=>a+price(ITEM[id])*CART[id],0);
+function art(it){if(it.k=='w')return thumb(it);if(it.k=='c')return`<b class=ic>${it.e}</b>`;if(it.k=='t')return`<b class=ic>${TE[it.id.slice(3)]}</b>`;if(it.k=='r')return`<svg viewBox="-80 -130 160 140" class=th>${RA[it.id.slice(3)]()}</svg>`;if(it.k=='p')return`<svg viewBox="-50 -90 100 100" class=th>${PA[it.pid]()}</svg>`;if(it.k=='m'||it.k=='n'||it.k=='v')return`<div class=sw2 style="background:${it.c1}">${it.k=='m'?'💄':it.k=='n'?'💅':''}</div>`;return''}
+function shopItems(id){return Object.values(ITEM).filter(i=>i.shop==id&&!i.seas&&(i.k!='v'||i.p>0)).sort((a,b)=>a.p-b.p)}
+SC.mall={t:'مرکز خرید سایروس',r(el,shop){const d=deal();
+const bar=`<div class=cb><button class=btn id=ct>🛒 سبد (${fn(cartN())}) — ${fn(cartTotal())} 🪙</button><button class="btn s" id=hs>🧾 سوابق</button></div>`;
+if(!shop){el.innerHTML=`<div class=sc2><div class=ban style="background:linear-gradient(90deg,#ff6f9c,#ffb36b)">🏷️ تخفیف ۲۰٪ امروز: ${d.n}</div><div class=shops>${SHOPS.map(s=>`<button class=shop data-s=${s.id} style="--c:${s.c}"><svg viewBox="0 0 120 56"><path d="M0 8H120L110 30H10Z" fill="${LG(s.c)}"/>${[0,1,2,3,4,5].map(i=>`<path d="M${i*20} 8H${i*20+10}L${i*20+9} 30H${i*20+1}Z" fill="#fff" opacity=".55"/>`).join('')}<rect x=14 y=30 width=92 height=24 rx=4 fill="${dark(s.c,.15)}"/></svg><i>${s.ic}</i><b>${s.n}</b>${s.id==d.id?'<em>۲۰٪ off</em>':''}</button>`).join('')}</div>${bar}</div>`;
+el.querySelectorAll('.shop').forEach(b=>b.onclick=()=>{snd('click');SC.mall.r(el,b.dataset.s)})}
+else{const S2=SHOPS.find(s=>s.id==shop),its=shopItems(shop);
+el.innerHTML=`<div class=sc2><div class=ban style="background:${S2.c}">${S2.ic} ${S2.n}<button class="btn s" id=bkS style="float:left">↩ مغازه‌ها</button></div><div class=grid>${its.map(i=>{const o=i.k!='c'&&owned(i)&&i.p>0||(i.k=='v'&&S.own[i.id]);const lock=i.min>S.age;return`<div class="it ${o?'own':''} ${lock?'lk':''}" data-id=${i.id}>${art(i)}<span>${i.n}</span><b>${o?'✔ داری':(i.k=='c'&&S.inv[i.cid]?'موجودی: '+fn(S.inv[i.cid]):'')} ${o?'':fn(price(i))+' 🪙'}${i.shop==d.id&&!o?' <s>'+fn(i.p)+'</s>':''}</b>${lock?'<small>مناسب سن بزرگ‌تر</small>':''}${CART[i.id]?`<em class=bd>${fn(CART[i.id])}</em>`:''}</div>`}).join('')}</div>${bar}</div>`;
+$('#bkS').onclick=()=>SC.mall.r(el);
+el.querySelectorAll('.it').forEach(c=>c.onclick=()=>{const i=ITEM[c.dataset.id];if(i.k!='c'&&(owned(i)&&i.p>0||S.own[i.id])){toast('این را داری ✔');snd('err');return}if(i.k=='p'&&S.pet&&!CART[i.id]&&Object.keys(CART).some(k=>ITEM[k].k=='p')){toast('یک حیوان در هر سبد');return}CART[i.id]=i.k=='c'?(CART[i.id]||0)+1:1;snd('click');SC.mall.r(el,shop)})}
+$('#ct').onclick=()=>cartSheet(el,shop);$('#hs').onclick=()=>histSheet()}};
+function cartSheet(el,shop){if(!cartN()){toast('سبد خالی است 🛒');return}
+const m=modal(`<h2>🛒 سبد خرید</h2><div class=cl>${Object.keys(CART).map(id=>{const i=ITEM[id];return`<div class=cr><span>${i.n}</span><span>${i.k=='c'?`<button class="btn s" data-a=-1 data-id=${id}>−</button> ${fn(CART[id])} <button class="btn s" data-a=1 data-id=${id}>+</button>`:'×۱'}</span><b>${fn(price(i)*CART[id])}</b><button class="btn s" data-a=0 data-id=${id}>🗑</button></div>`}).join('')}</div><h3>جمع: ${fn(cartTotal())} 🪙</h3>`,[['بستن'],['پرداخت 💳','ok']],i=>{if(i==1)pay(el,shop)});
+m.querySelectorAll('[data-a]').forEach(b=>b.onclick=e=>{e.stopPropagation();const id=b.dataset.id,a=+b.dataset.a;if(!a)delete CART[id];else{CART[id]+=a;if(CART[id]<1)delete CART[id]}m.remove();snd('click');if(cartN())cartSheet(el,shop);SC.mall.r(el,shop)})}
+function pay(el,shop){const tot=cartTotal();if(!spend(tot))return;const names=[];
+for(const id in CART){const i=ITEM[id],q=CART[id];names.push(i.n+(q>1?' ×'+fn(q):''));if(i.k=='c')S.inv[i.cid]=(S.inv[i.cid]||0)+i.pack*q;else if(i.k=='p')S.pet=i.pid;else S.own[id]=1}
+S.hist.unshift({t:Date.now(),items:names,total:tot});S.hist=S.hist.slice(0,30);CART={};snd('buy');vib(30);ev('buy');addXp(4);save();
+modal(`<div class=big>🧾</div><h2>رسید خرید</h2><div class=cl>${names.map(n=>`<div class=cr><span>${n}</span></div>`).join('')}</div><h3>پرداخت‌شده: ${fn(tot)} 🪙</h3><p>${new Date().toLocaleString('fa-IR')}</p>`,[['ممنون! 🛍️']],()=>SC.mall.r(el,shop))}
+function histSheet(){modal(`<h2>🧾 سوابق خرید</h2><div class=cl>${S.hist.length?S.hist.map(h=>`<div class=cr><span>${new Date(h.t).toLocaleDateString('fa-IR')} — ${esc(h.items.join('، ')).slice(0,60)}</span><b>${fn(h.total)}</b></div>`).join(''):'<p>هنوز خریدی نکرده‌ای.</p>'}</div>`,[['بستن']])}
+SC.names={t:'اسم‌های ایرانی',r(el){const f=S._nf=S._nf||{g:'all',q:'',l:''};
+const letters=[...new Set(NAMES.map(n=>n.n[0]))],cn=S.nameMeta;
+const list=NAMES.filter(n=>(f.g=='all'||(f.g=='fav'?S.favs[n.n]:n.g==f.g))&&(!f.l||n.n[0]==f.l)&&(!f.q||n.n.includes(f.q)||n.m.includes(f.q)));
+el.innerHTML=`<div class=sc2><div class=ncard><div class=nm>${esc(S.name||'نام کوچولو؟')}</div><small>${cn?esc(cn.m)+' · '+CATS[cn.c][0]:'یک اسم انتخاب کن یا بنویس'}</small><div class=bar><input id=ni placeholder="نام دلخواه…" maxlength=14 value="${esc(S.name)}"><button class="btn s" id=ns>ثبت</button><button class="btn s" id=nr>🎲 پیشنهاد</button></div></div>
+<div class=tabs>${[['all','همه'],['g','دختر 👧'],['b','پسر 👦'],['fav','⭐ ('+fn(Object.keys(S.favs).length)+')']].map(t=>`<button class="tb ${f.g==t[0]?'on':''}" data-g=${t[0]}>${t[1]}</button>`).join('')}</div>
+<div class=al><button class="ch ${f.l?'':'on'}" data-l="">همه</button>${letters.map(l=>`<button class="ch ${f.l==l?'on':''}" data-l="${l}">${l}</button>`).join('')}</div><input id=nq class=sq placeholder="🔍 جستجوی اسم یا معنی…" value="${esc(f.q)}">
+<div class=nl>${list.map(n=>`<div class=nc><div class=nh><b>${n.n}</b><span class=cat style="background:${CATS[n.c][1]}">${n.c=='rev'?'⚠ ':''}${CATS[n.c][0]}</span><i class="hz ${S.favs[n.n]?'on':''}" data-f="${n.n}">♥</i></div><p>${esc(n.m)}</p><button class="btn s" data-p="${n.n}">انتخاب برای ${n.g=='g'?'دختر':'پسر'}</button></div>`).join('')||'<p class=hint>اسمی پیدا نشد</p>'}</div></div>`;
+const re=()=>{const sc=el.querySelector('.nl')?.scrollTop;SC.names.r(el)};
+el.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{f.g=b.dataset.g;snd('click');re()});el.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{f.l=b.dataset.l;snd('click');re()});
+$('#nq').oninput=e=>{f.q=e.target.value.trim();clearTimeout(re.t);re.t=setTimeout(()=>{re();const q=$('#nq');q.focus();q.setSelectionRange(99,99)},350)};
+el.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{const n=b.dataset.f;if(S.favs[n])delete S.favs[n];else{S.favs[n]=1;ev('name')}snd('pick');save();re()});
+el.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const n=NAMES.find(x=>x.n==b.dataset.p);S.name=n.n;S.nameMeta={m:n.m,c:n.c};S.gender=n.g;snd('win');save();re()});
+$('#ns').onclick=()=>{const v=$('#ni').value.trim();if(!v)return;S.name=v;const n=NAMES.find(x=>x.n==v);S.nameMeta=n?{m:n.m,c:n.c}:null;snd('buy');save();re()};
+$('#nr').onclick=()=>{const a=NAMES.filter(n=>n.g==S.gender&&n.c!='rev'),n=pick(a);S.name=n.n;S.nameMeta={m:n.m,c:n.c};snd('pop');save();re()}}};
+SC.room={t:'طراحی اتاق',r(el,tab){tab=tab||'it';let sel=-1;
+const own=ROOMS.filter(r=>S.own['rm_'+r[0]]);
+const panel=()=>{if(tab=='it')return`<div class=row2>${own.map(r=>`<div class=ci data-a=${r[0]}><svg viewBox="-80 -130 160 140" class=th>${RA[r[0]]()}</svg><span>${r[1]}</span></div>`).join('')||'<p class=hint>هنوز دکوری نداری — از مغازهٔ اسباب‌بازی و دکور بخر.</p>'}</div><div class=bar><button class="btn s" id=r1>＋ بزرگ</button><button class="btn s" id=r2>－ کوچک</button><button class="btn s" id=r3>🗑 حذف</button><button class="btn s" id=gm>🛍️ خرید دکور</button></div>`;
+const arr=tab=='wl'?WALLS:FLOORS,k=tab=='wl'?'wl':'fl',cur=tab=='wl'?S.room.wall:S.room.floor;
+return`<div class=row2>${arr.map((c,i)=>S.own[k+i]||!i?`<div class="sw ${cur==i?'sel':''}" data-c=${i} style="background:${c}"></div>`:`<div class="sw lk" style="background:${c}">🔒</div>`).join('')}</div>`};
+el.innerHTML=`<div class=sc><div class=tabs>${[['it','🪑 چیدمان'],['wl','🎨 دیوار'],['fl','🟫 کف']].map(t=>`<button class="tb ${t[0]==tab?'on':''}" data-t=${t[0]}>${t[1]}</button>`).join('')}</div><svg class=sg viewBox="${VB}" preserveAspectRatio="xMidYMax slice"><g id=bgl>${BG.room()}</g><g id=bw>${babyG({mood:'smile'})}</g><g id=sl></g></svg><div class=pn>${panel()}</div></div>`;
+el.querySelectorAll('.tb').forEach(b=>b.onclick=()=>{snd('click');SC.room.r(el,b.dataset.t)});
+const svg=$('.sg'),redraw=()=>{$('#bgl').innerHTML=BG.room();const it=S.room.items[sel],s=$('#sl');if(it){const w=(ITEM['rm_'+it.id].w||80)*(it.s||1);s.innerHTML=`<rect x=${it.x-w/2-4} y=${it.y-130*(it.s||1)} width=${w+8} height=${134*(it.s||1)} rx=8 fill="none" stroke="#ff4f9f" stroke-width=2 stroke-dasharray="6 4"/>`}else s.innerHTML=''};
+el.querySelectorAll('[data-a]').forEach(c=>c.onclick=()=>{S.room.items.push({id:c.dataset.a,x:rnd(80,280),y:rnd(300,350),s:1});sel=S.room.items.length-1;snd('pop');ev('room');addXp(1);redraw();save()});
+el.querySelectorAll('[data-c]').forEach(c=>c.onclick=()=>{if(tab=='wl')S.room.wall=+c.dataset.c;else S.room.floor=+c.dataset.c;snd('pick');ev('room');save();SC.room.r(el,tab)});
+$$('.sw.lk').forEach(c=>c.onclick=()=>toast('از مغازهٔ دکور بخر 🛍️'));
+svg.onpointerdown=e=>{const g=e.target.closest('.ri');if(!g){sel=-1;redraw();return}sel=+g.dataset.i;redraw();const mv=p=>{const q=svgPt(svg,p),it=S.room.items[sel];if(!it)return;it.x=clamp(q.x,20,340);it.y=clamp(q.y,140,400);redraw()},up=()=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);save();snd('click')};addEventListener('pointermove',mv);addEventListener('pointerup',up)};
+const bt=(id,f)=>{const b=$(id);if(b)b.onclick=()=>{if(sel<0){toast('اول یک دکور را روی صحنه انتخاب کن');return}f(S.room.items[sel]);snd('click');redraw();save()}};
+bt('#r1',i=>i.s=Math.min(1.8,(i.s||1)+.15));bt('#r2',i=>i.s=Math.max(.5,(i.s||1)-.15));bt('#r3',i=>{S.room.items.splice(sel,1);sel=-1});
+const g=$('#gm');if(g)g.onclick=()=>go('mall','toy')}};
+function mini(l,w=110){const a=AGE[l.age],h=a.hr*1.85+a.T+a.L;return`<svg viewBox="-125 ${-a.hr*1.85+8} 250 ${h+10}" style="width:${w}px;height:${w*1.1}px">${fig(l,{}).svg}</svg>`}
+SC.album={t:'آلبوم و خاطرات',r(el){const al=S.album;
+el.innerHTML=`<div class=sc2><div class=bar><button class=btn id=sn>📷 عکس از ${esc(S.name||'کوچولو')}</button></div><div class=grid>${al.map((a,i)=>`<div class="it pol" data-i=${i}>${mini(a.look)}<span>${esc(a.name||'کوچولو')} · ${AGES[a.look.age]}</span><small>${new Date(a.t).toLocaleDateString('fa-IR')}${a.note?' 📝':''}</small></div>`).reverse().join('')||'<p class=hint>آلبوم خالی است. از اتاق لباس یا همین‌جا عکس بگیر 📷</p>'}</div></div>`;
+$('#sn').onclick=()=>{snap();SC.album.r(el)};
+el.querySelectorAll('.pol').forEach(c=>c.onclick=()=>{const a=al[+c.dataset.i];const m=modal(`${mini(a.look,170)}<h3>${esc(a.name||'کوچولو')}</h3><small>${new Date(a.t).toLocaleString('fa-IR')}</small><textarea id=nt placeholder="خاطره‌ای بنویس…" maxlength=200>${esc(a.note)}</textarea>`,[['ذخیره','ok'],['حذف عکس 🗑']],i=>{if(i==0){a.note=m.querySelector('#nt').value}else{al.splice(+c.dataset.i,1)}save();SC.album.r(el)})})}};
+SC.miss={t:'ماموریت‌ها',r(el){const d=daily(),ms=todayMis(),gift=S.daily.giftDay!=today(),se=season();
+el.innerHTML=`<div class=sc2><div class="gf ${gift?'':'off'}" id=gf><b>🎁 هدیهٔ روزانه</b><span>${gift?'بزن و بگیر!':'فردا دوباره بیا'}</span><small>روز پشت‌سرهم: ${fn(S.daily.streak||0)}${se?' · امروز دو برابر '+se.em:''}</small></div><h3>ماموریت‌های امروز</h3>${ms.map(m=>{const p=Math.min(m[2],d.prog[m[0]]||0),ok=p>=m[2],cl=d.claimed[m[0]];return`<div class="ms ${cl?'cl':''}"><div><b>${m[1]}</b><em><u style="width:${p/m[2]*100}%"></u></em><small>${fn(p)} / ${fn(m[2])}</small></div><button class="btn s" data-m=${m[0]} ${ok&&!cl?'':'disabled'}>${cl?'✔':'🪙 '+fn(m[3])}</button></div>`}).join('')}<h3>دستاوردها (${fn(Object.keys(S.ach).length)}/${fn(ACH.length)})</h3><div class=grid>${ACH.map(a=>`<div class="it ${S.ach[a[0]]?'own':'lk'}"><b class=ic>${S.ach[a[0]]?'🏆':'🔒'}</b><span>${a[2]}</span><small>${a[3]} (${fn(Math.min(S.cnt[a[0]]||0,a[1]))}/${fn(a[1])})</small></div>`).join('')}</div></div>`;
+$('#gf').onclick=()=>{if(!gift){snd('err');return}S.daily.streak=S.daily.giftDay==yest()?(S.daily.streak||0)+1:1;S.daily.giftDay=today();const k=se?2:1,c=(40+Math.min(S.daily.streak,7)*10)*k;S.inv.diaper+=3*k;S.inv.puree=(S.inv.puree||0)+2*k;S.stars+=1;snd('win');vib(40);earn(c);modal(`<div class=big>🎁</div><h2>هدیه گرفتی!</h2><p>${fn(c)} سکه + ${fn(3*k)} پوشک + ${fn(2*k)} پوره + ۱ ⭐</p>`,[['ممنون!']],()=>SC.miss.r(el))};
+el.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const m=MIS.find(x=>x[0]==b.dataset.m);daily().claimed[m[0]]=1;S.stars++;earn(m[3]);SC.miss.r(el)})}};
+const THEMES=[['پارتی شاهدخت',['party','gown','crown','ballet','necklace'],'#ff7fb5'],['ورزشی و پرانرژی',['sport','sneaker','cap','backpack','tee'],'#4fb8f0'],['ساحل تابستانی',['sun','sandal','sunhat','glassU','tank','shorts'],'#ffd34d'],['زمستان گرم',['sweater','hoodie','boot','beanie','scarf','pants'],'#7a8fe0'],['رسمی و شیک',['suit','shirt','bowtie','ballet','pants'],'#3a3f7a'],['باغ بهار',['tutu','flower','bootie','ball','purse'],'#4fc27a']];
+SC.fashion={t:'مسابقهٔ مد',r(el){const f=S.fashion;if(f.day!=today()){f.day=today();f.done=0}
+const th=THEMES[Math.floor(seedRnd('f'+today()+f.done)()*THEMES.length)];
+el.innerHTML=`<div class=sc><div class=ban style="background:${th[2]}">🌟 موضوع: ${th[0]}<small style="float:left">${fn(3-f.done)} بار باقی</small></div>${scene(BG.closet(),{mood:'smile'},'<g id=jg></g>')}<div class=pn><p class=hint>با لباس‌هایی که داری ظاهری مناسب موضوع بساز و داوری را بزن.</p><div class=bar><button class="btn s" id=gd>👗 تغییر لباس</button><button class=btn id=go ${f.done>=3?'disabled':''}>🏆 داوری</button></div></div></div>`;
+$('#gd').onclick=()=>go('dress');
+$('#go').onclick=()=>{const w=Object.values(S.wear).map(i=>ITEM[i]).filter(i=>i&&i.min<=S.age);if(!w.length){toast('اول لباس بپوشان!');snd('err');return}
+let sc=0;w.forEach(i=>{if(th[1].includes(i.d))sc+=18});const body=w.some(i=>['dress','set','top'].includes(i.slot))?1:0,sl=new Set(w.map(i=>i.slot)).size;sc+=Math.min(5,sl)*4+body*5;const cs=new Set(w.map(i=>i.c1)).size;sc+=cs<=2?15:cs==3?8:0;sc=Math.min(100,sc);
+const st=Math.max(1,Math.ceil(sc/20)),pr=sc>=80?'عالی! 😍':sc>=60?'خیلی خوب 👏':sc>=40?'بد نیست 🙂':'می‌شود بهتر هم کرد 💪';
+f.done++;ev('fashion');addXp(5);snd('win');vib(40);$('#go').disabled=true;const rw=Math.round(sc/2)+st*5;
+$('#jg').innerHTML=[60,180,300].map((x,i)=>`<g transform="translate(${x} 70)"><circle r=22 fill="${G(['#ffd34d','#ff9fcb','#9fd4ff'][i])}"/><text y=7 text-anchor="middle" font-size=22>${['🧑‍⚖️','👩‍🎨','🤴'][i]}</text><text y=44 text-anchor="middle" font-size=16>${'⭐'.repeat(clamp(st+(i==1?0:i-1>0?0:0),1,5))}</text></g>`).join('');
+later(()=>{earn(rw);S.stars+=st>=4?1:0;modal(`<div class=big>${'⭐'.repeat(st)}</div><h2>امتیاز: ${fn(sc)} از ۱۰۰</h2><p>${pr}<br>جایزه: ${fn(rw)} 🪙</p>`,[['باشه']],()=>SC.fashion.r(el))},900)}}};
+const TOP=['🍓','🍒','⭐','🍬','🌸','🍫','🫐'],CKC=['#f6d28b','#ff9fcb','#8a5a35','#fff3c0'],FRC=['#ffffff','#ff9fcb','#9fd4ff','#c9a0ff'];
+SC.cake={t:'تزیین کیک',r(el){let bc=0,fc=0,tp=TOP[0],pl=[];
+const cake=()=>{const b=CKC[bc],f=FRC[fc],n=S.age+1;return`<ellipse cx=180 cy=345 rx=150 ry=26 fill="${G('#fff')}"/><ellipse cx=180 cy=345 rx=128 ry=19 fill="${G('#e8e8f5')}"/>
+<path d="M70 330V250Q70 238 82 238H278Q290 238 290 250V330Q180 372 70 330Z" fill="${LG(b)}"/><ellipse cx=180 cy=238 rx=110 ry=26 fill="${G(b)}"/>
+<path d="M70 250Q85 280 100 252Q120 290 140 252Q160 288 180 252Q200 290 220 252Q240 288 260 252Q276 280 290 250V236H70Z" fill="${LG(f)}"/><ellipse cx=180 cy=232 rx=110 ry=24 fill="${G(f)}"/>
+${Array.from({length:n},(_,i)=>{const x=180+(i-(n-1)/2)*Math.min(30,180/n);return`<rect x=${x-3} y=190 width=6 height=34 rx=2 fill="${LG(['#ff7fb5','#6ec1ff','#ffd34d'][i%3])}"/><ellipse cx=${x} cy=186 rx=5 ry=9 fill="#ffb02e"><animate attributeName="ry" values="8;11;8" dur="${.8+i*.1}s" repeatCount="indefinite"/></ellipse>`}).join('')}
+${pl.map(p=>`<text x=${p[0]} y=${p[1]} font-size=24 text-anchor="middle">${p[2]}</text>`).join('')}`};
+const sw=(a,v,k)=>a.map((c,i)=>`<div class="sw ${v==i?'sel':''}" data-${k}=${i} style="background:${c}"></div>`).join('');
+const draw=()=>{el.innerHTML=`<div class=sc><div class=ban style="background:#ff8fb0">🎂 تولد ${esc(S.name||'کوچولو')} مبارک!</div><svg class=sg viewBox="${VB}" preserveAspectRatio="xMidYMax slice"><rect width=360 height=420 fill="${VG('#ffe9f4','#fff8e6')}"/>${cake()}</svg><div class=pn><div class=row2>${sw(CKC,bc,'b')}<span class=sp></span>${sw(FRC,fc,'f')}</div><div class=row2>${TOP.map(t=>`<div class="fi ${t==tp?'sel':''}" data-t=${t}><i>${t}</i></div>`).join('')}</div><p class=hint>روی کیک بزن تا تزیین اضافه شود</p><div class=bar><button class="btn s" id=u>↶ برگردان</button><button class=btn id=fin>✅ تمام شد</button></div></div></div>`;
+el.querySelectorAll('[data-b]').forEach(c=>c.onclick=()=>{bc=+c.dataset.b;snd('click');draw()});el.querySelectorAll('[data-f]').forEach(c=>c.onclick=()=>{fc=+c.dataset.f;snd('click');draw()});el.querySelectorAll('[data-t]').forEach(c=>c.onclick=()=>{tp=c.dataset.t;snd('click');draw()});
+const svg=$('.sg');svg.onpointerdown=e=>{const q=svgPt(svg,e);if(q.y<190||q.y>330||q.x<60||q.x>300)return;pl.push([q.x,q.y+8,tp]);snd('pop');draw()};
+$('#u').onclick=()=>{pl.pop();snd('click');draw()};
+$('#fin').onclick=()=>{if(pl.length<3){toast('حداقل ۳ تزیین بگذار 🍓');snd('err');return}const rw=15+Math.min(pl.length,20)*3;S.inv.cake=(S.inv.cake||0)+1;ev('cake');addXp(5);snd('win');vib(40);earn(rw);modal(`<div class=big>🎂</div><h2>کیک آماده شد!</h2><p>${fn(rw)} 🪙 گرفتی و یک کیک به موجودی اضافه شد.</p>`,[['به به!']],()=>go('home'))}};draw()}};
+SC.set={t:'تنظیمات',r(el){const s=S.set;
+el.innerHTML=`<div class=sc2><div class=ms><b>🔊 صدای افکت‌ها</b><button class="btn s tg" data-k=sfx>${s.sfx?'روشن':'خاموش'}</button></div><div class=ms><b>🎵 لالایی خودکار</b><button class="btn s tg" data-k=mus>${s.mus?'روشن':'خاموش'}</button></div><div class=ms><b>📳 لرزش</b><button class="btn s tg" data-k=vib>${s.vib?'روشن':'خاموش'}</button></div>
+<div class=ms><b>🌱 رشد خودکار</b><button class="btn s" id=au>${S.auto?'روشن (با تجربه)':'دستی'}</button></div>${S.auto?'':`<div class=row2>${AGES.map((a,i)=>`<button class="tb ${S.age==i?'on':''}" data-a=${i}>${a}</button>`).join('')}</div>`}
+<h3>پشتیبان‌گیری</h3><textarea id=bk2 readonly rows=3 onclick="this.select()"></textarea><div class=bar><button class="btn s" id=ex>📤 ساخت پشتیبان</button><button class="btn s" id=im>📥 بازیابی</button></div>
+<div class=bar><button class="btn s" id=nw>✏️ شخصیت جدید</button><button class="btn s danger" id=rs>🗑 پاک‌کردن همه</button></div><small>دنیای کوچولوی من — نسخهٔ ۱ · ذخیره‌شده روی همین دستگاه</small></div>`;
+el.querySelectorAll('.tg').forEach(b=>b.onclick=()=>{s[b.dataset.k]=s[b.dataset.k]?0:1;snd('click');save();SC.set.r(el)});
+$('#au').onclick=()=>{S.auto=!S.auto;if(S.auto)S.age=stageOf(S.xp);snd('click');save();SC.set.r(el)};
+el.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{S.age=+b.dataset.a;snd('pick');save();SC.set.r(el)});
+$('#ex').onclick=()=>{const t=$('#bk2');t.value=btoa(unescape(encodeURIComponent(JSON.stringify(S))));t.select();try{navigator.clipboard&&navigator.clipboard.writeText(t.value)}catch(e){}toast('کد پشتیبان ساخته شد (کپی شد)')};
+$('#im').onclick=()=>{const t=$('#bk2');t.readOnly=false;if(!t.value){t.placeholder='کد پشتیبان را اینجا بچسبان و دوباره بزن';t.focus();return}try{const o=JSON.parse(decodeURIComponent(escape(atob(t.value.trim()))));if(!o||!o.v)throw 0;S=merge(DEF(),o);saveNow();snd('win');toast('بازیابی شد ✔');later(()=>go('home'),700)}catch(e){toast('کد پشتیبان معتبر نیست');snd('err')}};
+$('#nw').onclick=()=>go('create');
+$('#rs').onclick=()=>modal('<div class=big>⚠️</div><h2>پاک‌کردن همه؟</h2><p>همهٔ پیشرفت و خریدها از بین می‌رود.</p>',[['نه، برگرد','ok'],['بله، پاک کن']],i=>{if(i==1)modal('<h2>مطمئنی؟</h2><p>این کار برگشت ندارد.</p>',[['انصراف','ok'],['پاک کن']],j=>{if(j==1){S=DEF();seed();saveNow();go('create')}})})}};
+SC.create={t:'کوچولوی تازه',r(el){
+el.innerHTML=`<div class=sc><div class=ban style="background:#b074ff">✨ کوچولوی خودت را بساز</div>${scene(BG.room(),{mood:'smile'})}<div class=pn><div class=bar><input id=cn placeholder="نام کوچولو" maxlength=14 value="${esc(S.name)}"><button class="btn s" id=cr>🎲 اسم ایرانی</button></div><div class=bar><button class="btn s ${S.gender=='g'?'on':''}" data-g=g>👧 دختر</button><button class="btn s ${S.gender=='b'?'on':''}" data-g=b>👦 پسر</button></div><div class=row2>${SKIN.map((c,i)=>`<div class="sw ${S.skin==i?'sel':''}" data-s=${i} style="background:${c}"></div>`).join('')}<span class=sp></span>${EYEC.map((c,i)=>`<div class="sw ${S.eye==i?'sel':''}" data-e=${i} style="background:${c}"></div>`).join('')}</div><div class=row2>${HAIRC.slice(0,9).map(c=>`<div class="sw ${S.hair==c?'sel':''}" data-h="${c}" style="background:${c}"></div>`).join('')}</div><button class=btn id=go>شروع ماجراجویی 🚀</button></div></div>`;
+const re=()=>{S.name=$('#cn').value.trim();setBaby({mood:'smile'});};
+$('#cn').oninput=()=>{S.name=$('#cn').value.trim();S.nameMeta=null};
+el.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{S.gender=b.dataset.g;S.hairStyle=S.gender=='g'?'tuft':'short';snd('pick');SC.create.r(el)});
+el.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{S.skin=+b.dataset.s;snd('pick');SC.create.r(el)});el.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{S.eye=+b.dataset.e;snd('pick');SC.create.r(el)});el.querySelectorAll('[data-h]').forEach(b=>b.onclick=()=>{S.hair=b.dataset.h;snd('pick');SC.create.r(el)});
+$('#cr').onclick=()=>{const n=pick(NAMES.filter(x=>x.g==S.gender&&x.c!='rev'));S.name=n.n;S.nameMeta={m:n.m,c:n.c};snd('pop');SC.create.r(el);toast(n.n+': '+n.m,3200)};
+$('#go').onclick=()=>{S.name=$('#cn').value.trim()||S.name||'کوچولو';S.tut=1;S.age=0;S.xp=0;S.auto=true;snd('win');saveNow();go('home');later(tutor,500)}}};
+function tutor(){const st=[['🍼','با کوچولو غذا بخور، حمام کن، بخواب و بازی کن؛ هر کار سکه و تجربه می‌دهد.'],['👗','از مرکز خرید لباس و دکور بخر و در اتاق لباس بپوشان یا بکش و رها کن.'],['📖','در بخش «اسم‌ها» اسم‌های اصیل ایرانی و معنی‌شان را ببین و برای کوچولو انتخاب کن.'],['🎁','هر روز هدیه و ماموریت تازه منتظر توست!']];let i=0;const sh=()=>modal(`<div class=big>${st[i][0]}</div><p>${st[i][1]}</p>`,[[i<st.length-1?'بعدی':'شروع!']],()=>{if(++i<st.length)sh()});sh()}
+function seed(){S.own.ty_rattle=1;S.own.ty_ball=1;S.own.nl0=S.own.nl0||0;const se=season();if(se){if(se.id=='yalda')S.own.rm_wm=1;if(se.id=='nowruz')S.own.rm_hs=1}}
+(function(){parseNames();DEFS=$('#dfs defs');DEFS.innerHTML=STATIC_DEFS;load();seed();V=$('#v');
+$('#bk').onclick=()=>{cur=='home'?modal('<h2>خروج از بازی؟</h2><p>پیشرفتت ذخیره است.</p>',[['نه'],['خروج','ok']],i=>{if(i==1){saveNow();exitGame()}}):back()};
+$('#gs').onclick=()=>go('set');
+const lab=()=>{$('#bk').textContent=cur=='home'?'✕':'↩'};const og=go;go=function(n,a){og(n,a);lab()};
+window.__back=()=>{if(document.querySelector('.md')){document.querySelectorAll('.md').forEach(m=>m.remove());return}$('#bk').click()};
+addEventListener('pointerdown',()=>Au.unlock(),{once:true});
+updTop();go(S.tut?'home':'create');
+addEventListener('error',e=>{try{console.log('ERR',e.message)}catch(x){}});
+})();</script></body></html>
