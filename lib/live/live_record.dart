@@ -67,7 +67,7 @@ class LiveSaver {
   }
 
   /// ۱) همترازی صدا و تصویر  ۲) فشرده‌سازی طبق کیفیت انتخابی (مثلاً ارتفاع ۴۸۰)  ۳) ذخیره در گالری
-  static Future<LiveSaveResult> compressAndSave(String input, {required LiveTier tier, String name = 'class'}) async {
+  static Future<LiveSaveResult> compressAndSave(String input, {required LiveTier tier, String name = 'class', int audioKbps = 40}) async {
     final temps = <String>[];
     var stage = 'align';
     var saved = false;
@@ -125,7 +125,7 @@ class LiveSaver {
             'bitrate': kbps * 1000,
             'exact': true,
             'cbr': true,
-            'audioBitrate': 40000,
+            'audioBitrate': audioKbps.clamp(16, 128).toInt() * 1000,
             'fps': fps,
             'mute': false,
             'soft': soft,
