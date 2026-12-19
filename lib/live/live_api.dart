@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../config/api_config.dart';
 import '../services/badge_service.dart';
+import 'live_config.dart';
 
 /// کلاس آنلاین زنده — فقط پیام‌های کوچک اتصال از Worker رد می‌شود (/api/live/*).
 /// این فایل با تماس صوتی/تصویری و گروه‌ها هیچ اشتراکی ندارد و خودش درخواست نمی‌زند مگر صفحهٔ کلاس باز باشد.
@@ -48,6 +49,8 @@ class LiveApi {
   LiveApi._();
 
   static const String _base = ApiConfig.panelBaseUrl;
+  static LiveConfig? _cfg;
+  static DateTime _cfgAt = DateTime.fromMillisecondsSinceEpoch(0);
   static List<Map<String, dynamic>>? _ice;
   static DateTime _iceAt = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -115,9 +118,21 @@ class LiveApi {
         ];
   }
 
+  /// تنظیمات از پنل (کیفیت‌ها، سقف، کلیدها). تا ۵ دقیقه نگه داشته می‌شود؛ اگر سرور جواب نداد تنظیم پیش‌فرض.
+  static Future<LiveConfig> config({bool fresh = false}) async {
+    if (!fresh && _cfg != null && DateTime.now().difference(_cfgAt) < const Duration(minutes: 5)) return _cfg!;
+    final j = await _call('GET', '/api/live/config');
+    if (j != null && j['success'] == true) {
+      _cfg = LiveConfig.fromJson(j['config']);
+      _cfgAt = DateTime.now();
+      return _cfg!;
+    }
+    return _cfg ?? LiveConfig.fallback;
+  }
+
   /// شروع کلاس (معلم). خروجی: class_id و ... یا error/message.
-  static Future<Map<String, dynamic>?> start(int groupId, String title) async {
-    final j = await _call('POST', '/api/live/start', body: {'group_id': groupId, 'title': title}, timeout: const Duration(seconds: 15));
+  static Future<Map<String, dynamic>?> start(int groupId, String title, int tier) async {
+    final j = await _call('POST', '/api/live/start', body: {'group_id': groupId, 'title': title, 'tier': tier}, timeout: const Duration(seconds: 15));
     if (j != null && j['success'] == true) rememberIce(j['ice_servers']);
     return j;
   }
