@@ -5,9 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:permission_handler/permission_handler.dart';
 
+import 'live_api.dart';
+import 'live_config.dart';
 import 'live_link.dart';
 import 'live_record.dart';
+import 'live_widgets.dart';
 
 const MethodChannel _screenCh = MethodChannel('cyrus/livecall');
 const MethodChannel _imageCh = MethodChannel('cyrus/image');
@@ -33,18 +37,32 @@ class LiveTeacherPage extends StatefulWidget {
 class _LiveTeacherPageState extends State<LiveTeacherPage> {
   final TextEditingController _title = TextEditingController();
   final TextEditingController _chatC = TextEditingController();
-  LiveQuality _quality = LiveQuality.low;
+  LiveConfig _cfg = LiveConfig.fallback;
+  bool _cfgLoaded = false;
+  int _tierId = 2;
   bool _record = true;
   bool _starting = false;
   String _err = '';
   LiveTeacherHub? _hub;
   Timer? _tick;
   bool _finishing = false;
+  bool _rosterOpen = false;
 
   @override
   void initState() {
     super.initState();
     _title.text = widget.groupName;
+    _loadCfg();
+  }
+
+  Future<void> _loadCfg() async {
+    final c = await LiveApi.config(fresh: true);
+    if (!mounted) return;
+    setState(() {
+      _cfg = c;
+      _tierId = c.defaultTier;
+      _cfgLoaded = true;
+    });
   }
 
   @override
@@ -63,16 +81,51 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
     } catch (_) {}
   }
 
+  /// مجوزها را دستی و با توضیح می‌گیریم (دوربین فقط اگر کیفیت تصویر دارد).
+  Future<bool> _ensurePermissions(LiveTier tier) async {
+    final need = <Permission>[Permission.microphone, if (tier.video) Permission.camera];
+    final res = await need.request();
+    final denied = res.entries.where((e) => !e.value.isGranted).toList();
+    if (denied.isEmpty) return true;
+    final forever = denied.any((e) => e.value.isPermanentlyDenied);
+    if (!mounted) return false;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('مجوز لازم است'),
+        content: Text('برای کلاس، دسترسی به ${tier.video ? 'دوربین و میکروفن' : 'میکروفن'} لازم است.${forever ? '\nاز تنظیمات برنامه آن را فعال کنید.' : ''}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(forever ? 'باز کردن تنظیمات' : 'دوباره')),
+        ],
+      ),
+    );
+    if (go == true) {
+      if (forever) {
+        await openAppSettings();
+        return false;
+      }
+      return _ensurePermissions(tier);
+    }
+    return false;
+  }
+
   Future<void> _start() async {
+    final tier = _cfg.tier(_tierId);
     setState(() {
       _starting = true;
       _err = '';
     });
+    if (!await _ensurePermissions(tier)) {
+      if (mounted) setState(() => _starting = false);
+      return;
+    }
     final hub = LiveTeacherHub(
       groupId: widget.groupId,
       title: _title.text.trim().isEmpty ? widget.groupName : _title.text.trim(),
-      quality: _quality,
-      record: _record && _quality != LiveQuality.audio,
+      cfg: _cfg,
+      tierId: _tierId,
+      record: _record && tier.video,
     );
     final ok = await hub.start();
     if (!mounted) return;
@@ -92,6 +145,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
     setState(() {
       _hub = hub;
       _starting = false;
+      _rosterOpen = hub.cfg.roster;
     });
   }
 
@@ -100,15 +154,14 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
     if (hub == null) return;
     final picked = await ImagePicker().pickMultiImage();
     if (picked.isEmpty || !mounted) return;
-    final files = picked.take(40).toList();
+    final files = picked.take(hub.cfg.slideMax).toList();
     final out = <Uint8List>[];
     for (final f in files) {
       try {
         final raw = await f.readAsBytes();
         Uint8List? c;
         try {
-          final r = await _imageCh.invokeMethod<Uint8List>('compress', {'bytes': raw, 'maxSide': 1280, 'targetBytes': 160000});
-          c = r;
+          c = await _imageCh.invokeMethod<Uint8List>('compress', {'bytes': raw, 'maxSide': 1280, 'targetBytes': 160000});
         } catch (_) {}
         c ??= raw;
         if (c.length <= 700000) out.add(c);
@@ -155,15 +208,22 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
           ]),
         ),
       ));
-      final r = await LiveSaver.compressAndSave(path, name: 'class');
+      final r = await LiveSaver.compressAndSave(path, tier: hub.tier, name: 'class');
       if (mounted) Navigator.of(context, rootNavigator: true).pop();
-      msg = r.ok ? 'کلاس تمام شد. فیلم (${(r.sizeBytes / 1048576).toStringAsFixed(1)} مگابایت) در گالری ذخیره شد.' : 'کلاس تمام شد ولی ذخیرهٔ فیلم انجام نشد.';
-    } else if (hub.recording || _record) {
-      msg = 'کلاس تمام شد. ضبط روی این گوشی انجام نشد.';
+      if (r.ok) {
+        msg = 'کلاس تمام شد. فیلم (${(r.sizeBytes / 1048576).toStringAsFixed(1)} مگابایت) در گالری، پوشهٔ Movies/Cyrustourist ذخیره شد.${r.note.isNotEmpty ? '\n${r.note}' : ''}';
+      } else {
+        msg = 'کلاس تمام شد ولی ذخیرهٔ فیلم انجام نشد (مرحلهٔ ${r.stage}: ${r.detail}). این پیام را برای پشتیبانی بفرستید.';
+      }
+    } else if (hub.recording || (_record && hub.tier.video)) {
+      msg = 'کلاس تمام شد. ضبط روی این گوشی انجام نشد (فایل ضبط ساخته نشد).';
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-    Navigator.of(context).pop();
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(content: Text(msg), actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('باشه'))]),
+    );
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -183,38 +243,43 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
 
   // ---------------- تنظیم قبل از شروع ----------------
   Widget _setup(BuildContext context) {
+    final tier = _cfg.tier(_tierId);
     return Scaffold(
       appBar: AppBar(title: const Text('شروع کلاس آنلاین')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Text('گروه: ${widget.groupName}', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          Text('حداکثر ${_cfg.maxViewers} نفر هم‌زمان', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          if (!_cfg.enabled) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_cfg.message.isNotEmpty ? _cfg.message : 'کلاس آنلاین فعلاً خاموش است.', style: const TextStyle(color: Colors.red))),
           const SizedBox(height: 12),
           TextField(controller: _title, maxLength: 80, decoration: const InputDecoration(labelText: 'عنوان کلاس', border: OutlineInputBorder())),
           const SizedBox(height: 8),
-          const Text('کیفیت ارسال', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text('کیفیت (بر اساس سرعت اینترنت شما)', style: TextStyle(fontWeight: FontWeight.bold)),
           const SizedBox(height: 6),
-          Wrap(spacing: 8, children: [
-            ChoiceChip(label: const Text('فقط صدا + اسلاید'), selected: _quality == LiveQuality.audio, onSelected: (_) => setState(() => _quality = LiveQuality.audio)),
-            ChoiceChip(label: const Text('کم‌حجم (۲۴۰p)'), selected: _quality == LiveQuality.low, onSelected: (_) => setState(() => _quality = LiveQuality.low)),
-            ChoiceChip(label: const Text('متوسط (۳۶۰p)'), selected: _quality == LiveQuality.normal, onSelected: (_) => setState(() => _quality = LiveQuality.normal)),
+          Wrap(spacing: 8, runSpacing: 6, children: [
+            for (final t in _cfg.tiers)
+              ChoiceChip(label: Text('${t.id}) ${t.name}'), selected: _tierId == t.id, onSelected: (_) => setState(() => _tierId = t.id)),
           ]),
           const SizedBox(height: 4),
-          const Text(
-            'برای اینترنت ضعیف، «کم‌حجم» یا «فقط صدا» را بزنید. هر دانش‌آموز یک اتصال جدا از گوشی شما می‌گیرد، پس آپلود و باتری شما به تعداد بیننده‌ها بستگی دارد.',
-            style: TextStyle(fontSize: 12, color: Colors.black54),
+          Text(
+            tier.video
+                ? 'دوربین ${tier.w}×${tier.h} می‌گیرد؛ برای دانش‌آموز حدود ${tier.kbps} کیلوبیت بر ثانیه می‌رود. آپلود لازم: حدود ${(tier.kbps * _cfg.maxViewers / 1000).toStringAsFixed(1)} مگابیت اگر کلاس پر شود.'
+                : 'فقط صدا و اسلاید؛ کم‌ترین مصرف اینترنت.',
+            style: const TextStyle(fontSize: 12, color: Colors.black54),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            value: _record && _quality != LiveQuality.audio,
-            onChanged: _quality == LiveQuality.audio ? null : (v) => setState(() => _record = v),
+            value: _record && tier.video,
+            onChanged: tier.video ? (v) => setState(() => _record = v) : null,
             title: const Text('ذخیرهٔ خودکار فیلم کلاس در گوشی من'),
-            subtitle: const Text('بعد از پایان فشرده و در گالری ذخیره می‌شود؛ روی سرور ذخیره نمی‌شود.'),
+            subtitle: Text(tier.recH > 0 ? 'بعد از پایان با کیفیت ${tier.recH}p فشرده و در گالری ذخیره می‌شود؛ روی سرور ذخیره نمی‌شود.' : 'بعد از پایان فشرده و در گالری ذخیره می‌شود.'),
           ),
           if (_err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err, style: const TextStyle(color: Colors.red))),
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: _starting ? null : _start,
+            onPressed: (_starting || !_cfgLoaded || !_cfg.enabled) ? null : _start,
             icon: _starting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.sensors),
             label: Text(_starting ? 'در حال شروع...' : 'شروع کلاس و اعلان به اعضا'),
           ),
@@ -229,6 +294,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
       listenable: hub,
       builder: (context, _) {
         final hasSlide = hub.page >= 0 && hub.page < hub.slides.length;
+        final right = hub.cfg.rosterSide == 'right';
         return Scaffold(
           backgroundColor: Colors.black,
           body: SafeArea(
@@ -240,7 +306,6 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
                         ? RTCVideoView(hub.localRenderer, mirror: true, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)
                         : const Center(child: Icon(Icons.mic, color: Colors.white54, size: 96))),
               ),
-              // تصویر کوچک معلم (همان چیزی که دانش‌آموزها می‌بینند)
               if (hasSlide && hub.hasVideo)
                 Positioned(
                   top: 56,
@@ -252,7 +317,22 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
                     child: RTCVideoView(hub.localRenderer, mirror: true, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover),
                   ),
                 ),
-              // نوار بالا
+              // تصویر دانش‌آموزی که معلم تأیید کرده
+              if (hub.guestPeerId != 0)
+                Positioned(
+                  top: hasSlide && hub.hasVideo ? 192 : 56,
+                  left: 10,
+                  width: 96,
+                  height: 128,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Stack(children: [
+                      Positioned.fill(child: RTCVideoView(hub.guestRenderer, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)),
+                      Positioned(left: 0, right: 0, bottom: 0, child: Container(color: Colors.black54, padding: const EdgeInsets.all(2), child: Text(hub.guestName, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 10)))),
+                      Positioned(top: 0, right: 0, child: InkWell(onTap: () => hub.endGuest(), child: Container(color: Colors.red, child: const Icon(Icons.close, color: Colors.white, size: 18)))),
+                    ]),
+                  ),
+                ),
               Positioned(
                 top: 0,
                 left: 0,
@@ -265,14 +345,26 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
                     const SizedBox(width: 8),
                     Expanded(child: Text(hub.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white))),
                     if (hub.recording) const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.fiber_manual_record, color: Colors.redAccent, size: 14)),
-                    const Icon(Icons.people, color: Colors.white70, size: 18),
-                    const SizedBox(width: 4),
-                    Text('${hub.viewers}/${hub.maxViewers}', style: const TextStyle(color: Colors.white)),
+                    InkWell(
+                      onTap: hub.cfg.roster ? () => setState(() => _rosterOpen = !_rosterOpen) : null,
+                      child: Row(children: [
+                        const Icon(Icons.people, color: Colors.white70, size: 18),
+                        const SizedBox(width: 4),
+                        Text('${hub.viewers}/${hub.maxViewers}', style: const TextStyle(color: Colors.white)),
+                      ]),
+                    ),
                     const SizedBox(width: 10),
                     Text(liveClock(DateTime.now().difference(hub.startedAt)), style: const TextStyle(color: Colors.white70)),
                   ]),
                 ),
               ),
+              if (_rosterOpen && hub.cfg.roster)
+                Positioned(
+                  top: 48,
+                  right: right ? 8 : null,
+                  left: right ? null : 8,
+                  child: LiveRosterPanel(names: hub.rosterNames, onClose: () => setState(() => _rosterOpen = false)),
+                ),
               if (hub.error == 'net')
                 Positioned(
                   top: 50,
@@ -288,17 +380,19 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         const Text('این کلاس از سمت مدیر گروه بسته شد.', style: TextStyle(color: Colors.white)),
                         const SizedBox(height: 12),
-                        FilledButton(onPressed: () async {
-                          setState(() => _finishing = true);
-                          await hub.end();
-                          await _screen(false);
-                          if (mounted) Navigator.of(context).pop();
-                        }, child: const Text('خروج')),
+                        FilledButton(
+                          onPressed: () async {
+                            setState(() => _finishing = true);
+                            await hub.end();
+                            await _screen(false);
+                            if (mounted) Navigator.of(context).pop();
+                          },
+                          child: const Text('خروج'),
+                        ),
                       ]),
                     ),
                   ),
                 ),
-              // کنترل‌ها
               Positioned(
                 left: 0,
                 right: 0,
@@ -319,7 +413,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
                       if (hub.hasVideo) _btn(Icons.cameraswitch, 'چرخش', () => hub.flip()),
                       _btn(Icons.slideshow, 'اسلاید', _pickSlides),
                       _btn(Icons.chat, 'چت', () => _chatSheet(hub)),
-                      _btn(Icons.pan_tool, hub.hands > 0 ? 'دست (${hub.hands})' : 'دست‌ها', () => _handsSheet(hub), badge: hub.hands > 0),
+                      _btn(Icons.pan_tool, hub.hands > 0 ? 'دست (${hub.hands})' : 'کاربران', () => _handsSheet(hub), badge: hub.hands > 0),
                       _btn(Icons.call_end, 'پایان', _confirmEnd, danger: true),
                     ]),
                   ]),
@@ -412,11 +506,16 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
               children: [
                 for (final p in list)
                   ListTile(
-                    leading: Icon(p.hand ? Icons.pan_tool : Icons.person, color: p.hand ? Colors.amber : null),
+                    leading: Icon(p.hand || p.wantsGuest ? Icons.pan_tool : Icons.person, color: p.hand || p.wantsGuest ? Colors.amber : null),
                     title: Text(p.name),
-                    subtitle: Text(p.allowed ? 'اجازهٔ نوشتن دارد' : (p.hand ? 'دست بالا برده' : '')),
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    subtitle: Text(p.isGuest ? 'روی تصویر کلاس است' : (p.wantsGuest ? 'درخواست نمایش تصویر دارد' : (p.allowed ? 'اجازهٔ نوشتن دارد' : (p.hand ? 'دست بالا برده' : '')))),
+                    trailing: Wrap(spacing: 0, crossAxisAlignment: WrapCrossAlignment.center, children: [
                       TextButton(onPressed: () => hub.allow(p.id, !p.allowed), child: Text(p.allowed ? 'گرفتن اجازه' : 'اجازهٔ نوشتن')),
+                      if (hub.cfg.guestAllowed && p.guestOk)
+                        TextButton(
+                          onPressed: () => p.isGuest ? hub.endGuest() : hub.startGuest(p.id),
+                          child: Text(p.isGuest ? 'پایان تصویر' : (p.wantsGuest ? 'تأیید تصویر' : 'دعوت به تصویر')),
+                        ),
                       IconButton(tooltip: 'حذف از کلاس', onPressed: () => hub.kick(p.id), icon: const Icon(Icons.person_remove)),
                     ]),
                   ),
