@@ -16,6 +16,7 @@ import 'chat_photo.dart';
 import 'chat_stickers.dart';
 import 'group_info_page.dart';
 import 'group_ui.dart';
+import '../../live/live_banner.dart';
 
 const List<String> _kEmojis = ['👍', '❤️', '😂', '🔥', '😮', '🙏'];
 
@@ -989,6 +990,8 @@ class _GroupChatPageState extends State<GroupChatPage> with WidgetsBindingObserv
               child: Text(_rules, textAlign: TextAlign.center, style: const TextStyle(color: gMuted, fontSize: 11)),
             ),
             _pinnedBanner(),
+            // کلاس آنلاین: اگر زنده است «ورود»، برای مدیر گروه «شروع کلاس»
+            LiveGroupBanner(groupId: _g.id, groupName: _g.name, isStaff: _g.isStaff),
             Expanded(
               child: !_loaded
                   ? const Center(child: CircularProgressIndicator(color: gGold))
