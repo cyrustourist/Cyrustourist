@@ -229,7 +229,43 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('عکسی خوانده نشد.')));
       return;
     }
-    hub.setSlides(out);
+    final added = hub.addSlides(out);
+    if (added < out.length && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('سقف اسلاید ${hub.cfg.slideMax} است؛ ${out.length - added} عکس اضافه نشد.')));
+    }
+  }
+
+  Future<void> _removeCurrentSlide() async {
+    final hub = _hub;
+    if (hub == null || hub.page < 0) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('حذف اسلاید ${hub.page + 1}؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('نه')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('حذف')),
+        ],
+      ),
+    );
+    if (yes == true) hub.removeCurrent();
+  }
+
+  Future<void> _clearAllSlides() async {
+    final hub = _hub;
+    if (hub == null || hub.slides.isEmpty) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('حذف همهٔ ${hub.slides.length} اسلاید؟'),
+        content: const Text('اسلایدها از صفحهٔ همهٔ شاگردان هم برداشته می‌شود.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('نه')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('حذف همه')),
+        ],
+      ),
+    );
+    if (yes == true) hub.clearSlides();
   }
 
   Future<void> _confirmEnd() async {
@@ -470,7 +506,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
                 ),
               Positioned(
                 left: 8,
-                bottom: hub.slides.isNotEmpty ? 176 : 126,
+                bottom: hub.slides.isNotEmpty ? 226 : 126,
                 child: LiveChatOverlay(messages: hub.chat, maxLines: hub.cfg.chatLines, fadeSeconds: hub.cfg.chatFadeSec),
               ),
               Positioned(
@@ -485,10 +521,32 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     if (hub.slides.isNotEmpty)
                       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        IconButton(tooltip: 'حذف همهٔ اسلایدها', onPressed: _clearAllSlides, icon: const Icon(Icons.delete_sweep), color: Colors.redAccent),
+                        IconButton(tooltip: 'حذف این اسلاید', onPressed: _removeCurrentSlide, icon: const Icon(Icons.delete_outline), color: Colors.orangeAccent),
                         IconButton(onPressed: hub.page > 0 ? hub.prev : null, icon: const Icon(Icons.chevron_right), color: Colors.white),
                         Text('اسلاید ${hub.page + 1} از ${hub.slides.length}', style: const TextStyle(color: Colors.white)),
                         IconButton(onPressed: hub.page < hub.slides.length - 1 ? hub.next : null, icon: const Icon(Icons.chevron_left), color: Colors.white),
                       ]),
+                    // ورق زدن سریع: ۱ ۲ ۳ ...
+                    if (hub.slides.length > 1)
+                      SizedBox(
+                        height: 36,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          itemCount: hub.slides.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 6),
+                          itemBuilder: (_, i) => GestureDetector(
+                            onTap: () => hub.goto(i),
+                            child: Container(
+                              width: 32,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(color: i == hub.page ? const Color(0xFF3A7BD5) : Colors.white24, shape: BoxShape.circle),
+                              child: Text('${i + 1}', style: TextStyle(color: Colors.white, fontWeight: i == hub.page ? FontWeight.bold : FontWeight.normal)),
+                            ),
+                          ),
+                        ),
+                      ),
                     Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
                       _btn(hub.micOn ? Icons.mic : Icons.mic_off, hub.micOn ? 'میکروفن' : 'بی‌صدا', hub.toggleMic, off: !hub.micOn),
                       if (hub.hasVideo) _btn(hub.camOn ? Icons.videocam : Icons.videocam_off, 'دوربین', hub.toggleCam, off: !hub.camOn),
