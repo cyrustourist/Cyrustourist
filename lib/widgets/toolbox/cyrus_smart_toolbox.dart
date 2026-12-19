@@ -5,6 +5,7 @@ import 'tools/weather_screen.dart';
 import 'tools/world_clock_screen.dart';
 import 'tools/connection_status_screen.dart';
 import 'tools/compass_screen.dart';
+import 'tools/file_compressor_screen.dart';
 import 'tools/flashlight_screen.dart';
 import 'tools/emergency_screen.dart';
 import 'tools/unit_converter_screen.dart';
@@ -497,6 +498,15 @@ class CyrusSmartToolbox extends StatelessWidget {
         ),
         iconColor: const Color(0xff72d6ff),
       ),
+      CyrusToolItem(
+        id: 'file_compressor',
+        icon: Icons.compress_rounded,
+        title: _tr('فشرده‌ساز فایل'),
+        subtitle: _tr(
+          'فشرده‌سازی و تبدیل فرمت فیلم و عکس، کاملاً آفلاین',
+        ),
+        iconColor: const Color(0xff9be15d),
+      ),
     ];
   }
 
@@ -701,6 +711,14 @@ class CyrusSmartToolbox extends StatelessWidget {
       case 'compass':
         Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => const CompassScreen()),
+        );
+        return;
+
+      case 'file_compressor':
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => FileCompressorScreen(languageCode: languageCode),
+          ),
         );
         return;
 
@@ -1162,6 +1180,30 @@ class CyrusSmartToolbox extends StatelessWidget {
         'es': 'Brújula',
         'zh': '指南针',
         'it': 'Bussola',
+      },
+      'فشرده‌ساز فایل': {
+        'fa': 'فشرده‌ساز فایل',
+        'en': 'File Compressor',
+        'ar': 'ضاغط الملفات',
+        'tr': 'Dosya Sıkıştırıcı',
+        'ru': 'Сжатие файлов',
+        'fr': 'Compresseur de fichiers',
+        'de': 'Dateikompressor',
+        'es': 'Compresor de archivos',
+        'zh': '文件压缩器',
+        'it': 'Compressore di file',
+      },
+      'فشرده‌سازی و تبدیل فرمت فیلم و عکس، کاملاً آفلاین': {
+        'fa': 'فشرده‌سازی و تبدیل فرمت فیلم و عکس، کاملاً آفلاین',
+        'en': 'Compress and convert videos and photos, fully offline',
+        'ar': 'ضغط الفيديو والصور وتحويل صيغتها بدون إنترنت',
+        'tr': 'Video ve fotoğrafları çevrimdışı sıkıştırın ve dönüştürün',
+        'ru': 'Сжатие и конвертация видео и фото без интернета',
+        'fr': 'Compresser et convertir vidéos et photos, 100 % hors ligne',
+        'de': 'Videos und Fotos komplett offline komprimieren und konvertieren',
+        'es': 'Comprime y convierte videos y fotos, totalmente sin conexión',
+        'zh': '完全离线压缩并转换视频和照片',
+        'it': 'Comprimi e converti video e foto, completamente offline',
       },
       'نمایش جهت‌های اصلی و جهت حرکت': {
         'fa': 'نمایش جهت‌های اصلی و جهت حرکت',
