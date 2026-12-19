@@ -49,7 +49,8 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
   bool get _rc => false;
   bool get _sh => false;
   bool get _tf => widget.game == 'traffic';
-  bool get _bl => widget.game == 'billiards' || _rc || _sh || _tf;
+  bool get _ar => widget.game == 'archery';
+  bool get _bl => widget.game == 'billiards' || _rc || _sh || _tf || _ar;
 
   @override
   void initState() {
@@ -95,6 +96,21 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
   }
 
   Widget _gamePage(GgConfig cfg, GgNet? net, int me) {
+    if (_ar) {
+      // لیگ کمان‌اندازی ۲ تا ۴ نفره: بازی خودش از طریق NetCh و __netStart با GgNet حرف می‌زند (مثل بیلیارد)
+      return HtmlCoinGamePage(
+        asset: 'assets/games/archery.html',
+        titleFa: 'لیگ کمان‌اندازی',
+        titleEn: 'Archery League',
+        prefKey: 'ar',
+        bg: const Color(0xFF0B1A12),
+        barColor: const Color(0xFF14532D),
+        dailyCap: 250,
+        net: net,
+        cfg: cfg,
+        me: me,
+      );
+    }
     if (_rc || _sh || _tf) {
       return HtmlCoinGamePage(
         asset: 'assets/games/traffic.html',
@@ -415,7 +431,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
               if (_bl)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: Text(_tf ? 'تا ۴ نفر در یک بزرگراه با ترافیک یکسان · نتیجه برای نمایش روی تلویزیون آماده است' : _rc ? 'تا ۴ نفر هم‌زمان در یک مسابقه · میزبان پیست و تعداد دور را انتخاب می‌کند' : _sh ? 'تا ۴ نفر · امتیاز همه هم‌زمان مقایسه می‌شود' : '۲ نفر: تک‌به‌تک · ۳ یا ۴ نفر: دو تیم که یک‌درمیان نوبت می‌زنند', textAlign: TextAlign.center, style: TextStyle(color: gMuted, fontSize: 12, height: 1.7)),
+                  child: Text(_ar ? 'تا ۴ نفر · ۵ دور رقابتی هم‌زمان · جدول لیگ، کاپ و سکه · تجهیزات همه یکسان' : _tf ? 'تا ۴ نفر در یک بزرگراه با ترافیک یکسان · نتیجه برای نمایش روی تلویزیون آماده است' : _rc ? 'تا ۴ نفر هم‌زمان در یک مسابقه · میزبان پیست و تعداد دور را انتخاب می‌کند' : _sh ? 'تا ۴ نفر · امتیاز همه هم‌زمان مقایسه می‌شود' : '۲ نفر: تک‌به‌تک · ۳ یا ۴ نفر: دو تیم که یک‌درمیان نوبت می‌زنند', textAlign: TextAlign.center, style: TextStyle(color: gMuted, fontSize: 12, height: 1.7)),
                 )
               else
                 _options(),
@@ -466,7 +482,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
         appBar: AppBar(
           backgroundColor: gBg,
           foregroundColor: Colors.white,
-          title: Text(_hockey ? '🏒 هاکی روی میز' : (_tf ? '🚗 ترافیک بزرگراه' : _rc ? '🏎️ مسابقه ماشین' : _sh ? '🎯 تیراندازی' : _bl ? '🎱 بیلیارد' : '⛳ مینی‌گلف'), style: const TextStyle(fontWeight: FontWeight.w900)),
+          title: Text(_hockey ? '🏒 هاکی روی میز' : (_ar ? '🏹 لیگ کمان‌اندازی' : _tf ? '🚗 ترافیک بزرگراه' : _rc ? '🏎️ مسابقه ماشین' : _sh ? '🎯 تیراندازی' : _bl ? '🎱 بیلیارد' : '⛳ مینی‌گلف'), style: const TextStyle(fontWeight: FontWeight.w900)),
           actions: [
             if (!_bl) IconButton(icon: const Icon(Icons.tune_rounded, color: gGold), tooltip: 'تنظیمات و فروشگاه', onPressed: () => showGgSettings(context, widget.game)),
           ],
