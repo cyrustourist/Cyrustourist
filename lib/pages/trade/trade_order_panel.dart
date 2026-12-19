@@ -45,6 +45,7 @@ class TradeOrderPanel extends StatefulWidget {
 class _TradeOrderPanelState extends State<TradeOrderPanel> {
   String _side = 'long';
   int _lev = 2;
+  bool _spot = false; // اسپات: خرید بدون اهرم (lev=1)، فقط Long
   final TextEditingController _margin = TextEditingController(text: '1000');
   final TextEditingController _sl = TextEditingController();
   final TextEditingController _tp = TextEditingController();
@@ -173,12 +174,12 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
           backgroundColor: gPanel,
           title: Text(TT.t('confirm_title'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
           content: Text(
-            '${widget.sym} · ${_side == 'long' ? TT.t('long') : TT.t('short')} · x$_lev\n'
+            '${widget.sym} · ${_spot ? TT.t('spot_tag') : '${_side == 'long' ? TT.t('long') : TT.t('short')} · x$_lev'}\n'
             '${TT.t('margin')}: ${fmtNum(margin, 0)}\n'
             '${_isLimit ? '${TT.t('order_line')} · ' : ''}${TT.t('entry')}: ${fmtPrice(entry)}\n'
             '${TT.t('sl')}: ${fmtPrice(sl)}\n'
             '${tp == null ? '' : '${TT.t('tp')}: ${fmtPrice(tp)}\n'}'
-            '${TT.t('liq')}: ${fmtPrice(_liq(entry))}'
+            '${_spot ? '' : '${TT.t('liq')}: ${fmtPrice(_liq(entry))}'}'
             '${widget.draft.holdMin > 0 ? '\n${TT.t('hold')}: ${holdLabel(widget.draft.holdMin)}' : ''}',
             style: const TextStyle(color: Colors.white, height: 1.8),
           ),
@@ -224,7 +225,12 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
   Widget build(BuildContext context) {
     final maxLev = widget.advanced ? 10 : 4;
     final levs = <int>[for (final l in const <int>[2, 4, 8, 10]) if (l <= maxLev) l];
-    if (!levs.contains(_lev)) _lev = levs.last;
+    if (_spot) {
+      _lev = 1;
+      _side = 'long';
+    } else if (!levs.contains(_lev)) {
+      _lev = levs.last;
+    }
     widget.draft.lev = _lev;
     final margin = double.tryParse(_margin.text) ?? 0;
     final entry = _entry;
@@ -250,7 +256,7 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
           children: [
             _kv(TT.t('entry'), fmtPrice(entry)),
             _kv(TT.t('qty'), qty.toStringAsFixed(qty < 1 ? 5 : 3)),
-            _kv(TT.t('liq'), fmtPrice(_liq(entry))),
+            if (!_spot) _kv(TT.t('liq'), fmtPrice(_liq(entry))),
             _kv(TT.t('fee'), fmtNum(fee, 2)),
             if (loss != null) _kv(TT.t('risk_sl'), '${fmtNum(loss, 2)}${pct == null ? '' : ' (${pct.toStringAsFixed(1)}%)'}', color: (pct ?? 0) > 5 ? _red : null),
             if ((pct ?? 0) > 5) Padding(padding: const EdgeInsets.only(top: 6), child: Text(TT.t('risk_high'), style: const TextStyle(color: _red, fontSize: 12))),
@@ -266,21 +272,31 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            Expanded(child: _sideBtn('long', TT.t('long'), gTeal)),
+            Expanded(child: _modeBtn(false, TT.t('futures'))),
             const SizedBox(width: 10),
-            Expanded(child: _sideBtn('short', TT.t('short'), _red)),
+            Expanded(child: _modeBtn(true, '🪙 ${TT.t('spot')}')),
           ]),
           const SizedBox(height: 12),
-          Text(TT.t('lev'), style: const TextStyle(color: gMuted, fontSize: 12)),
-          const SizedBox(height: 6),
-          Wrap(spacing: 8, children: [for (final l in levs) _chip('x$l', _lev == l, () { _touch(() => _lev = l); widget.draft.setLev(l); })]),
-          if (!widget.advanced) Padding(padding: const EdgeInsets.only(top: 4), child: Text(TT.t('lev_note'), style: const TextStyle(color: gMuted, fontSize: 11))),
+          if (_spot)
+            Text(TT.t('spot_note'), style: const TextStyle(color: gMuted, fontSize: 11.5, height: 1.7))
+          else ...[
+            Row(children: [
+              Expanded(child: _sideBtn('long', TT.t('long'), gTeal)),
+              const SizedBox(width: 10),
+              Expanded(child: _sideBtn('short', TT.t('short'), _red)),
+            ]),
+            const SizedBox(height: 12),
+            Text(TT.t('lev'), style: const TextStyle(color: gMuted, fontSize: 12)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, children: [for (final l in levs) _chip('x$l', _lev == l, () { _touch(() => _lev = l); widget.draft.setLev(l); })]),
+            if (!widget.advanced) Padding(padding: const EdgeInsets.only(top: 4), child: Text(TT.t('lev_note'), style: const TextStyle(color: gMuted, fontSize: 11))),
+          ],
           const SizedBox(height: 12),
           Text(TT.t('otype'), style: const TextStyle(color: gMuted, fontSize: 12)),
           const SizedBox(height: 6),
           Wrap(spacing: 8, children: [
-            _chip(TT.t('market'), !_isLimit, () { _touch(); widget.draft.setLimit(null); }),
-            _chip('⚪ ${TT.t('order_line')} (${TT.t('limit')})', _isLimit, () {
+            _chip(_spot ? TT.t('spot_buy_now') : TT.t('market'), !_isLimit, () { _touch(); widget.draft.setLimit(null); }),
+            _chip(_spot ? '⚪ ${TT.t('spot_buy_low')}' : '⚪ ${TT.t('order_line')} (${TT.t('limit')})', _isLimit, () {
               _touch();
               if (widget.price == null) {
                 gToast(context, TT.err('feed_down'));
@@ -289,16 +305,17 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
               widget.draft.setLimit(widget.draft.clampLimit(widget.draft.defaultLimit()));
             }),
           ]),
-          if (_isLimit) _field(_limit, TT.t('limit_price'), onChanged: (v) {
+          if (_isLimit) _field(_limit, _spot ? TT.t('spot_buy_price') : TT.t('limit_price'), onChanged: (v) {
             final x = double.tryParse(v);
             widget.draft.limitEntry = x;
           }),
           if (_isLimit) Padding(padding: const EdgeInsets.only(top: 4), child: Text(TT.t('order_hint'), style: const TextStyle(color: gMuted, fontSize: 11, height: 1.6))),
-          _field(_margin, '${TT.t('margin')} · ${TT.t('min_margin')} 250', onChanged: (v) => widget.draft.margin = double.tryParse(v) ?? 0),
+          if (_spot) ..._spotQuick(),
+          _field(_margin, _spot ? TT.t('spot_amount') : '${TT.t('margin')} · ${TT.t('min_margin')} 250', onChanged: (v) => widget.draft.margin = double.tryParse(v) ?? 0),
           Wrap(spacing: 8, children: [for (final v in const <String>['250', '1000', '5000']) _chip(v, false, () { _margin.text = v; _touch(); widget.draft.setMargin(double.parse(v)); })]),
           _riskCalc(),
-          _field(_sl, TT.t('sl'), onChanged: (v) => widget.draft.sl = double.tryParse(v), suffix: TextButton(onPressed: _autoSl, child: Text(TT.t('sl2'), style: const TextStyle(color: gGold, fontSize: 12)))),
-          _field(_tp, TT.t('tp'), onChanged: (v) => widget.draft.tp = double.tryParse(v)),
+          _field(_sl, _spot ? TT.t('spot_stop') : TT.t('sl'), onChanged: (v) => widget.draft.sl = double.tryParse(v), suffix: TextButton(onPressed: _autoSl, child: Text(TT.t('sl2'), style: const TextStyle(color: gGold, fontSize: 12)))),
+          _field(_tp, _spot ? TT.t('spot_target') : TT.t('tp'), onChanged: (v) => widget.draft.tp = double.tryParse(v)),
           TradeHoldPicker(draft: widget.draft),
           if (preview != null) preview,
           if (entry != null && entry > 0) _lineTable(),
@@ -311,12 +328,89 @@ class _TradeOrderPanelState extends State<TradeOrderPanel> {
               onPressed: canPlace ? _submit : null,
               child: _busy
                   ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : Text(widget.feedOk ? TT.t('place') : TT.t('feed_down'), style: const TextStyle(fontWeight: FontWeight.w900)),
+                  : Text(widget.feedOk ? (_spot ? TT.t('spot_place') : TT.t('place')) : TT.t('feed_down'), style: const TextStyle(fontWeight: FontWeight.w900)),
             ),
           ),
         ],
       ),
     );
+  }
+
+  Widget _modeBtn(bool spot, String label) {
+    final on = _spot == spot;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () {
+        if (_spot == spot) return;
+        _touch(() {
+          _spot = spot;
+          _lev = spot ? 1 : 2;
+          if (spot) _side = 'long';
+        });
+        if (spot) widget.draft.setSide('long');
+        widget.draft.setLev(_lev);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: on ? gGold.withValues(alpha: 0.16) : gBg,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: on ? gGold : gLine, width: 1.4),
+        ),
+        child: Text(label, style: TextStyle(color: on ? gGold : gMuted, fontWeight: FontWeight.w900)),
+      ),
+    );
+  }
+
+  /// اسپات: دکمه‌های سریع برای قیمت خرید پایین‌تر از قیمت فعلی، هدف فروش و حد ضرر نسبت به قیمت ورود.
+  List<Widget> _spotQuick() {
+    final live = widget.price;
+    final e = _entry;
+    String f(double v) => fmtPrice(v).replaceAll(',', '');
+    final out = <Widget>[];
+    if (_isLimit && live != null) {
+      out.add(Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text('${TT.t('spot_hint_below')}:', style: const TextStyle(color: gMuted, fontSize: 12)),
+          for (final x in const <double>[0.5, 1, 2, 5])
+            _chip('-$x%', false, () {
+              _touch();
+              widget.draft.setLimit(widget.draft.clampLimit(live * (1 - x / 100)));
+            }),
+        ]),
+      ));
+    }
+    if (e != null && e > 0) {
+      out.add(Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text('${TT.t('spot_target')}:', style: const TextStyle(color: gMuted, fontSize: 12)),
+          for (final x in const <double>[1, 2, 5, 10])
+            _chip('+$x%', false, () {
+              _touch();
+              final v = e * (1 + x / 100);
+              _tp.text = f(v);
+              widget.draft.setTp(v);
+            }),
+        ]),
+      ));
+      out.add(Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          Text('${TT.t('spot_stop')}:', style: const TextStyle(color: gMuted, fontSize: 12)),
+          for (final x in const <double>[1, 2, 3, 5])
+            _chip('-$x%', false, () {
+              _touch();
+              final v = e * (1 - x / 100);
+              _sl.text = f(v);
+              widget.draft.setSl(v);
+            }),
+        ]),
+      ));
+    }
+    return out;
   }
 
   Widget _lineTable() {
