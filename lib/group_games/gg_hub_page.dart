@@ -103,6 +103,7 @@ class _GgHubPageState extends State<GgHubPage> {
             const SizedBox(height: 20),
             _card('🏒', 'هاکی روی میز', 'نئونی و سریع · تک‌نفره با ربات یا ۲ تا ۴ نفر', const <Color>[Color(0xff0c3b66), Color(0xff6b1fa0)], 'hockey'),
             _card('⛳', 'مینی‌گلف', '۹ حفره با مانع، شن و آب · ۲ تا ۴ نفر هم‌زمان', const <Color>[Color(0xff1f7a3a), Color(0xff0b4d5c)], 'golf'),
+            _card('🏹', 'لیگ کمان‌اندازی', '۲ تا ۴ نفر با وای‌فای یا مش · ۵ دور رقابتی هم‌زمان · جدول لیگ و کاپ', const <Color>[Color(0xff14532d), Color(0xff0b3a5c)], 'archery'),
             const SizedBox(height: 4),
             Align(
               alignment: Alignment.center,
