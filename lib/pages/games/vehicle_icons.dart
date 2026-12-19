@@ -105,56 +105,41 @@ Path _bkTank(){final Path p=Path();p.moveTo(38,31);p.cubicTo(42,24.5,52,23.2,62,
 Path _bkFair(){final Path p=Path();p.moveTo(60,26.5);p.cubicTo(66,24.2,73,27,78,34);p.lineTo(72,35.5);p.lineTo(58,34);p.close();return p;}
 Path _bkShield(){final Path p=Path();p.moveTo(64,26);p.cubicTo(66,22,70,20.5,74,22.5);p.lineTo(73,27);p.close();return p;}
 
-/// آیکون کارت «دنیای کوچولوی من»: پرتره‌ی گرد نوزاد بازی با حلقه‌ی رنگی، درخشش و ستاره
-/// (assets/images/games/little_world_baby.jpg) به‌جای ایموجی 👶.
+/// آیکون کارت «دنیای کوچولوی من»: کل تصویر نوزاد (assets/images/games/little_world_baby.jpg)
+/// بدون برش و کامل داخل کارت، با قاب گرد رنگی.
 class LittleWorldIcon extends StatelessWidget {
-  const LittleWorldIcon({super.key, this.size = 92});
+  const LittleWorldIcon({super.key, this.size = 104});
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size + 12,
-      height: size + 6,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: <Widget>[
-          Container(
-            width: size,
-            height: size,
-            padding: const EdgeInsets.all(3.5),
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: <Color>[Color(0xFFFFD6F0), Color(0xFFB074FF), Color(0xFFFFC83D)],
-              ),
-              boxShadow: <BoxShadow>[
-                BoxShadow(color: Color(0x88B074FF), blurRadius: 16, spreadRadius: 1),
-                BoxShadow(color: Color(0x66000000), blurRadius: 8, offset: Offset(0, 4)),
-              ],
-            ),
-            child: Container(
-              padding: const EdgeInsets.all(2),
-              decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/images/games/little_world_baby.jpg',
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  height: double.infinity,
-                  cacheWidth: 360,
-                  filterQuality: FilterQuality.medium,
-                  errorBuilder: (_, __, ___) => const Center(child: Text('👶', style: TextStyle(fontSize: 40))),
-                ),
-              ),
-            ),
-          ),
-          const Positioned(top: -2, right: 0, child: Text('✨', style: TextStyle(fontSize: 20))),
-          const Positioned(bottom: 0, left: 2, child: Text('💗', style: TextStyle(fontSize: 18))),
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[Color(0xFFFFD6F0), Color(0xFFB074FF), Color(0xFFFFC83D)],
+        ),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(color: Color(0x88B074FF), blurRadius: 14, spreadRadius: 1),
+          BoxShadow(color: Color(0x66000000), blurRadius: 8, offset: Offset(0, 4)),
         ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(19),
+        child: Image.asset(
+          'assets/images/games/little_world_baby.jpg',
+          fit: BoxFit.contain,
+          width: double.infinity,
+          height: double.infinity,
+          cacheWidth: 400,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => const Center(child: Text('👶', style: TextStyle(fontSize: 40))),
+        ),
       ),
     );
   }
