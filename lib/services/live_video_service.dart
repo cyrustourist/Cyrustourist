@@ -33,7 +33,11 @@ class LiveVideoService extends ChangeNotifier {
   static final LiveVideoService instance = LiveVideoService._();
 
   static const String _serviceId = 'ir.cyrustourist.video';
-  static const int _chunk = 28000; // سقف هر بستهٔ Nearby ۳۲ کیلوبایت است
+  // سقف هر بستهٔ Nearby ۳۲ کیلوبایت است؛ ولی صدا و تصویر یک اتصال دارند و بسته‌ها پشت‌سرهم می‌روند.
+  // تکهٔ بزرگ تصویر صدا را پشت خودش نگه می‌دارد؛ پس تکه‌ها کوچک‌اند و بینشان وقفه می‌افتد تا بستهٔ صدا ردشود.
+  static const int _chunk = 6000;
+  static const Duration _chunkGap = Duration(milliseconds: 3);
+  bool _sendingVideo = false;
 
   /// idle | wait | search | connecting | incall | ended | lost
   String stage = 'idle';
@@ -371,6 +375,7 @@ class LiveVideoService extends ChangeNotifier {
     _sentFrames = 0;
     _ackMs = 0;
     _sentAt.clear();
+    _sendingVideo = false;
     _rId = -1;
     _rCnt = 0;
     _rNext = 0;
@@ -501,6 +506,9 @@ class LiveVideoService extends ChangeNotifier {
     }
     if (cameraOff || _peerAudioOnly || _peerId.isEmpty) return;
 
+    // فریم قبلی هنوز در حال ارسال است؛ این فریم را رد می‌کنیم تا صف ارسال صدا را عقب نیندازد
+    if (_sendingVideo) return;
+
     // کنترل جریان: حداکثر ۲ فریم بدون تأیید در راه باشد (اگر تأیید ۲ ثانیه نیامد، دوباره اجازه می‌دهیم)
     final inflight = _lastAck < 0 ? _sentFrames : ((_vId - _lastAck) & 0xffff);
     // اگر تأیید گم شد، هر ۲ ثانیه فقط یک فریم آزمایشی می‌رود تا صف پر نشود و صدا قطع نشود
@@ -516,23 +524,40 @@ class LiveVideoService extends ChangeNotifier {
     if (_sentAt.length > 8) _sentAt.remove(_sentAt.keys.first);
     final cnt = (jpg.length + _chunk - 1) ~/ _chunk;
     if (cnt > 250) return;
-    for (var i = 0; i < cnt; i++) {
-      final s = i * _chunk;
-      final e = (s + _chunk) > jpg.length ? jpg.length : s + _chunk;
-      final part = Uint8List(11 + (e - s));
-      part[0] = 3;
-      part[1] = (id >> 8) & 0xff;
-      part[2] = id & 0xff;
-      part[3] = i;
-      part[4] = cnt;
-      part[5] = rot;
-      part[6] = front ? 1 : 0;
-      part[7] = (w >> 8) & 0xff;
-      part[8] = w & 0xff;
-      part[9] = (h >> 8) & 0xff;
-      part[10] = h & 0xff;
-      part.setRange(11, part.length, jpg.sublist(s, e));
-      Nearby().sendBytesPayload(_peerId, part).catchError((_) {});
+    unawaited(_sendVideoFrame(id, jpg, cnt, rot, front, w, h));
+  }
+
+  /// تکه‌های یک فریم را یکی‌یکی و با وقفهٔ کوتاه می‌فرستد؛ در وقفه‌ها بستهٔ صدا (که کوچک است) از اتصال رد می‌شود.
+  Future<void> _sendVideoFrame(int id, Uint8List jpg, int cnt, int rot, bool front, int w, int h) async {
+    _sendingVideo = true;
+    try {
+      for (var i = 0; i < cnt; i++) {
+        final peer = _peerId;
+        if (stage != 'incall' || peer.isEmpty || !_nearbyOpen) return;
+        final s = i * _chunk;
+        final e = (s + _chunk) > jpg.length ? jpg.length : s + _chunk;
+        final part = Uint8List(11 + (e - s));
+        part[0] = 3;
+        part[1] = (id >> 8) & 0xff;
+        part[2] = id & 0xff;
+        part[3] = i;
+        part[4] = cnt;
+        part[5] = rot;
+        part[6] = front ? 1 : 0;
+        part[7] = (w >> 8) & 0xff;
+        part[8] = w & 0xff;
+        part[9] = (h >> 8) & 0xff;
+        part[10] = h & 0xff;
+        part.setRange(11, part.length, jpg.sublist(s, e));
+        try {
+          await Nearby().sendBytesPayload(peer, part);
+        } catch (_) {
+          return; // فریم ناقص؛ گیرنده آن را دور می‌اندازد
+        }
+        if (i < cnt - 1) await Future<void>.delayed(_chunkGap);
+      }
+    } finally {
+      _sendingVideo = false;
     }
   }
 
