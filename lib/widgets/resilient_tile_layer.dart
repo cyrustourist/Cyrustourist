@@ -302,7 +302,10 @@ Future<void> offlineDownloadFlow(BuildContext context) async {
   if (context.mounted) {
     _snack(context, done
         ? _lt('نقشه ذخیره شد؛ حالا بدون اینترنت هم کار می‌کند.', 'Map saved; it now works offline.', 'تم الحفظ، تعمل الخريطة الآن بدون إنترنت.')
-        : _lt('دانلود کامل نشد (اینترنت قطع یا متوقف شد). هرچه دانلود شده بود ذخیره ماند.', 'Download incomplete. What was downloaded is kept.', 'لم يكتمل التحميل. تم الاحتفاظ بما تم تحميله.'));
+        : (OfflineTiles.lastMissing > 0
+            ? _lt('${OfflineTiles.lastMissing} کاشی دانلود نشد. دوباره «دانلود» را بزنید؛ فقط کاشی‌های جاافتاده گرفته می‌شود.',
+                '${OfflineTiles.lastMissing} tiles failed. Tap Download again to fetch only the missing ones.', 'فشل تحميل ${OfflineTiles.lastMissing} بلاطة. اضغط تحميل مرة أخرى لتحميل الناقص فقط.')
+            : _lt('دانلود کامل نشد (اینترنت قطع یا متوقف شد). هرچه دانلود شده بود ذخیره ماند.', 'Download incomplete. What was downloaded is kept.', 'لم يكتمل التحميل. تم الاحتفاظ بما تم تحميله.')));
   }
 }
 
