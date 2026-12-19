@@ -532,8 +532,16 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
     if (second) {
       _presOn = true;
       _c.runJavaScript('window.__tvPad&&window.__tvPad(1)');
+      try {
+        final hz = await _presCh.invokeMethod<double>('hz');
+        if (hz != null && hz >= 20 && mounted) _c.runJavaScript('window.__tvHz&&window.__tvHz(${hz.round()})');
+      } catch (_) {}
       return;
     }
+    // نرخ تازه‌سازی تلویزیون (مرورگر تلویزیون گزارش می‌دهد) → حالت خودکار سرعت تصویر
+    TvCastServer.instance.onPadHz = (hz) {
+      if (mounted) _c.runJavaScript('window.__tvHz&&window.__tvHz($hz)');
+    };
     // ۲) تلویزیون صفحهٔ جدا نمی‌دهد (آینه فقط کپی گوشی است): بدون پرسش اضافه، مستقیم از راه وای‌فای می‌رویم.
     // بدون ضبط صفحه و بدون Miracast: فریم‌های خود بازی مستقیم از سرور داخلی به مرورگر تلویزیون می‌رود.
     final go = await showModalBottomSheet<bool>(
@@ -689,6 +697,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
           break;
         case 'tvoff':
           _presStop();
+          TvCastServer.instance.onPadHz = null;
           TvCastServer.instance.padStop();
           break;
         case 'tv':
