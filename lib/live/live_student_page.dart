@@ -4,8 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import 'live_link.dart';
+import 'live_widgets.dart';
 
-/// صفحهٔ دانش‌آموز: اسلاید بزرگ، تصویر کوچک معلم، چت و «بالا بردن دست».
+/// صفحهٔ دانش‌آموز: اسلاید بزرگ، تصویر کوچک معلم، چت، «بالا بردن دست» و فهرست کاربران آنلاین.
 class LiveStudentPage extends StatefulWidget {
   const LiveStudentPage({super.key, required this.classId, required this.title, this.myName = 'من'});
 
@@ -22,6 +23,7 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
   final TextEditingController _chatC = TextEditingController();
   final ScrollController _scroll = ScrollController();
   bool _chatOpen = false;
+  bool _rosterOpen = false;
   bool _swap = false; // true: تصویر معلم بزرگ، اسلاید کوچک
   int _lastChatCount = 0;
 
@@ -37,6 +39,7 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
       await Helper.setSpeakerphoneOn(true);
     } catch (_) {}
     await _link.join();
+    if (mounted) setState(() => _rosterOpen = false);
   }
 
   @override
@@ -64,10 +67,13 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
           actions: [
             ListenableBuilder(
               listenable: _link,
-              builder: (c, _) => _link.state == LiveViewState.connected
-                  ? Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(children: [const Icon(Icons.people, size: 18), const SizedBox(width: 4), Text('${_link.viewers}')]),
+              builder: (c, _) => _link.state == LiveViewState.connected && _link.cfg.roster
+                  ? InkWell(
+                      onTap: () => setState(() => _rosterOpen = !_rosterOpen),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Row(children: [const Icon(Icons.people, size: 18), const SizedBox(width: 4), Text('${_link.roster.length}')]),
+                      ),
                     )
                   : const SizedBox.shrink(),
             ),
@@ -84,7 +90,18 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
             }
             switch (_link.state) {
               case LiveViewState.connecting:
-                return const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(), SizedBox(height: 14), Text('در حال اتصال به کلاس...', style: TextStyle(color: Colors.white70))]));
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      const CircularProgressIndicator(),
+                      const SizedBox(height: 14),
+                      const Text('در حال اتصال به کلاس...', style: TextStyle(color: Colors.white70)),
+                      const SizedBox(height: 6),
+                      Text(_link.step, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white38, fontSize: 12)),
+                    ]),
+                  ),
+                );
               case LiveViewState.full:
               case LiveViewState.ended:
               case LiveViewState.failed:
@@ -120,17 +137,28 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
   Widget _room() {
     final slide = _link.currentSlide;
     final hasSlideArea = _link.page >= 0 && _link.total > 0;
-    Widget teacher = _link.teacherVideo
+    final Widget teacher = _link.teacherVideo
         ? RTCVideoView(_link.remote, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)
         : Container(color: Colors.grey.shade900, child: const Center(child: Icon(Icons.person, color: Colors.white38, size: 48)));
-    Widget slideW = slide != null
+    final Widget slideW = slide != null
         ? InteractiveViewer(child: Center(child: Image.memory(slide, fit: BoxFit.contain, gaplessPlayback: true)))
         : const Center(child: Text('در حال دریافت اسلاید...', style: TextStyle(color: Colors.white54)));
 
     final big = (!hasSlideArea || _swap) ? teacher : slideW;
     final small = (!hasSlideArea) ? null : (_swap ? slideW : teacher);
+    final right = _link.cfg.rosterSide == 'right';
 
     return Column(children: [
+      if (_link.guestPrompt == 'invite')
+        Container(
+          color: Colors.amber.shade800,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(children: [
+            const Expanded(child: Text('معلم از شما می‌خواهد تصویر و صدایتان در کلاس نمایش داده شود.', style: TextStyle(color: Colors.white, fontSize: 12))),
+            TextButton(onPressed: _link.startMyGuest, child: const Text('قبول', style: TextStyle(color: Colors.white))),
+            TextButton(onPressed: _link.declineGuest, child: const Text('رد', style: TextStyle(color: Colors.white70))),
+          ]),
+        ),
       Expanded(
         child: Stack(children: [
           Positioned.fill(child: big),
@@ -144,6 +172,43 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
                 onTap: () => setState(() => _swap = !_swap),
                 child: ClipRRect(borderRadius: BorderRadius.circular(10), child: ColoredBox(color: Colors.black, child: small)),
               ),
+            ),
+          // تصویر هم‌کلاسی که معلم تأیید کرده
+          if (_link.guestShown)
+            Positioned(
+              top: small != null ? 148 : 8,
+              left: 8,
+              width: 100,
+              height: 132,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Stack(children: [
+                  Positioned.fill(child: RTCVideoView(_link.guestRenderer, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)),
+                  Positioned(left: 0, right: 0, bottom: 0, child: Container(color: Colors.black54, padding: const EdgeInsets.all(2), child: Text(_link.guestShownName, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 10)))),
+                ]),
+              ),
+            ),
+          // تصویر خودم وقتی روی تصویر کلاس هستم
+          if (_link.guestMe && _link.myPreview != null)
+            Positioned(
+              bottom: 8,
+              left: 8,
+              width: 90,
+              height: 120,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Stack(children: [
+                  Positioned.fill(child: RTCVideoView(_link.myPreview!, mirror: true, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover)),
+                  Positioned(top: 0, right: 0, child: InkWell(onTap: _link.stopMyGuest, child: Container(color: Colors.red, child: const Icon(Icons.close, color: Colors.white, size: 18)))),
+                ]),
+              ),
+            ),
+          if (_rosterOpen && _link.cfg.roster)
+            Positioned(
+              top: 8,
+              right: right ? 8 : null,
+              left: right ? null : 8,
+              child: LiveRosterPanel(names: _link.roster, onClose: () => setState(() => _rosterOpen = false)),
             ),
           if (_chatOpen)
             Positioned(
@@ -205,6 +270,9 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
               else
                 const Spacer(),
               if (_chatOpen) IconButton(onPressed: _link.canChat ? _send : null, icon: const Icon(Icons.send, color: Colors.white)),
+              if (_link.canRequestGuest)
+                IconButton(tooltip: 'درخواست نمایش تصویر من', onPressed: _link.requestGuest, icon: const Icon(Icons.videocam, color: Colors.white)),
+              if (_link.guestRequested && !_link.guestMe) const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text('منتظر تأیید...', style: TextStyle(color: Colors.white54, fontSize: 11))),
               FilledButton.icon(
                 onPressed: _link.toggleHand,
                 style: FilledButton.styleFrom(backgroundColor: _link.handUp ? Colors.amber : null, foregroundColor: _link.handUp ? Colors.black : null),
