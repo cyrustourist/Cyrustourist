@@ -38,6 +38,13 @@ object PadPresentation {
         return dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).map { it.name }
     }
 
+    /** نرخ تازه‌سازی (هرتز) صفحهٔ تلویزیون؛ اگر صفحه‌ای نباشد ۰. */
+    fun hz(ctx: Context): Float {
+        val d = shown ?: (ctx.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager)
+            .getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).firstOrNull()
+        return d?.refreshRate ?: 0f
+    }
+
     fun start(ctx: Context): Boolean {
         stop()
         val dm = ctx.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
