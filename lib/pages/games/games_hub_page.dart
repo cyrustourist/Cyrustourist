@@ -953,6 +953,7 @@ class _GamesHubPageState extends State<GamesHubPage> {
                     _gameCard('🎳', GameT.fa ? 'بولینگ سه‌بعدی' : '3D Bowling', () => _push(const HtmlCoinGamePage(asset: 'assets/games/bowling.html', titleFa: 'بولینگ سه‌بعدی', titleEn: '3D Bowling', prefKey: 'bw', bg: Color(0xFF070B1A), barColor: Color(0xFF12256A), dailyCap: 250))),
                     _gameCard('🏹', GameT.fa ? 'کمان‌اندازی سه‌بعدی' : '3D Archery', () => _push(const HtmlCoinGamePage(asset: 'assets/games/archery.html', titleFa: 'کمان‌اندازی سه‌بعدی', titleEn: '3D Archery', prefKey: 'ar', bg: Color(0xFF0B1A12), barColor: Color(0xFF14532D), dailyCap: 250))),
                     _gameCard('💅', GameT.fa ? 'سالن زیبایی سایروس' : 'Cyrus Beauty Market', () => _push(const HtmlCoinGamePage(asset: 'assets/games/beauty.html', titleFa: 'سالن زیبایی سایروس', titleEn: 'Cyrus Beauty Market', prefKey: 'bt', bg: Color(0xFFFDEAF2), barColor: Color(0xFFB87ADF), dailyCap: 0)), icon: const BeautySalonIcon(height: 92)),
+                    _gameCard('👶', GameT.fa ? 'دنیای کوچولوی من' : 'My Little World', () => _push(const HtmlCoinGamePage(asset: 'assets/games/little_world.html', titleFa: 'دنیای کوچولوی من', titleEn: 'My Little World', prefKey: 'lw', bg: Color(0xFFFFF4FB), barColor: Color(0xFFB074FF), dailyCap: 0))),
                   ],
                 ),
                 const SizedBox(height: 14),
