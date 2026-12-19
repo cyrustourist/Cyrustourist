@@ -27,6 +27,7 @@ import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -64,6 +65,17 @@ class VideoCompressor(private val ctx: Context) {
                 "cancel" -> {
                     try { current?.cancel() } catch (_: Throwable) {}
                     result.success(true)
+                }
+                "progress" -> {
+                    // درصد پیشرفت فشرده‌سازی در حال انجام (۰ تا ۱۰۰)؛ -1 = نامشخص
+                    val t = current
+                    if (t == null) {
+                        result.success(-1)
+                    } else {
+                        val h = ProgressHolder()
+                        val st = try { t.getProgress(h) } catch (_: Throwable) { Transformer.PROGRESS_STATE_UNAVAILABLE }
+                        result.success(if (st == Transformer.PROGRESS_STATE_AVAILABLE) h.progress else -1)
+                    }
                 }
                 else -> result.notImplemented()
             }
@@ -160,6 +172,8 @@ class VideoCompressor(private val ctx: Context) {
         val exact = call.argument<Boolean>("exact") ?: false   // true = بیت‌ریت همان مقدار داده‌شده (بدون ضریب H.264)
         val cbr = call.argument<Boolean>("cbr") ?: true        // CBR: انکودر سخت‌افزاری بیت‌ریت را بهتر رعایت می‌کند
         val audioBitrate = (call.argument<Number>("audioBitrate") ?: 48000).toInt()
+        // نرخ نمونه‌برداری صدا: 0 = بدون تغییر (صدای اصلی دست‌نخورده می‌ماند)
+        val audioHz = (call.argument<Number>("audioHz") ?: 24000).toInt()
         // GIF: صدای اصلی حذف و یک صدای سبک پیش‌فرض (حلقه‌ای) زیر ویدیو گذاشته می‌شود
         val soundPath = call.argument<String>("soundPath")?.takeIf { it.isNotBlank() && File(it).exists() }
 
@@ -190,8 +204,8 @@ class VideoCompressor(private val ctx: Context) {
         // بدون این، صدای AAC اصلی گوشی (۱۲۸ تا ۲۵۶ کیلوبیت) بدون فشرده‌سازی مجدد کپی می‌شود و حجم را بالا می‌برد.
         // تغییر نرخ نمونه‌برداری، انکودر AAC را مجبور به فشرده‌سازی دوباره با audioBitrate می‌کند.
         val audioProcs = ArrayList<AudioProcessor>()
-        if (!mute && soundPath == null) {
-            audioProcs.add(SonicAudioProcessor().apply { setOutputSampleRateHz(24000) })
+        if (!mute && soundPath == null && audioHz > 0) {
+            audioProcs.add(SonicAudioProcessor().apply { setOutputSampleRateHz(audioHz) })
         }
         val edited = EditedMediaItem.Builder(mediaBuilder.build())
             .setRemoveAudio(mute || soundPath != null)
