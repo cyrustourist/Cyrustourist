@@ -240,7 +240,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       _feedBad = fp == null;
     });
     if (fp != null) _checkAlerts(sym, fp.price);
-    if (_tab.index == 1 || _tab.index == 3 || _auto || (_scalp && _pos.isNotEmpty) || _pos.any((p) => _endOf(p) > 0)) await _loadPositions();
+    if (_tab.index == 1 || _tab.index == 3 || _auto || (_scalp && _pos.isNotEmpty) || _trail.isNotEmpty || _pos.any((p) => _endOf(p) > 0)) await _loadPositions();
     _autoStep();
   }
 
@@ -453,6 +453,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
       final w = d['wallet'];
       if (w is Map<String, dynamic>) _wallet = TradeWalletInfo(w);
     });
+    _runTrail();
   }
 
   Future<void> _loadHistory() async {
@@ -478,11 +479,183 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
     _poll();
   }
 
+  /// بستن معامله: اول سود/زیان خالص و مبلغ برگشتی نشان داده می‌شود، بعد با تأیید کاربر بسته می‌شود.
   Future<void> _close(TradePos p) async {
+    final mark = _marks[p.sym];
+    String body;
+    if (mark != null) {
+      final fee = p.qty * mark * 0.0005;
+      final net = p.upnl(mark) - fee;
+      final back = (p.margin + net).clamp(0.0, double.infinity).toDouble();
+      body = '${p.sym} · ${p.lev == 1 ? TT.t('spot_tag') : (p.isLong ? 'LONG' : 'SHORT')}${p.lev == 1 ? '' : ' · x${p.lev}'}\n'
+          '${TT.t('close_now')}: ${fmtPrice(mark)}\n'
+          '${TT.t('close_pnl')}: ${net >= 0 ? '+' : ''}${fmtNum(net, 2)} CYR\n'
+          '${TT.t('close_back')}: ${fmtNum(back, 2)} CYR\n\n'
+          '${net >= 0 ? TT.t('close_note_win') : TT.t('close_note_loss')}\n'
+          '${TT.t('close_note_demo')}';
+    } else {
+      body = '${p.sym}\n${TT.t('close_note_demo')}';
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: gDir,
+        child: AlertDialog(
+          backgroundColor: gPanel,
+          title: Text(TT.t('close_q'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
+          content: Text(body, style: const TextStyle(color: Colors.white, height: 1.8)),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(TT.t('cancel'), style: const TextStyle(color: gMuted))),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(TT.t('close'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900))),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
     final r = await TradeApi.post('/api/trade/close', <String, dynamic>{'id': p.id});
     if (!mounted) return;
-    gToast(context, r.ok ? (r.data?['capped'] == true ? TT.t('cap_reached') : '✅ ${TT.t('closed_ok')}') : TT.err(r.error));
+    _trail.remove(p.id);
+    if (r.ok) {
+      final real = ((r.data?['position'] as Map?)?['pnl'] as num?)?.toDouble();
+      final msg = r.data?['capped'] == true
+          ? TT.t('cap_reached')
+          : (real == null
+              ? '✅ ${TT.t('closed_ok')}'
+              : '${real >= 0 ? TT.t('close_result_win') : TT.t('close_result_loss')} (${real >= 0 ? '+' : ''}${fmtNum(real, 2)})');
+      gToast(context, msg);
+    } else {
+      gToast(context, TT.err(r.error));
+    }
     _loadPositions();
+    _loadHistory();
+  }
+
+  // ---------------------------------------------------------------- ابزارهای معامله‌ی باز
+  final Map<String, double> _trail = <String, double>{}; // شناسه‌ی معامله → فاصله‌ی حد ضرر متحرک (٪)
+  bool _trailBusy = false;
+
+  Future<bool> _modify(TradePos p, {double? sl, double? tp, bool quiet = false}) async {
+    final r = await TradeApi.post('/api/trade/modify', <String, dynamic>{'id': p.id, if (sl != null) 'sl': sl, if (tp != null) 'tp': tp});
+    if (!mounted) return false;
+    if (r.ok) {
+      if (!quiet) {
+        gToast(context, TT.t('mod_done'));
+        _loadPositions();
+      }
+      return true;
+    }
+    if (!quiet) gToast(context, r.error == 'not_found' ? TT.err('mod_unsupported') : TT.err(r.error));
+    return false;
+  }
+
+  /// حد ضرر متحرک: هر بار که قیمت به نفع معامله برود، حد ضرر پشت آن (به فاصله‌ی انتخابی) جلو می‌آید و هرگز عقب نمی‌رود.
+  Future<void> _runTrail() async {
+    if (_trail.isEmpty || _trailBusy) return;
+    _trailBusy = true;
+    try {
+      _trail.removeWhere((id, _) => !_pos.any((p) => p.id == id && !p.isPending));
+      var changed = false;
+      for (final p in List<TradePos>.of(_pos)) {
+        final pct = _trail[p.id];
+        final mark = _marks[p.sym];
+        if (pct == null || mark == null || p.isPending) continue;
+        final ns = p.isLong ? mark * (1 - pct / 100) : mark * (1 + pct / 100);
+        final better = p.isLong ? ns > p.sl * 1.0001 : ns < p.sl * 0.9999;
+        final valid = p.isLong ? ns < mark : ns > mark;
+        if (better && valid && await _modify(p, sl: double.parse(ns.toStringAsFixed(ns < 1 ? 6 : 2)), quiet: true)) changed = true;
+      }
+      if (changed && mounted) {
+        _trailBusy = false;
+        await _loadPositions();
+      }
+    } finally {
+      _trailBusy = false;
+    }
+  }
+
+  Future<void> _breakEven(TradePos p) async {
+    final mark = _marks[p.sym];
+    if (mark == null) return;
+    final be = p.isLong ? p.entry * 1.0011 : p.entry * 0.9989; // ورود ± کارمزد باز و بسته شدن
+    final ready = p.isLong ? mark > be * 1.0001 : mark < be * 0.9999;
+    if (!ready) {
+      gToast(context, TT.t('be_not_yet'));
+      return;
+    }
+    if (await _modify(p, sl: double.parse(be.toStringAsFixed(be < 1 ? 6 : 2)), quiet: true)) {
+      if (!mounted) return;
+      gToast(context, TT.t('be_done'));
+      _loadPositions();
+    } else if (mounted) {
+      gToast(context, TT.err('sl_side'));
+    }
+  }
+
+  Future<void> _editSlTp(TradePos p) async {
+    final slC = TextEditingController(text: fmtPrice(p.sl).replaceAll(',', ''));
+    final tpC = TextEditingController(text: p.hasTp ? fmtPrice(p.tp).replaceAll(',', '') : '');
+    InputDecoration dec(String l) => InputDecoration(labelText: l, labelStyle: const TextStyle(color: gMuted), enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: gLine)));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: gDir,
+        child: AlertDialog(
+          backgroundColor: gPanel,
+          title: Text(TT.t('edit_sltp'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: slC, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: const TextStyle(color: Colors.white), decoration: dec('SL')),
+            TextField(controller: tpC, keyboardType: const TextInputType.numberWithOptions(decimal: true), style: const TextStyle(color: Colors.white), decoration: dec('TP')),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(TT.t('cancel'), style: const TextStyle(color: gMuted))),
+            TextButton(onPressed: () => Navigator.of(ctx).pop(true), child: Text(TT.t('mod_save'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900))),
+          ],
+        ),
+      ),
+    );
+    final sl = double.tryParse(slC.text.trim());
+    final tp = double.tryParse(tpC.text.trim());
+    slC.dispose();
+    tpC.dispose();
+    if (ok != true || !mounted) return;
+    if (sl == null || sl <= 0) {
+      gToast(context, TT.err('sl_required'));
+      return;
+    }
+    await _modify(p, sl: sl, tp: (tp != null && tp > 0) ? tp : null);
+  }
+
+  Future<void> _pickTrail(TradePos p) async {
+    final cur = _trail[p.id];
+    final v = await showDialog<double>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: gDir,
+        child: AlertDialog(
+          backgroundColor: gPanel,
+          title: Text(TT.t('trailing'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900)),
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(TT.t('trail_note'), style: const TextStyle(color: gMuted, fontSize: 12.5, height: 1.7)),
+            const SizedBox(height: 10),
+            Text(TT.t('trail_dist'), style: const TextStyle(color: gMuted, fontSize: 12)),
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final x in const <double>[0.2, 0.5, 1, 2]) tradeChip('$x%', cur == x, () => Navigator.of(ctx).pop(x)),
+              tradeChip(TT.t('trail_off'), cur == null, () => Navigator.of(ctx).pop(0.0)),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    if (v == null || !mounted) return;
+    setState(() {
+      if (v <= 0) {
+        _trail.remove(p.id);
+      } else {
+        _trail[p.id] = v;
+      }
+    });
+    if (v > 0) _runTrail();
   }
 
   /// «بستن سریع»: همه‌ی معامله‌های اسکلپ باز با هم بسته می‌شوند
@@ -1069,9 +1242,12 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
           Row(children: [
             Text(p.sym, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
             const SizedBox(width: 8),
-            _tag(p.isLong ? 'LONG' : 'SHORT', p.isLong ? gTeal : _red),
-            const SizedBox(width: 6),
-            _tag('x${p.lev}', gGold),
+            if (p.lev == 1) _tag(TT.t('spot_tag'), gSky) else ...[
+              _tag(p.isLong ? 'LONG' : 'SHORT', p.isLong ? gTeal : _red),
+              const SizedBox(width: 6),
+              _tag('x${p.lev}', gGold),
+            ],
+            if (_trail.containsKey(p.id)) ...[const SizedBox(width: 6), _tag('↗ ${_trail[p.id]}%', gGold)],
             if (p.isPending) ...[const SizedBox(width: 6), _tag(TT.t('pending'), gSky)],
             const Spacer(),
             if (up != null) Text('${up >= 0 ? '+' : ''}${fmtNum(up, 2)}  (${pct!.toStringAsFixed(1)}%)', style: TextStyle(color: c, fontWeight: FontWeight.w900)),
@@ -1082,7 +1258,7 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
           if (mark != null && !p.isPending) _kv(TT.t('now'), fmtPrice(mark)),
           _kv('SL', fmtPrice(p.sl)),
           if (p.hasTp) _kv('TP', fmtPrice(p.tp)),
-          _kv(TT.t('liq'), fmtPrice(p.liq)),
+          if (p.lev != 1) _kv(TT.t('liq'), fmtPrice(p.liq)),
           if (_endOf(p) > 0)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
@@ -1093,6 +1269,14 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
             ),
           if (p.isPending && _holdMsOf(p) > 0) _kv('⏱ ${TT.t('hold')}', '${_holdMsOf(p) ~/ 60000} min'),
           if (_adv) ..._advRows(p, mark),
+          if (_adv && !p.isPending) ...[
+            const SizedBox(height: 6),
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              _chip('✎ ${TT.t('edit_sltp')}', false, () => _editSlTp(p)),
+              _chip('⚖ ${TT.t('breakeven')}', false, () => _breakEven(p)),
+              _chip('↗ ${TT.t('trailing')}', _trail.containsKey(p.id), () => _pickTrail(p)),
+            ]),
+          ],
           const SizedBox(height: 8),
           Align(
             alignment: AlignmentDirectional.centerEnd,
@@ -1164,9 +1348,11 @@ class _TradeHubPageState extends State<TradeHubPage> with SingleTickerProviderSt
                           Row(children: [
                             Text(p.sym, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
                             const SizedBox(width: 6),
-                            _tag(p.isLong ? 'LONG' : 'SHORT', p.isLong ? gTeal : _red),
-                            const SizedBox(width: 6),
-                            _tag('x${p.lev}', gGold),
+                            if (p.lev == 1) _tag(TT.t('spot_tag'), gSky) else ...[
+                              _tag(p.isLong ? 'LONG' : 'SHORT', p.isLong ? gTeal : _red),
+                              const SizedBox(width: 6),
+                              _tag('x${p.lev}', gGold),
+                            ],
                           ]),
                           const SizedBox(height: 4),
                           Text('${_reason(p.reason)} · ${p.closeTs > 0 ? _dt(p.closeTs) : _dt(p.createdAt)}', style: const TextStyle(color: gMuted, fontSize: 11.5)),
