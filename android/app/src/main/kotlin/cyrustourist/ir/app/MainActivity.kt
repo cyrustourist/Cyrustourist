@@ -316,6 +316,7 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "displays" -> result.success(PadPresentation.displays(this))
                 "start" -> result.success(PadPresentation.start(this))
+                "hz" -> result.success(PadPresentation.hz(this).toDouble())
                 "frame" -> {
                     val b = call.arguments as? ByteArray
                     if (b != null) PadPresentation.frame(b)
