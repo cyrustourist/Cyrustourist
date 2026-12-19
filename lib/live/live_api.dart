@@ -134,14 +134,15 @@ class LiveApi {
     return _cfg ?? LiveConfig.fallback;
   }
 
-  /// شروع کلاس (معلم). خروجی: class_id و ... یا error/message.
+  /// شروع کلاس (استاد). خروجی: class_id و ... یا error/message.
   static Future<Map<String, dynamic>?> start(int groupId, String title, int tier) async {
     final j = await _call('POST', '/api/live/start', body: {'group_id': groupId, 'title': title, 'tier': tier}, timeout: const Duration(seconds: 15));
     if (j != null && j['success'] == true) rememberIce(j['ice_servers']);
     return j;
   }
 
-  static Future<void> stop(int classId) => _call('POST', '/api/live/stop', body: {'class_id': classId}).then((_) {});
+  /// پایان کلاس. خروجی شامل coin: {hold, charged} است (سکهٔ رزروشده کسر شد یا برگشت).
+  static Future<Map<String, dynamic>?> stop(int classId) => _call('POST', '/api/live/stop', body: {'class_id': classId});
 
   static Future<List<LiveClassInfo>> mine() async {
     final j = await _call('GET', '/api/live/mine');
