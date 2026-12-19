@@ -9,7 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../services/story_video_service.dart';
 import 'live_config.dart';
 
-/// ضبط کلاس روی گوشی معلم + همترازی صدا/تصویر + فشرده‌سازی (مثلاً ۴۸۰p) + ذخیرهٔ خودکار در گالری.
+/// ضبط کلاس روی گوشی استاد + همترازی صدا/تصویر + فشرده‌سازی (مثلاً ۴۸۰p) + ذخیرهٔ خودکار در گالری.
 /// هیچ چیزی به سرور فرستاده نمی‌شود.
 class LiveRecorder {
   MediaRecorder? _rec;
