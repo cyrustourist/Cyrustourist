@@ -9,7 +9,7 @@ import 'live_api.dart';
 import 'live_config.dart';
 import 'live_record.dart';
 
-/// حالت چت هنگام کلاس: بسته (فقط معلم) | با تأیید معلم | باز (با محدودیت سرعت)
+/// حالت چت هنگام کلاس: بسته (فقط استاد) | با تأیید استاد | باز (با محدودیت سرعت)
 enum LiveChatMode { closed, approval, open }
 
 String liveModeName(LiveChatMode m) => m == LiveChatMode.closed ? 'closed' : (m == LiveChatMode.approval ? 'approval' : 'open');
@@ -69,7 +69,7 @@ Map<String, dynamic> _pcConfig(List<Map<String, dynamic>> ice) => {
     };
 
 // ======================================================================
-// معلم: یک اتصال جدا به هر بیننده؛ اسلاید، چت، فهرست کاربران و (اختیاری) تصویر دانش‌آموز از همین اتصال می‌رود
+// استاد: یک اتصال جدا به هر بیننده؛ اسلاید، چت، فهرست کاربران و (اختیاری) تصویر دانش‌آموز از همین اتصال می‌رود
 // ======================================================================
 class _TPeer {
   _TPeer(this.peerId, this.uid, this.name, this.pc);
@@ -136,6 +136,8 @@ class LiveTeacherHub extends ChangeNotifier {
   final LiveRecorder _recorder = LiveRecorder();
   final DateTime startedAt = DateTime.now();
   String? recordedPath;
+  int coinHold = 0; // سکهٔ رزروشدهٔ این لایو
+  bool coinCharged = false; // بعد از پایان: کسر شد (true) یا برگشت (false)
   int guestPeerId = 0; // دانش‌آموزی که الان روی تصویر است
   String guestName = '';
 
@@ -188,6 +190,7 @@ class LiveTeacherHub extends ChangeNotifier {
     }
     classId = (r['class_id'] as num?)?.toInt() ?? 0;
     maxViewers = (r['max_viewers'] as num?)?.toInt() ?? 10;
+    coinHold = (r['coin_hold'] as num?)?.toInt() ?? 0;
     if (r['config'] != null) cfg = LiveConfig.fromJson(r['config']);
     final tj = r['tier'];
     if (tj is Map) tier = LiveTier.fromJson(tj);
@@ -471,8 +474,8 @@ class LiveTeacherHub extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ---------- تصویر دانش‌آموز (فقط وقتی پنل روشن کرده و معلم تأیید کند) ----------
-  /// معلم دانش‌آموز را دعوت/تأیید می‌کند. اگر خودش درخواست داده بود بدون پرسش شروع می‌شود.
+  // ---------- تصویر دانش‌آموز (فقط وقتی پنل روشن کرده و استاد تأیید کند) ----------
+  /// استاد دانش‌آموز را دعوت/تأیید می‌کند. اگر خودش درخواست داده بود بدون پرسش شروع می‌شود.
   Future<void> startGuest(int peerId) async {
     final p = _peers[peerId];
     if (p == null || !cfg.guestAllowed || !p.guestCapable) return;
@@ -629,7 +632,16 @@ class LiveTeacherHub extends ChangeNotifier {
     for (final id in _peers.keys.toList()) {
       _drop(id);
     }
-    if (classId > 0) unawaited(LiveApi.stop(classId));
+    if (classId > 0) {
+      try {
+        final sr = await LiveApi.stop(classId).timeout(const Duration(seconds: 6));
+        final cj = sr?['coin'];
+        if (cj is Map) {
+          coinHold = (cj['hold'] as num?)?.toInt() ?? coinHold;
+          coinCharged = cj['charged'] == true;
+        }
+      } catch (_) {}
+    }
     if (_recorder.running) {
       recordedPath = await _recorder.stop();
       await Future<void>.delayed(const Duration(milliseconds: 600));
@@ -665,7 +677,7 @@ class LiveTeacherHub extends ChangeNotifier {
 }
 
 // ======================================================================
-// بیننده: یک اتصال به معلم؛ اسلاید، چت و فهرست کاربران از کانال داده می‌آید
+// بیننده: یک اتصال به استاد؛ اسلاید، چت و فهرست کاربران از کانال داده می‌آید
 // ======================================================================
 enum LiveViewState { connecting, connected, ended, full, failed }
 
@@ -701,7 +713,7 @@ class LiveViewerLink extends ChangeNotifier {
   bool guestSlots = false; // این اتصال جایگاه تصویر دانش‌آموز دارد
   bool guestShown = false; // تصویر یک هم‌کلاسی نمایش داده می‌شود
   String guestShownName = '';
-  String guestPrompt = ''; // '' | invite (معلم دعوت کرده)
+  String guestPrompt = ''; // '' | invite (استاد دعوت کرده)
   bool guestMe = false; // من روی تصویر هستم
   bool guestRequested = false;
   MediaStream? _myGuestStream;
@@ -770,7 +782,7 @@ class LiveViewerLink extends ChangeNotifier {
       };
       pc.onTrack = (e) {
         if (e.streams.isNotEmpty && e.track.kind != null) {
-          // فقط جریان معلم (دو جایگاه اول)؛ جایگاه‌های تصویر دانش‌آموز جداگانه نمایش داده می‌شود
+          // فقط جریان استاد (دو جایگاه اول)؛ جایگاه‌های تصویر دانش‌آموز جداگانه نمایش داده می‌شود
           if (_isGuestTrack(e)) return;
           remote.srcObject = e.streams.first;
           if (e.track.kind == 'video') teacherVideo = true;
@@ -801,7 +813,7 @@ class LiveViewerLink extends ChangeNotifier {
       _peerId = (r['peer_id'] as num?)?.toInt() ?? 0;
       var offlineSince = DateTime.now();
       var teacherSeen = r['teacher_online'] == true;
-      _step(teacherSeen ? '۴/۴ منتظر پاسخ معلم...' : 'معلم هنوز آماده نیست؛ منتظر بمانید...');
+      _step(teacherSeen ? '۴/۴ منتظر پاسخ استاد...' : 'استاد هنوز آماده نیست؛ منتظر بمانید...');
       for (var i = 0; i < 40 && !_disposed; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 1500));
         final a = await LiveApi.getAnswer(_peerId);
@@ -814,12 +826,12 @@ class LiveViewerLink extends ChangeNotifier {
           teacherSeen = true;
           offlineSince = DateTime.now();
         } else if (DateTime.now().difference(offlineSince) > const Duration(seconds: 20)) {
-          _set(LiveViewState.failed, 'گوشی معلم الان به کلاس وصل نیست (شاید برنامه را بسته یا اینترنتش قطع است)');
+          _set(LiveViewState.failed, 'گوشی استاد الان به کلاس وصل نیست (شاید برنامه را بسته یا اینترنتش قطع است)');
           return;
         }
         final ans = '${a['answer_sdp'] ?? ''}';
         if (ans.isNotEmpty) {
-          _step('در حال برقراری اتصال مستقیم به معلم...');
+          _step('در حال برقراری اتصال مستقیم به استاد...');
           await pc.setRemoteDescription(RTCSessionDescription(ans, 'answer'));
           for (var k = 0; k < 30 && !_disposed; k++) {
             if (state == LiveViewState.connected) return;
@@ -831,7 +843,7 @@ class LiveViewerLink extends ChangeNotifier {
           return;
         }
       }
-      _set(LiveViewState.failed, 'معلم پاسخ نداد؛ دوباره تلاش کنید');
+      _set(LiveViewState.failed, 'استاد پاسخ نداد؛ دوباره تلاش کنید');
     } catch (e) {
       debugPrint('LiveViewerLink join failed: $e');
       _set(LiveViewState.failed, 'خطا در اتصال');
@@ -890,7 +902,7 @@ class LiveViewerLink extends ChangeNotifier {
         break;
       case 'deny':
         final r = '${j['r']}';
-        denyNote = r == 'closed' ? 'چت الان بسته است' : (r == 'wait' ? 'برای نوشتن باید معلم اجازه بدهد' : 'کمی صبر کنید');
+        denyNote = r == 'closed' ? 'چت الان بسته است' : (r == 'wait' ? 'برای نوشتن باید استاد اجازه بدهد' : 'کمی صبر کنید');
         break;
       case 'chat':
         chat.add(LiveChatMsg('${j['from'] ?? ''}', '${j['text'] ?? ''}', teacher: j['tc'] == 1));
@@ -919,7 +931,7 @@ class LiveViewerLink extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  // ---------- تصویر هم‌کلاسی (که معلم تأیید کرده) ----------
+  // ---------- تصویر هم‌کلاسی (که استاد تأیید کرده) ----------
   Future<void> _showGuest(bool on, String name) async {
     try {
       if (!on) {
@@ -946,7 +958,7 @@ class LiveViewerLink extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  // ---------- تصویر خودم (بعد از تأیید معلم) ----------
+  // ---------- تصویر خودم (بعد از تأیید استاد) ----------
   void requestGuest() {
     if (!canRequestGuest) return;
     guestRequested = true;
@@ -1042,7 +1054,7 @@ class LiveViewerLink extends ChangeNotifier {
     if (t.isEmpty) return;
     denyNote = '';
     if (!canChat) {
-      denyNote = mode == LiveChatMode.closed ? 'چت الان بسته است' : 'برای نوشتن باید معلم اجازه بدهد';
+      denyNote = mode == LiveChatMode.closed ? 'چت الان بسته است' : 'برای نوشتن باید استاد اجازه بدهد';
       notifyListeners();
       return;
     }
