@@ -6,7 +6,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'live_link.dart';
 import 'live_widgets.dart';
 
-/// صفحهٔ دانش‌آموز: اسلاید بزرگ، تصویر کوچک معلم، چت، «بالا بردن دست» و فهرست کاربران آنلاین.
+/// صفحهٔ دانش‌آموز: اسلاید بزرگ، تصویر کوچک استاد، چت، «بالا بردن دست» و فهرست کاربران آنلاین.
 class LiveStudentPage extends StatefulWidget {
   const LiveStudentPage({super.key, required this.classId, required this.title, this.myName = 'من'});
 
@@ -25,7 +25,7 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
   int _seenCount = 0;
   DateTime? _roomSince;
   bool _rosterOpen = false;
-  bool _swap = false; // true: تصویر معلم بزرگ، اسلاید کوچک
+  bool _swap = false; // true: تصویر استاد بزرگ، اسلاید کوچک
   int _lastChatCount = 0;
 
   @override
@@ -84,7 +84,7 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
           builder: (context, _) {
             if (_link.chat.length != _lastChatCount) {
               _lastChatCount = _link.chat.length;
-              // وقتی معلم پیام می‌دهد، جدول پیام‌ها زیر تصویر باز می‌شود تا همه ببینند
+              // وقتی استاد پیام می‌دهد، جدول پیام‌ها زیر تصویر باز می‌شود تا همه ببینند
               final since = _roomSince;
               final last = _link.chat.isNotEmpty ? _link.chat.last : null;
               if (last != null && last.teacher && !_msgOpen && _link.cfg.msgPanel && since != null && DateTime.now().difference(since) > const Duration(seconds: 3)) {
@@ -160,7 +160,7 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
           color: Colors.amber.shade800,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           child: Row(children: [
-            const Expanded(child: Text('معلم از شما می‌خواهد تصویر و صدایتان در کلاس نمایش داده شود.', style: TextStyle(color: Colors.white, fontSize: 12))),
+            const Expanded(child: Text('استاد از شما می‌خواهد تصویر و صدایتان در کلاس نمایش داده شود.', style: TextStyle(color: Colors.white, fontSize: 12))),
             TextButton(onPressed: _link.startMyGuest, child: const Text('قبول', style: TextStyle(color: Colors.white))),
             TextButton(onPressed: _link.declineGuest, child: const Text('رد', style: TextStyle(color: Colors.white70))),
           ]),
@@ -179,7 +179,7 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
                 child: ClipRRect(borderRadius: BorderRadius.circular(10), child: ColoredBox(color: Colors.black, child: small)),
               ),
             ),
-          // تصویر هم‌کلاسی که معلم تأیید کرده
+          // تصویر هم‌کلاسی که استاد تأیید کرده
           if (_link.guestShown)
             Positioned(
               top: small != null ? 148 : 8,
@@ -229,7 +229,7 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
           messages: _link.chat,
           controller: _chatC,
           canChat: _link.canChat,
-          statusText: _link.mode == LiveChatMode.closed ? 'چت بسته است' : (_link.canChat ? 'می‌توانید بنویسید' : 'منتظر اجازهٔ معلم'),
+          statusText: _link.mode == LiveChatMode.closed ? 'چت بسته است' : (_link.canChat ? 'می‌توانید بنویسید' : 'منتظر اجازهٔ استاد'),
           onSend: _send,
           onClose: () => setState(() {
             _msgOpen = false;
