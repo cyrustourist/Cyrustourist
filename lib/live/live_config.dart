@@ -23,7 +23,7 @@ class LiveTier {
   final int kbps; // ارسال برای دانش‌آموز
   final double scale;
   final int sendFps;
-  final int recH; // ذخیرهٔ فشرده روی گوشی معلم
+  final int recH; // ذخیرهٔ فشرده روی گوشی استاد
   final int recKbps;
 
   static int _i(Object? v, int d) => v is num ? v.round() : (int.tryParse('${v ?? ''}') ?? d);
@@ -69,6 +69,8 @@ class LiveConfig {
     this.chatLines = 6,
     this.chatFadeSec = 12,
     this.msgPanel = true,
+    this.coinCost = 0,
+    this.balance = 0,
   });
 
   final bool enabled;
@@ -86,7 +88,9 @@ class LiveConfig {
   final int recAudioKbps; // کیفیت صدای فیلم ذخیره‌شده (kbps)
   final int chatLines; // حداکثر پیام هم‌زمان روی تصویر
   final int chatFadeSec; // مدت ماندن هر پیام روی تصویر
-  final bool msgPanel; // باز شدن خودکار جدول پیام‌ها وقتی معلم پیام می‌دهد
+  final bool msgPanel; // باز شدن خودکار جدول پیام‌ها وقتی استاد پیام می‌دهد
+  final int coinCost; // هزینهٔ این لایو برای این گروه (۰ = رایگان)
+  final int balance; // موجودی سکهٔ این کاربر (فقط وقتی با groupId پرسیده شود)
 
   bool get unlimited => maxViewers <= 0;
   String get maxViewersLabel => unlimited ? 'نامحدود' : '$maxViewers';
@@ -141,6 +145,8 @@ class LiveConfig {
       chatLines: LiveTier._i(raw['chat_lines'], 6).clamp(3, 12).toInt(),
       chatFadeSec: LiveTier._i(raw['chat_fade'], 12).clamp(4, 120).toInt(),
       msgPanel: raw['msg_panel'] != false && raw['msg_panel'] != 0,
+      coinCost: LiveTier._i(raw['coin_cost'], 0),
+      balance: LiveTier._i(raw['balance'], 0),
     );
   }
 }
