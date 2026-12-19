@@ -12,6 +12,7 @@ import 'live_config.dart';
 import 'live_link.dart';
 import 'live_record.dart';
 import 'live_widgets.dart';
+import '../pages/games/game_invite.dart' show InvitePage;
 
 const MethodChannel _screenCh = MethodChannel('cyrus/livecall');
 const MethodChannel _imageCh = MethodChannel('cyrus/image');
@@ -23,7 +24,7 @@ String liveClock(Duration d) {
   return h > 0 ? '$h:$m:$s' : '$m:$s';
 }
 
-/// صفحهٔ معلم: دوربین خودش را مثل تماس تصویری می‌بیند؛ اسلاید بزرگ و تصویر معلم کوچک برای دانش‌آموزان.
+/// صفحهٔ استاد: دوربین خودش را مثل تماس تصویری می‌بیند؛ اسلاید بزرگ و تصویر استاد کوچک برای دانش‌آموزان.
 class LiveTeacherPage extends StatefulWidget {
   const LiveTeacherPage({super.key, required this.groupId, required this.groupName});
 
@@ -47,6 +48,8 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
   Timer? _tick;
   bool _finishing = false;
   bool _rosterOpen = false;
+
+  bool get _coinOk => _cfg.coinCost <= 0 || _cfg.balance >= _cfg.coinCost;
 
   @override
   void initState() {
@@ -149,6 +152,61 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
     });
   }
 
+  Future<void> _confirmStart() async {
+    final cost = _cfg.coinCost;
+    if (cost <= 0) {
+      await _start();
+      return;
+    }
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('ایجاد لایو'),
+        content: Text('برای ایجاد لایو $cost سکه CYR از موجودی شما رزرو می‌شود.\nموجودی شما: ${_cfg.balance} سکه\n\nاگر شاگردی وارد کلاس شود، بعد از زدن «پایان» کسر می‌شود؛ وگرنه برمی‌گردد. تأیید می‌کنید؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('انصراف')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('تأیید و شروع')),
+        ],
+      ),
+    );
+    if (yes == true && mounted) await _start();
+  }
+
+  Widget _coinCard() {
+    final ok = _coinOk;
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: ok ? const [Color(0xFFE8F5E9), Color(0xFFC8E6C9)] : const [Color(0xFFFFEBEE), Color(0xFFFFCDD2)]),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: ok ? const Color(0xFF81C784) : const Color(0xFFE57373)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Text('🪙', style: TextStyle(fontSize: 26)),
+          const SizedBox(width: 10),
+          Expanded(child: Text('هزینهٔ هر لایو: ${_cfg.coinCost} سکه CYR\nموجودی شما: ${_cfg.balance} سکه', style: const TextStyle(fontWeight: FontWeight.bold, height: 1.7))),
+        ]),
+        const SizedBox(height: 4),
+        const Text('این مبلغ هنگام شروع رزرو می‌شود و اگر دست‌کم یک شاگرد وارد کلاس شود، بعد از زدن «پایان» کسر می‌شود؛ وگرنه برمی‌گردد.', style: TextStyle(fontSize: 12, color: Colors.black87, height: 1.7)),
+        if (!ok) ...[
+          const SizedBox(height: 8),
+          Text('برای آغاز کلاس باید ${_cfg.coinCost} سکه داشته باشید.', style: const TextStyle(color: Color(0xFFC62828), fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          OutlinedButton.icon(
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const InvitePage()));
+              if (mounted) unawaited(_loadCfg());
+            },
+            icon: const Icon(Icons.group_add),
+            label: const Text('معرفی دوستان و گرفتن سکه'),
+          ),
+        ],
+      ]),
+    );
+  }
+
   Future<void> _pickSlides() async {
     final hub = _hub;
     if (hub == null) return;
@@ -181,7 +239,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
       context: context,
       builder: (c) => AlertDialog(
         title: const Text('پایان کلاس؟'),
-        content: Text(hub.recording ? 'کلاس برای همه بسته می‌شود و فیلم فشرده در گوشی شما ذخیره می‌شود.' : 'کلاس برای همه بسته می‌شود.'),
+        content: Text('${hub.recording ? 'کلاس برای همه بسته می‌شود و فیلم فشرده در گوشی شما ذخیره می‌شود.' : 'کلاس برای همه بسته می‌شود.'}${hub.coinHold > 0 ? '\nاگر شاگردی در کلاس حاضر شده باشد ${hub.coinHold} سکه کسر می‌شود، وگرنه به موجودی شما برمی‌گردد.' : ''}'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('ادامهٔ کلاس')),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('پایان')),
@@ -218,6 +276,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
     } else if (hub.recording || (_record && hub.tier.video)) {
       msg = 'کلاس تمام شد. ضبط روی این گوشی انجام نشد (فایل ضبط ساخته نشد).';
     }
+    if (hub.coinHold > 0) msg += hub.coinCharged ? '\n${hub.coinHold} سکه برای این لایو کسر شد.' : '\n${hub.coinHold} سکه به موجودی شما برگشت (شاگردی حاضر نشد).';
     if (!mounted) return;
     await showDialog<void>(
       context: context,
@@ -267,6 +326,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
                 Expanded(child: Text(_cfg.message.isNotEmpty ? _cfg.message : 'کارگران در حال کار هستند. سپاس از شما، سایروس توریست', style: const TextStyle(color: Color(0xFF6D4C41), fontSize: 14, height: 1.7, fontWeight: FontWeight.bold))),
               ]),
             ),
+          if (_cfgLoaded && _cfg.enabled && _cfg.coinCost > 0) _coinCard(),
           const SizedBox(height: 12),
           TextField(controller: _title, maxLength: 80, decoration: const InputDecoration(labelText: 'عنوان کلاس', border: OutlineInputBorder())),
           const SizedBox(height: 8),
@@ -293,7 +353,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
           if (_err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err, style: const TextStyle(color: Colors.red))),
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: (_starting || !_cfgLoaded || !_cfg.enabled) ? null : _start,
+            onPressed: (_starting || !_cfgLoaded || !_cfg.enabled || !_coinOk) ? null : _confirmStart,
             icon: _starting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.sensors),
             label: Text(_starting ? 'در حال شروع...' : 'شروع کلاس و اعلان به اعضا'),
           ),
@@ -331,7 +391,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
                     child: RTCVideoView(hub.localRenderer, mirror: true, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitCover),
                   ),
                 ),
-              // تصویر دانش‌آموزی که معلم تأیید کرده
+              // تصویر دانش‌آموزی که استاد تأیید کرده
               if (hub.guestPeerId != 0)
                 Positioned(
                   top: hasSlide && hub.hasVideo ? 192 : 56,
@@ -359,6 +419,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
                     const SizedBox(width: 8),
                     Expanded(child: Text(hub.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white))),
                     if (hub.recording) const Padding(padding: EdgeInsets.only(left: 8), child: Icon(Icons.fiber_manual_record, color: Colors.redAccent, size: 14)),
+                    if (hub.coinHold > 0) Padding(padding: const EdgeInsets.only(left: 8), child: Text('🪙 ${hub.coinHold}', style: const TextStyle(color: Colors.amberAccent, fontSize: 12))),
                     InkWell(
                       onTap: hub.cfg.roster ? () => setState(() => _rosterOpen = !_rosterOpen) : null,
                       child: Row(children: [
@@ -490,7 +551,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
                 Padding(
                   padding: const EdgeInsets.all(8),
                   child: Row(children: [
-                    Expanded(child: TextField(controller: _chatC, maxLength: 300, decoration: const InputDecoration(counterText: '', hintText: 'پیام معلم...', border: OutlineInputBorder()), onSubmitted: (_) => _sendChat(hub))),
+                    Expanded(child: TextField(controller: _chatC, maxLength: 300, decoration: const InputDecoration(counterText: '', hintText: 'پیام استاد...', border: OutlineInputBorder()), onSubmitted: (_) => _sendChat(hub))),
                     IconButton(onPressed: () => _sendChat(hub), icon: const Icon(Icons.send)),
                   ]),
                 ),
@@ -503,7 +564,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
   }
 
   void _sendChat(LiveTeacherHub hub) {
-    hub.sendChat(_chatC.text, 'معلم');
+    hub.sendChat(_chatC.text, 'استاد');
     _chatC.clear();
   }
 
