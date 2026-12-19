@@ -56,7 +56,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
   }
 
   Future<void> _loadCfg() async {
-    final c = await LiveApi.config(fresh: true);
+    final c = await LiveApi.config(fresh: true, groupId: widget.groupId);
     if (!mounted) return;
     setState(() {
       _cfg = c;
@@ -208,7 +208,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
           ]),
         ),
       ));
-      final r = await LiveSaver.compressAndSave(path, tier: hub.tier, name: 'class');
+      final r = await LiveSaver.compressAndSave(path, tier: hub.tier, name: 'class', audioKbps: hub.cfg.recAudioKbps);
       if (mounted) Navigator.of(context, rootNavigator: true).pop();
       if (r.ok) {
         msg = 'کلاس تمام شد. فیلم (${(r.sizeBytes / 1048576).toStringAsFixed(1)} مگابایت) در گالری، پوشهٔ Movies/Cyrustourist ذخیره شد.${r.note.isNotEmpty ? '\n${r.note}' : ''}';
@@ -251,8 +251,22 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
         children: [
           Text('گروه: ${widget.groupName}', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
-          Text('حداکثر ${_cfg.maxViewers} نفر هم‌زمان', style: const TextStyle(fontSize: 12, color: Colors.black54)),
-          if (!_cfg.enabled) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_cfg.message.isNotEmpty ? _cfg.message : 'کلاس آنلاین فعلاً خاموش است.', style: const TextStyle(color: Colors.red))),
+          Text(_cfg.unlimited ? 'تعداد شرکت‌کننده: نامحدود' : 'حداکثر ${_cfg.maxViewers} نفر هم‌زمان', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          if (_cfgLoaded && !_cfg.enabled)
+            Container(
+              margin: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFFFFF3E0), Color(0xFFFFE0B2)]),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFFFB74D)),
+              ),
+              child: Row(children: [
+                const Text('🚧', style: TextStyle(fontSize: 30)),
+                const SizedBox(width: 12),
+                Expanded(child: Text(_cfg.message.isNotEmpty ? _cfg.message : 'کارگران در حال کار هستند. سپاس از شما، سایروس توریست', style: const TextStyle(color: Color(0xFF6D4C41), fontSize: 14, height: 1.7, fontWeight: FontWeight.bold))),
+              ]),
+            ),
           const SizedBox(height: 12),
           TextField(controller: _title, maxLength: 80, decoration: const InputDecoration(labelText: 'عنوان کلاس', border: OutlineInputBorder())),
           const SizedBox(height: 8),
@@ -265,7 +279,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
           const SizedBox(height: 4),
           Text(
             tier.video
-                ? 'دوربین ${tier.w}×${tier.h} می‌گیرد؛ برای دانش‌آموز حدود ${tier.kbps} کیلوبیت بر ثانیه می‌رود. آپلود لازم: حدود ${(tier.kbps * _cfg.maxViewers / 1000).toStringAsFixed(1)} مگابیت اگر کلاس پر شود.'
+                ? 'دوربین ${tier.w}×${tier.h} می‌گیرد؛ برای هر دانش‌آموز حدود ${tier.kbps} کیلوبیت بر ثانیه می‌رود.${_cfg.unlimited ? '' : ' آپلود لازم: حدود ${(tier.kbps * _cfg.maxViewers / 1000).toStringAsFixed(1)} مگابیت اگر کلاس پر شود.'}'
                 : 'فقط صدا و اسلاید؛ کم‌ترین مصرف اینترنت.',
             style: const TextStyle(fontSize: 12, color: Colors.black54),
           ),
@@ -350,7 +364,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
                       child: Row(children: [
                         const Icon(Icons.people, color: Colors.white70, size: 18),
                         const SizedBox(width: 4),
-                        Text('${hub.viewers}/${hub.maxViewers}', style: const TextStyle(color: Colors.white)),
+                        Text('${hub.viewers}/${hub.maxViewers <= 0 ? '∞' : hub.maxViewers}', style: const TextStyle(color: Colors.white)),
                       ]),
                     ),
                     const SizedBox(width: 10),
@@ -394,12 +408,19 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
                   ),
                 ),
               Positioned(
+                left: 8,
+                bottom: hub.slides.isNotEmpty ? 176 : 126,
+                child: LiveChatOverlay(messages: hub.chat, maxLines: hub.cfg.chatLines, fadeSeconds: hub.cfg.chatFadeSec),
+              ),
+              Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
                 child: Container(
-                  color: Colors.black54,
-                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(colors: [Colors.transparent, Color(0xE6000000)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     if (hub.slides.isNotEmpty)
                       Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -427,15 +448,10 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
   }
 
   Widget _btn(IconData i, String label, VoidCallback onTap, {bool off = false, bool danger = false, bool badge = false}) {
-    final c = danger ? Colors.redAccent : (off ? Colors.orangeAccent : (badge ? Colors.amber : Colors.white));
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(i, color: c), Text(label, style: TextStyle(color: c, fontSize: 10))]),
-      ),
-    );
+    final cols = danger
+        ? const [Color(0xFFFF5252), Color(0xFFC62828)]
+        : (off ? const [Color(0xFFFFA726), Color(0xFFEF6C00)] : (badge ? const [Color(0xFFFFC107), Color(0xFFFF8F00)] : const [Color(0xFF3A7BD5), Color(0xFF6A5AE0)]));
+    return LiveActionButton(icon: i, label: label, onTap: onTap, colors: cols, size: 42, active: badge);
   }
 
   void _chatSheet(LiveTeacherHub hub) {
