@@ -501,7 +501,52 @@ class OfflineMeshService extends ChangeNotifier {
   /// فقط شناسه‌ی ۸ نویسه‌ای تبلیغ می‌شود. تبلیغ کوتاه روی بلوتوث کم‌مصرف سریع‌تر پیدا می‌شود
   /// (نام بلند باعث می‌شد پیدا شدن کندتر یا فقط از مسیرهای کندتر انجام شود). نام واقعی بلافاصله بعد از
   /// وصل‌شدن با پیام «حضور» رد و بدل می‌شود (_hello).
-  String _label() => myUid;
+  ///
+  /// هاب فعال (گوشی‌ای که الان گوشی دیگری به آن وصل است) یک «!» به آخر شناسه اضافه می‌کند. گوشی‌های تازه‌رسیده
+  /// همیشه به هاب فعال وصل می‌شوند، حتی اگر شناسه‌شان کوچک‌تر باشد؛ پس هاب وسط بازی عوض نمی‌شود و مهمان بیرون نمی‌افتد.
+  String _label() => _advFlag ? '$myUid!' : myUid;
+
+  bool _advFlag = false; // برچسب فعلی تبلیغ
+  final Map<String, bool> _flag = <String, bool>{}; // uid → آیا آخرین بار هاب فعال تبلیغ می‌کرد
+  Timer? _advT;
+
+  bool get _myFlag => peers.isNotEmpty && _hubEp == null;
+
+  /// اگر وضعیت هاب بودن ما عوض شد، تبلیغ با برچسب تازه دوباره شروع می‌شود (اتصال‌های برقرارشده قطع نمی‌شوند).
+  void _syncAdvert() {
+    if (!running) return;
+    final want = _myFlag;
+    _advT?.cancel();
+    if (want == _advFlag) return;
+    _advT = Timer(Duration(milliseconds: want ? 500 : 4000), () async {
+      if (!running) return;
+      final w = _myFlag;
+      if (w == _advFlag) return;
+      if (_pending.isNotEmpty || _restarting) {
+        _syncAdvert();
+        return;
+      }
+      _advFlag = w;
+      final nearby = Nearby();
+      try {
+        await nearby.stopAdvertising();
+      } catch (_) {}
+      if (!running) return;
+      try {
+        await nearby.startAdvertising(
+          _label(),
+          _strategy,
+          onConnectionInitiated: _onInit,
+          onConnectionResult: _onResult,
+          onDisconnected: _onDisc,
+          serviceId: _serviceId,
+        );
+      } catch (_) {}
+    });
+  }
+
+  /// آیا (flag,uid) از بهترِ فعلی بهتر است؟ هاب فعال اول، بعد شناسهٔ کوچک‌تر.
+  bool _beats(String u, bool f, String best, bool bestF) => (f && !bestF) || (f == bestF && u.compareTo(best) < 0);
 
   /// بلافاصله بعد از اتصال، نام خودمان را مستقیم برای همین همسایه می‌فرستیم (بدون رله).
   void _hello(String ep) {
@@ -527,6 +572,8 @@ class OfflineMeshService extends ChangeNotifier {
       notifyListeners();
       return false;
     }
+    _advFlag = false;
+    _flag.clear();
     final label = _label();
     final nearby = Nearby();
     try {
@@ -613,6 +660,10 @@ class OfflineMeshService extends ChangeNotifier {
     _requested.clear();
     _skipUntil.clear();
     _hubEp = null;
+    _advT?.cancel();
+    _advT = null;
+    _advFlag = false;
+    _flag.clear();
     _electT?.cancel();
     _electT = null;
     for (final t in _lostT.values) {
@@ -753,10 +804,13 @@ class OfflineMeshService extends ChangeNotifier {
   String? _hubEp; // اگر اسپوک هستیم: هابی که به آن وصلیم
   Timer? _electT;
 
-  /// نام تبلیغ‌شده: «uid» یا در نسخه‌ی قدیمی «نام|uid»
+  bool _flagOfName(String raw) => raw.endsWith('!');
+
+  /// نام تبلیغ‌شده: «uid» (با «!» اگر هاب فعال است) یا در نسخه‌ی قدیمی «نام|uid»
   String _uidOfName(String raw) {
-    final i = raw.lastIndexOf('|');
-    return i >= 0 ? raw.substring(i + 1) : raw;
+    final r = raw.endsWith('!') ? raw.substring(0, raw.length - 1) : raw;
+    final i = r.lastIndexOf('|');
+    return i >= 0 ? r.substring(i + 1) : r;
   }
 
   /// آیا گوشی درخواست‌دهنده ما را هاب می‌داند و ما واقعاً هاب هستیم؟
@@ -764,14 +818,26 @@ class OfflineMeshService extends ChangeNotifier {
     if (_hubEp != null) return false;
     final now = DateTime.now().millisecondsSinceEpoch;
     var best = myUid;
+    var bestF = _myFlag;
     _vis.forEach((ep, u) {
       if (u.isEmpty || (_skipUntil[u] ?? 0) > now) return;
-      if (u.compareTo(best) < 0) best = u;
+      final f = _flag[u] ?? false;
+      if (_beats(u, f, best, bestF)) {
+        best = u;
+        bestF = f;
+      }
     });
     for (final p in peers.values) {
-      if (p.uid.compareTo(best) < 0) best = p.uid;
+      final f = _flag[p.uid] ?? false;
+      if (_beats(p.uid, f, best, bestF)) {
+        best = p.uid;
+        bestF = f;
+      }
     }
-    if (requesterUid.isNotEmpty && requesterUid.compareTo(best) < 0) best = requesterUid;
+    if (requesterUid.isNotEmpty) {
+      final f = _flag[requesterUid] ?? false;
+      if (_beats(requesterUid, f, best, bestF)) best = requesterUid;
+    }
     return best == myUid;
   }
 
@@ -796,8 +862,14 @@ class OfflineMeshService extends ChangeNotifier {
       byUid[p.uid] = p.endpointId;
     }
     var best = myUid;
+    var bestF = _myFlag;
     for (final u in byUid.keys) {
-      if (u.compareTo(best) < 0) best = u;
+      var f = _flag[u] ?? false;
+      if (_hubEp != null && byUid[u] == _hubEp) f = true; // هابی که الان به آن وصلیم فعال حساب می‌شود
+      if (_beats(u, f, best, bestF)) {
+        best = u;
+        bestF = f;
+      }
     }
     if (best == myUid) {
       // ما هاب هستیم؛ اگر قبلاً اسپوک بودیم آن اتصال را می‌بندیم
@@ -808,6 +880,8 @@ class OfflineMeshService extends ChangeNotifier {
       }
       return;
     }
+    // بازی باز و گوشی وصل است: هاب را عوض نمی‌کنیم (جابه‌جایی هاب همهٔ اتصال‌ها را قطع می‌کرد و مهمان از بازی می‌پرید)
+    if (gameHandler != null && peers.isNotEmpty) return;
     final ep = byUid[best]!;
     // اسپوک هستیم: فقط به هاب وصل می‌مانیم (STAR هم‌زمان هاب و اسپوک بودن را نمی‌پذیرد)
     var dropped = false;
@@ -838,6 +912,7 @@ class OfflineMeshService extends ChangeNotifier {
     _pending.remove(ep);
     _rate.remove(ep);
     if (_hubEp == ep) _hubEp = null;
+    _syncAdvert();
     unawaited(() async {
       try {
         await Nearby().disconnectFromEndpoint(ep);
@@ -864,7 +939,10 @@ class OfflineMeshService extends ChangeNotifier {
     _names[id] = name;
     _lostT.remove(id)?.cancel();
     final u = _uidOfName(name);
-    if (u.isNotEmpty && u != myUid) _vis[id] = u;
+    if (u.isNotEmpty && u != myUid) {
+      _vis[id] = u;
+      _flag[u] = _flagOfName(name);
+    }
     // کمی صبر تا اگر گوشی با شناسه‌ی کوچک‌تری هم نزدیک است، اول همان دیده شود و هاب دوبار عوض نشود
     _scheduleElect(ms: peers.isEmpty ? 200 : 600);
   }
@@ -906,13 +984,14 @@ class OfflineMeshService extends ChangeNotifier {
         name = parts.first.isEmpty ? 'Traveler' : parts.first;
         uid = parts.last;
       } else {
-        uid = raw.isEmpty ? id : raw;
+        uid = raw.isEmpty ? id : _uidOfName(raw);
         name = _known[uid]?.name ?? 'Traveler'; // نام واقعی با پیام حضور می‌رسد
       }
       _fails.remove(id);
       peers[id] = OfflinePeer(id, uid, name);
       if (_requested.contains(id)) _hubEp = id;
       _scheduleElect(ms: 1500);
+      _syncAdvert();
       _hello(id);
       unawaited(_syncTo(id, uid));
     } else {
@@ -933,6 +1012,7 @@ class OfflineMeshService extends ChangeNotifier {
     _requested.remove(id);
     if (_hubEp == id) _hubEp = null;
     notifyListeners();
+    _syncAdvert();
     if (running) _announce();
     // هاب رفت یا ما را رها کرد: دوباره هاب را انتخاب می‌کنیم
     if (running) _scheduleElect(ms: 500);
