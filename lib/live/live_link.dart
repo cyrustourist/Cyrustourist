@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import 'live_api.dart';
+import 'live_config.dart';
 import 'live_record.dart';
 
 /// حالت چت هنگام کلاس: بسته (فقط معلم) | با تأیید معلم | باز (با محدودیت سرعت)
@@ -13,9 +14,6 @@ enum LiveChatMode { closed, approval, open }
 
 String liveModeName(LiveChatMode m) => m == LiveChatMode.closed ? 'closed' : (m == LiveChatMode.approval ? 'approval' : 'open');
 LiveChatMode liveModeFrom(String? s) => s == 'open' ? LiveChatMode.open : (s == 'approval' ? LiveChatMode.approval : LiveChatMode.closed);
-
-/// کیفیت ارسال تصویر معلم
-enum LiveQuality { audio, low, normal }
 
 class LiveChatMsg {
   LiveChatMsg(this.from, this.text, {this.mine = false, this.teacher = false}) : at = DateTime.now();
@@ -26,15 +24,40 @@ class LiveChatMsg {
   final DateTime at;
 }
 
-Future<void> _waitGather(RTCPeerConnection pc, {Duration timeout = const Duration(seconds: 4)}) async {
-  final c = Completer<void>();
+bool _hasTurn(List<Map<String, dynamic>> ice) {
+  for (final s in ice) {
+    final u = s['urls'];
+    final l = u is List ? u : [u];
+    for (final x in l) {
+      final t = '$x';
+      if (t.startsWith('turn:') || t.startsWith('turns:')) return true;
+    }
+  }
+  return false;
+}
+
+/// اتصال بدون ارسال تدریجی (trickle) است؛ پس باید تا رسیدن آدرس relay (در صورت وجود TURN) صبر کنیم،
+/// وگرنه گوشی‌های پشت NAT/اینترنت همراه وصل نمی‌شوند. همان منطقی که تماس‌ها استفاده می‌کنند.
+Future<String> _localSdpAfterGathering(RTCPeerConnection pc, {required bool wantRelay}) async {
+  var complete = false;
   pc.onIceGatheringState = (s) {
-    if (s == RTCIceGatheringState.RTCIceGatheringStateComplete && !c.isCompleted) c.complete();
+    if (s == RTCIceGatheringState.RTCIceGatheringStateComplete) complete = true;
   };
-  try {
-    if (await pc.getIceGatheringState() == RTCIceGatheringState.RTCIceGatheringStateComplete && !c.isCompleted) c.complete();
-  } catch (_) {}
-  await c.future.timeout(timeout, onTimeout: () {});
+  final end = DateTime.now().add(Duration(seconds: wantRelay ? 8 : 3));
+  var sdp = '';
+  while (DateTime.now().isBefore(end)) {
+    final d = await pc.getLocalDescription();
+    sdp = d?.sdp ?? '';
+    final good = wantRelay ? sdp.contains(' typ relay') : (sdp.contains(' typ srflx') || sdp.contains(' typ relay'));
+    if (good) {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      break;
+    }
+    if (complete) break;
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+  }
+  final d = await pc.getLocalDescription();
+  return d?.sdp ?? sdp;
 }
 
 Map<String, dynamic> _pcConfig(List<Map<String, dynamic>> ice) => {
@@ -42,10 +65,11 @@ Map<String, dynamic> _pcConfig(List<Map<String, dynamic>> ice) => {
       'sdpSemantics': 'unified-plan',
       'bundlePolicy': 'max-bundle',
       'rtcpMuxPolicy': 'require',
+      'iceCandidatePoolSize': 1,
     };
 
 // ======================================================================
-// معلم: یک اتصال جدا به هر بیننده (حداکثر ۱۰ نفر پیش‌فرض)؛ اسلاید و چت هم از همین اتصال می‌رود
+// معلم: یک اتصال جدا به هر بیننده؛ اسلاید، چت، فهرست کاربران و (اختیاری) تصویر دانش‌آموز از همین اتصال می‌رود
 // ======================================================================
 class _TPeer {
   _TPeer(this.peerId, this.uid, this.name, this.pc);
@@ -57,9 +81,14 @@ class _TPeer {
   bool open = false;
   bool hand = false;
   bool allowed = false;
+  bool wantsGuest = false;
   DateTime lastChat = DateTime.fromMillisecondsSinceEpoch(0);
   final Set<int> sent = {};
   bool closed = false;
+  RTCRtpTransceiver? gAudio;
+  RTCRtpTransceiver? gVideo;
+
+  bool get guestCapable => gAudio != null && gVideo != null;
 
   void send(Map<String, dynamic> m) {
     final d = dc;
@@ -71,11 +100,16 @@ class _TPeer {
 }
 
 class LiveTeacherHub extends ChangeNotifier {
-  LiveTeacherHub({required this.groupId, required this.title, required this.quality, required this.record});
+  LiveTeacherHub({required this.groupId, required this.title, required this.cfg, required this.tierId, required this.record}) {
+    tier = cfg.tier(tierId);
+    mode = liveModeFrom(cfg.chatDefault);
+  }
 
   final int groupId;
   String title;
-  final LiveQuality quality;
+  LiveConfig cfg;
+  int tierId;
+  late LiveTier tier;
   final bool record;
 
   int classId = 0;
@@ -86,49 +120,60 @@ class LiveTeacherHub extends ChangeNotifier {
   bool recording = false;
   bool micOn = true;
   bool camOn = true;
-  LiveChatMode mode = LiveChatMode.closed;
+  late LiveChatMode mode;
   final List<Uint8List> slides = [];
   int page = -1;
   final List<LiveChatMsg> chat = [];
   final RTCVideoRenderer localRenderer = RTCVideoRenderer();
+  final RTCVideoRenderer guestRenderer = RTCVideoRenderer();
+  bool _guestRendererReady = false;
   MediaStream? _local;
   final Map<int, _TPeer> _peers = {};
   Timer? _pollTimer;
+  Timer? _rosterTimer;
   bool _pollBusy = false;
   int _pollFails = 0;
   final LiveRecorder _recorder = LiveRecorder();
   final DateTime startedAt = DateTime.now();
   String? recordedPath;
+  int guestPeerId = 0; // دانش‌آموزی که الان روی تصویر است
+  String guestName = '';
 
   int get viewers => _peers.values.where((p) => p.open).length;
-  List<({int id, String name, bool hand, bool allowed})> get peerList =>
-      _peers.values.map((p) => (id: p.peerId, name: p.name, hand: p.hand, allowed: p.allowed)).toList();
-  int get hands => _peers.values.where((p) => p.hand).length;
-
-  int get _kbps => quality == LiveQuality.low ? 180 : 350;
+  List<String> get rosterNames => _peers.values.where((p) => p.open).map((p) => p.name).toList();
+  List<({int id, String name, bool hand, bool allowed, bool wantsGuest, bool guestOk, bool isGuest})> get peerList => _peers.values
+      .where((p) => p.open)
+      .map((p) => (id: p.peerId, name: p.name, hand: p.hand, allowed: p.allowed, wantsGuest: p.wantsGuest, guestOk: p.guestCapable, isGuest: p.peerId == guestPeerId))
+      .toList();
+  int get hands => _peers.values.where((p) => p.hand || p.wantsGuest).length;
+  bool get hasVideo => (_local?.getVideoTracks() ?? <MediaStreamTrack>[]).isNotEmpty;
 
   Future<bool> start() async {
     try {
-      final video = quality == LiveQuality.audio
-          ? false
-          : {
+      final Object video = tier.video
+          ? {
               'facingMode': 'user',
-              'width': {'ideal': quality == LiveQuality.low ? 320 : 480},
-              'height': {'ideal': quality == LiveQuality.low ? 240 : 360},
-              'frameRate': {'ideal': quality == LiveQuality.low ? 15 : 20},
-            };
+              'width': {'ideal': tier.w},
+              'height': {'ideal': tier.h},
+              'frameRate': {'ideal': tier.fps},
+            }
+          : false;
       _local = await navigator.mediaDevices.getUserMedia({
         'audio': {'echoCancellation': true, 'noiseSuppression': true, 'autoGainControl': true},
         'video': video,
       });
       await localRenderer.initialize();
       localRenderer.srcObject = _local;
+      if (cfg.guestAllowed) {
+        await guestRenderer.initialize();
+        _guestRendererReady = true;
+      }
     } catch (e) {
       error = 'media';
       notifyListeners();
       return false;
     }
-    final r = await LiveApi.start(groupId, title);
+    final r = await LiveApi.start(groupId, title, tierId);
     if (r == null) {
       error = 'net';
       await _disposeMedia();
@@ -143,6 +188,9 @@ class LiveTeacherHub extends ChangeNotifier {
     }
     classId = (r['class_id'] as num?)?.toInt() ?? 0;
     maxViewers = (r['max_viewers'] as num?)?.toInt() ?? 10;
+    if (r['config'] != null) cfg = LiveConfig.fromJson(r['config']);
+    final tj = r['tier'];
+    if (tj is Map) tier = LiveTier.fromJson(tj);
     if (classId <= 0) {
       error = 'start';
       await _disposeMedia();
@@ -151,7 +199,7 @@ class LiveTeacherHub extends ChangeNotifier {
     }
     started = true;
     _pollTimer = Timer.periodic(const Duration(milliseconds: 2500), (_) => _poll());
-    if (record) {
+    if (record && tier.video) {
       final vt = _local?.getVideoTracks() ?? <MediaStreamTrack>[];
       if (vt.isNotEmpty) recording = await _recorder.start(vt.first);
     }
@@ -172,9 +220,9 @@ class LiveTeacherHub extends ChangeNotifier {
         }
         return;
       }
+      if (_pollFails > 0 && error == 'net') error = '';
       _pollFails = 0;
       if (r['live'] == false) {
-        // کلاس از سمت دیگری (مدیر گروه) بسته شده
         ended = true;
         notifyListeners();
         return;
@@ -194,7 +242,6 @@ class LiveTeacherHub extends ChangeNotifier {
     final peerId = (j['peer_id'] as num?)?.toInt() ?? 0;
     final offer = '${j['offer_sdp'] ?? ''}';
     if (peerId <= 0 || offer.isEmpty || _peers.containsKey(peerId)) return;
-    // اگر همین کاربر قبلاً اتصال داشت (دوباره وارد شده) اتصال قدیمی را ببند
     final uid = '${j['viewer_uid'] ?? ''}';
     for (final old in _peers.values.where((p) => p.uid == uid).toList()) {
       _drop(old.peerId);
@@ -219,12 +266,25 @@ class LiveTeacherHub extends ChangeNotifier {
       pc.onConnectionState = (s) {
         if (s == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
           unawaited(_tune(pc));
-        } else if (s == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
-            s == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
+        } else if (s == RTCPeerConnectionState.RTCPeerConnectionStateFailed || s == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
           _drop(tp.peerId);
         }
       };
       await pc.setRemoteDescription(RTCSessionDescription(offer, 'offer'));
+      // اگر بیننده برای «تصویر دانش‌آموز» دو جایگاه اضافه خواسته باشد (فقط وقتی پنل روشن کرده)
+      try {
+        final trs = await pc.getTransceivers();
+        if (trs.length >= 4) {
+          tp.gAudio = trs[2];
+          tp.gVideo = trs[3];
+          await trs[2].setDirection(TransceiverDirection.SendRecv);
+          await trs[3].setDirection(TransceiverDirection.SendRecv);
+        }
+      } catch (e) {
+        debugPrint('LiveTeacherHub guest slots: $e');
+        tp.gAudio = null;
+        tp.gVideo = null;
+      }
       final local = _local;
       if (local != null) {
         for (final t in local.getTracks()) {
@@ -233,14 +293,12 @@ class LiveTeacherHub extends ChangeNotifier {
       }
       final ans = await pc.createAnswer();
       await pc.setLocalDescription(ans);
-      await _waitGather(pc);
-      final d = await pc.getLocalDescription();
-      if (d?.sdp == null || !await LiveApi.answer(peerId, d!.sdp!)) {
+      final sdp = await _localSdpAfterGathering(pc, wantRelay: _hasTurn(ice));
+      if (sdp.isEmpty || !await LiveApi.answer(peerId, sdp)) {
         _drop(peerId);
         return;
       }
-      // اگر ظرف ۳۰ ثانیه وصل نشد، آزاد شود
-      Timer(const Duration(seconds: 30), () {
+      Timer(const Duration(seconds: 40), () {
         final p = _peers[peerId];
         if (p != null && !p.open) _drop(peerId);
       });
@@ -252,6 +310,7 @@ class LiveTeacherHub extends ChangeNotifier {
   }
 
   Future<void> _tune(RTCPeerConnection pc) async {
+    if (!tier.video) return;
     try {
       for (final s in await pc.getSenders()) {
         if (s.track?.kind != 'video') continue;
@@ -259,8 +318,9 @@ class LiveTeacherHub extends ChangeNotifier {
         final enc = params.encodings;
         if (enc == null || enc.isEmpty) continue;
         for (final e in enc) {
-          e.maxBitrate = _kbps * 1000;
-          e.maxFramerate = quality == LiveQuality.low ? 15 : 20;
+          if (tier.kbps > 0) e.maxBitrate = tier.kbps * 1000;
+          if (tier.sendFps > 0) e.maxFramerate = tier.sendFps;
+          if (tier.scale > 1) e.scaleResolutionDownBy = tier.scale;
         }
         await s.setParameters(params);
       }
@@ -273,6 +333,7 @@ class LiveTeacherHub extends ChangeNotifier {
     final p = _peers.remove(peerId);
     if (p == null || p.closed) return;
     p.closed = true;
+    if (peerId == guestPeerId) unawaited(endGuest(notifyGuest: false));
     try {
       p.dc?.close();
     } catch (_) {}
@@ -280,14 +341,14 @@ class LiveTeacherHub extends ChangeNotifier {
       p.pc.close();
     } catch (_) {}
     unawaited(LiveApi.leave(peerId));
-    _broadcastCount();
+    _scheduleRoster();
     notifyListeners();
   }
 
   void kick(int peerId) => _drop(peerId);
 
   void _onOpen(_TPeer p) {
-    p.send({'t': 'hello', 'title': title, 'mode': liveModeName(mode), 'page': page, 'n': slides.length});
+    p.send({'t': 'hello', 'title': title, 'mode': liveModeName(mode), 'page': page, 'n': slides.length, 'names': cfg.roster ? rosterNames : <String>[]});
     if (page >= 0) {
       unawaited(_sendSlide(p, page));
       if (page + 1 < slides.length) unawaited(_sendSlide(p, page + 1));
@@ -295,7 +356,8 @@ class LiveTeacherHub extends ChangeNotifier {
     for (final m in chat.reversed.take(20).toList().reversed) {
       p.send({'t': 'chat', 'from': m.from, 'text': m.text, 'tc': m.teacher ? 1 : 0});
     }
-    _broadcastCount();
+    if (guestPeerId != 0 && p.peerId != guestPeerId) unawaited(_forwardGuestTo(p));
+    _scheduleRoster();
     notifyListeners();
   }
 
@@ -305,7 +367,11 @@ class LiveTeacherHub extends ChangeNotifier {
     }
   }
 
-  void _broadcastCount() => _broadcast({'t': 'cnt', 'n': viewers});
+  void _scheduleRoster() {
+    if (!cfg.roster) return;
+    _rosterTimer?.cancel();
+    _rosterTimer = Timer(const Duration(milliseconds: 800), () => _broadcast({'t': 'roster', 'n': rosterNames}));
+  }
 
   // ---------- پیام‌های بیننده ----------
   void _onViewerMsg(_TPeer p, RTCDataChannelMessage m) {
@@ -348,6 +414,24 @@ class LiveTeacherHub extends ChangeNotifier {
           unawaited(_sendSlide(p, i));
         }
         break;
+      case 'guest_req':
+        if (cfg.guestAllowed && p.guestCapable) {
+          p.wantsGuest = true;
+          notifyListeners();
+        } else {
+          p.send({'t': 'guest_no'});
+        }
+        break;
+      case 'guest_ready':
+        if (p.peerId == guestPeerId) unawaited(_guestReady(p));
+        break;
+      case 'guest_decline':
+        if (p.peerId == guestPeerId) {
+          guestPeerId = 0;
+          guestName = '';
+          notifyListeners();
+        }
+        break;
     }
   }
 
@@ -387,11 +471,87 @@ class LiveTeacherHub extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------- تصویر دانش‌آموز (فقط وقتی پنل روشن کرده و معلم تأیید کند) ----------
+  /// معلم دانش‌آموز را دعوت/تأیید می‌کند. اگر خودش درخواست داده بود بدون پرسش شروع می‌شود.
+  Future<void> startGuest(int peerId) async {
+    final p = _peers[peerId];
+    if (p == null || !cfg.guestAllowed || !p.guestCapable) return;
+    if (guestPeerId != 0) await endGuest();
+    guestPeerId = peerId;
+    guestName = p.name;
+    final asked = p.wantsGuest;
+    p.wantsGuest = false;
+    p.send({'t': asked ? 'guest_go' : 'guest_invite'});
+    notifyListeners();
+  }
+
+  Future<void> _guestReady(_TPeer p) async {
+    try {
+      final vt = p.gVideo?.receiver.track;
+      final at = p.gAudio?.receiver.track;
+      if (!_guestRendererReady) {
+        await guestRenderer.initialize();
+        _guestRendererReady = true;
+      }
+      final s = await createLocalMediaStream('guest_${p.peerId}');
+      if (vt != null) await s.addTrack(vt);
+      if (at != null) await s.addTrack(at);
+      guestRenderer.srcObject = s;
+      _guestVideoTrack = vt;
+      _guestAudioTrack = at;
+      for (final o in _peers.values.where((x) => x.peerId != p.peerId)) {
+        unawaited(_forwardGuestTo(o));
+      }
+      notifyListeners();
+    } catch (e) {
+      debugPrint('LiveTeacherHub guest ready failed: $e');
+      await endGuest();
+    }
+  }
+
+  MediaStreamTrack? _guestVideoTrack;
+  MediaStreamTrack? _guestAudioTrack;
+
+  Future<void> _forwardGuestTo(_TPeer o) async {
+    if (!o.guestCapable || guestPeerId == 0 || !o.open) return;
+    try {
+      if (_guestVideoTrack != null) await o.gVideo!.sender.replaceTrack(_guestVideoTrack);
+      if (_guestAudioTrack != null) await o.gAudio!.sender.replaceTrack(_guestAudioTrack);
+      o.send({'t': 'guest', 'on': true, 'name': guestName});
+    } catch (e) {
+      debugPrint('LiveTeacherHub forward guest failed: $e');
+    }
+  }
+
+  Future<void> endGuest({bool notifyGuest = true}) async {
+    final pid = guestPeerId;
+    if (pid == 0) return;
+    guestPeerId = 0;
+    guestName = '';
+    final gp = _peers[pid];
+    if (notifyGuest) gp?.send({'t': 'guest_stop'});
+    for (final o in _peers.values.where((x) => x.peerId != pid)) {
+      try {
+        if (o.guestCapable) {
+          await o.gVideo!.sender.replaceTrack(null);
+          await o.gAudio!.sender.replaceTrack(null);
+        }
+      } catch (_) {}
+      o.send({'t': 'guest', 'on': false});
+    }
+    _guestVideoTrack = null;
+    _guestAudioTrack = null;
+    try {
+      guestRenderer.srcObject = null;
+    } catch (_) {}
+    notifyListeners();
+  }
+
   // ---------- اسلاید ----------
   void setSlides(List<Uint8List> list) {
     slides
       ..clear()
-      ..addAll(list);
+      ..addAll(list.take(cfg.slideMax));
     for (final p in _peers.values) {
       p.sent.clear();
     }
@@ -433,7 +593,7 @@ class LiveTeacherHub extends ChangeNotifier {
     }
   }
 
-  // ---------- کنترل دوربین و میکروفن ----------
+  // ---------- دوربین و میکروفن ----------
   void toggleMic() {
     micOn = !micOn;
     for (final t in _local?.getAudioTracks() ?? <MediaStreamTrack>[]) {
@@ -458,20 +618,22 @@ class LiveTeacherHub extends ChangeNotifier {
     } catch (_) {}
   }
 
-  bool get hasVideo => (_local?.getVideoTracks() ?? <MediaStreamTrack>[]).isNotEmpty;
-
   // ---------- پایان ----------
   Future<void> end() async {
     if (ended && _peers.isEmpty && _local == null) return;
     ended = true;
     _pollTimer?.cancel();
+    _rosterTimer?.cancel();
     _broadcast({'t': 'end'});
     await Future<void>.delayed(const Duration(milliseconds: 300));
     for (final id in _peers.keys.toList()) {
       _drop(id);
     }
     if (classId > 0) unawaited(LiveApi.stop(classId));
-    if (_recorder.running) recordedPath = await _recorder.stop();
+    if (_recorder.running) {
+      recordedPath = await _recorder.stop();
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    }
     await _disposeMedia();
     notifyListeners();
   }
@@ -488,28 +650,35 @@ class LiveTeacherHub extends ChangeNotifier {
       localRenderer.srcObject = null;
       await localRenderer.dispose();
     } catch (_) {}
+    try {
+      guestRenderer.srcObject = null;
+      if (_guestRendererReady) await guestRenderer.dispose();
+    } catch (_) {}
   }
 
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _rosterTimer?.cancel();
     super.dispose();
   }
 }
 
 // ======================================================================
-// بیننده: یک اتصال به معلم؛ اسلاید و چت از کانال داده می‌آید
+// بیننده: یک اتصال به معلم؛ اسلاید، چت و فهرست کاربران از کانال داده می‌آید
 // ======================================================================
 enum LiveViewState { connecting, connected, ended, full, failed }
 
 class LiveViewerLink extends ChangeNotifier {
-  LiveViewerLink({required this.classId, required this.myName});
+  LiveViewerLink({required this.classId, required this.myName, this.cfg = LiveConfig.fallback});
 
   final int classId;
   final String myName;
+  LiveConfig cfg;
 
   LiveViewState state = LiveViewState.connecting;
   String message = '';
+  String step = 'در حال آماده‌سازی...';
   String title = '';
   LiveChatMode mode = LiveChatMode.closed;
   bool allowed = false;
@@ -518,12 +687,27 @@ class LiveViewerLink extends ChangeNotifier {
   int page = -1;
   int total = 0;
   bool teacherVideo = false;
+  List<String> roster = const [];
   final RTCVideoRenderer remote = RTCVideoRenderer();
+  final RTCVideoRenderer guestRenderer = RTCVideoRenderer();
+  bool _guestRendererReady = false;
   final Map<int, Uint8List> slides = {};
   final Map<int, List<String?>> _chunks = {};
   final Set<int> _asked = {};
   final List<LiveChatMsg> chat = [];
   String denyNote = '';
+
+  // تصویر دانش‌آموز
+  bool guestSlots = false; // این اتصال جایگاه تصویر دانش‌آموز دارد
+  bool guestShown = false; // تصویر یک هم‌کلاسی نمایش داده می‌شود
+  String guestShownName = '';
+  String guestPrompt = ''; // '' | invite (معلم دعوت کرده)
+  bool guestMe = false; // من روی تصویر هستم
+  bool guestRequested = false;
+  MediaStream? _myGuestStream;
+  RTCVideoRenderer? myPreview;
+  RTCRtpTransceiver? _gAudio;
+  RTCRtpTransceiver? _gVideo;
 
   RTCPeerConnection? _pc;
   RTCDataChannel? _dc;
@@ -532,6 +716,7 @@ class LiveViewerLink extends ChangeNotifier {
   bool _rendererReady = false;
 
   bool get canChat => mode == LiveChatMode.open || (mode == LiveChatMode.approval && allowed);
+  bool get canRequestGuest => cfg.guestAllowed && guestSlots && !guestMe && !guestRequested;
   Uint8List? get currentSlide => page >= 0 ? slides[page] : null;
 
   void _set(LiveViewState s, [String msg = '']) {
@@ -540,25 +725,38 @@ class LiveViewerLink extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  void _step(String s) {
+    step = s;
+    if (!_disposed) notifyListeners();
+  }
+
   Future<void> join() async {
     _set(LiveViewState.connecting);
     await _closePc();
     try {
+      _step('۱/۴ آماده‌سازی...');
       if (!_rendererReady) {
         await remote.initialize();
         _rendererReady = true;
       }
+      cfg = await LiveApi.config();
       final ice = await LiveApi.iceServers();
       final pc = await createPeerConnection(_pcConfig(ice));
       _pc = pc;
-      await pc.addTransceiver(
-        kind: RTCRtpMediaType.RTCRtpMediaTypeAudio,
-        init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly),
-      );
-      await pc.addTransceiver(
-        kind: RTCRtpMediaType.RTCRtpMediaTypeVideo,
-        init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly),
-      );
+      await pc.addTransceiver(kind: RTCRtpMediaType.RTCRtpMediaTypeAudio, init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly));
+      await pc.addTransceiver(kind: RTCRtpMediaType.RTCRtpMediaTypeVideo, init: RTCRtpTransceiverInit(direction: TransceiverDirection.RecvOnly));
+      guestSlots = false;
+      if (cfg.guestAllowed) {
+        try {
+          _gAudio = await pc.addTransceiver(kind: RTCRtpMediaType.RTCRtpMediaTypeAudio, init: RTCRtpTransceiverInit(direction: TransceiverDirection.SendRecv));
+          _gVideo = await pc.addTransceiver(kind: RTCRtpMediaType.RTCRtpMediaTypeVideo, init: RTCRtpTransceiverInit(direction: TransceiverDirection.SendRecv));
+          guestSlots = true;
+        } catch (e) {
+          debugPrint('LiveViewerLink guest slots: $e');
+          _gAudio = null;
+          _gVideo = null;
+        }
+      }
       final dc = await pc.createDataChannel('live', RTCDataChannelInit()..ordered = true);
       _dc = dc;
       dc.onMessage = _onMsg;
@@ -571,7 +769,9 @@ class LiveViewerLink extends ChangeNotifier {
         }
       };
       pc.onTrack = (e) {
-        if (e.streams.isNotEmpty) {
+        if (e.streams.isNotEmpty && e.track.kind != null) {
+          // فقط جریان معلم (دو جایگاه اول)؛ جایگاه‌های تصویر دانش‌آموز جداگانه نمایش داده می‌شود
+          if (_isGuestTrack(e)) return;
           remote.srcObject = e.streams.first;
           if (e.track.kind == 'video') teacherVideo = true;
           if (!_disposed) notifyListeners();
@@ -579,14 +779,15 @@ class LiveViewerLink extends ChangeNotifier {
       };
       pc.onConnectionState = (s) {
         if (s == RTCPeerConnectionState.RTCPeerConnectionStateFailed && state != LiveViewState.ended) {
-          _set(LiveViewState.failed, 'اتصال برقرار نشد');
+          _set(LiveViewState.failed, 'اتصال برقرار نشد (شبکه‌ها نتوانستند به هم برسند)');
         }
       };
+      _step('۲/۴ آماده‌سازی مسیر اتصال...');
       final offer = await pc.createOffer({'offerToReceiveAudio': true, 'offerToReceiveVideo': true});
       await pc.setLocalDescription(offer);
-      await _waitGather(pc);
-      final d = await pc.getLocalDescription();
-      final r = await LiveApi.join(classId, d?.sdp ?? '');
+      final sdp = await _localSdpAfterGathering(pc, wantRelay: _hasTurn(ice));
+      _step('۳/۴ ارسال درخواست ورود...');
+      final r = await LiveApi.join(classId, sdp);
       if (r == null) {
         _set(LiveViewState.failed, 'اینترنت یا سرور در دسترس نیست');
         return;
@@ -598,8 +799,10 @@ class LiveViewerLink extends ChangeNotifier {
       }
       LiveApi.rememberIce(r['ice_servers']);
       _peerId = (r['peer_id'] as num?)?.toInt() ?? 0;
-      // منتظر پاسخ معلم (حداکثر ۴۵ ثانیه)
-      for (var i = 0; i < 30 && !_disposed; i++) {
+      var offlineSince = DateTime.now();
+      var teacherSeen = r['teacher_online'] == true;
+      _step(teacherSeen ? '۴/۴ منتظر پاسخ معلم...' : 'معلم هنوز آماده نیست؛ منتظر بمانید...');
+      for (var i = 0; i < 40 && !_disposed; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 1500));
         final a = await LiveApi.getAnswer(_peerId);
         if (a == null) continue;
@@ -607,16 +810,23 @@ class LiveViewerLink extends ChangeNotifier {
           _set(LiveViewState.ended, 'کلاس تمام شده است');
           return;
         }
-        final sdp = '${a['answer_sdp'] ?? ''}';
-        if (sdp.isNotEmpty) {
-          await pc.setRemoteDescription(RTCSessionDescription(sdp, 'answer'));
-          // ۲۵ ثانیه برای برقراری اتصال داده
-          for (var k = 0; k < 25 && !_disposed; k++) {
+        if (a['teacher_online'] == true) {
+          teacherSeen = true;
+          offlineSince = DateTime.now();
+        } else if (DateTime.now().difference(offlineSince) > const Duration(seconds: 20)) {
+          _set(LiveViewState.failed, 'گوشی معلم الان به کلاس وصل نیست (شاید برنامه را بسته یا اینترنتش قطع است)');
+          return;
+        }
+        final ans = '${a['answer_sdp'] ?? ''}';
+        if (ans.isNotEmpty) {
+          _step('در حال برقراری اتصال مستقیم به معلم...');
+          await pc.setRemoteDescription(RTCSessionDescription(ans, 'answer'));
+          for (var k = 0; k < 30 && !_disposed; k++) {
             if (state == LiveViewState.connected) return;
             await Future<void>.delayed(const Duration(seconds: 1));
           }
           if (state != LiveViewState.connected && state != LiveViewState.ended) {
-            _set(LiveViewState.failed, 'اتصال برقرار نشد؛ دوباره تلاش کنید');
+            _set(LiveViewState.failed, 'اتصال مستقیم برقرار نشد؛ دوباره تلاش کنید');
           }
           return;
         }
@@ -626,6 +836,11 @@ class LiveViewerLink extends ChangeNotifier {
       debugPrint('LiveViewerLink join failed: $e');
       _set(LiveViewState.failed, 'خطا در اتصال');
     }
+  }
+
+  bool _isGuestTrack(RTCTrackEvent e) {
+    final t = e.track.id;
+    return t != null && (t == _gAudio?.receiver.track?.id || t == _gVideo?.receiver.track?.id);
   }
 
   void _send(Map<String, dynamic> m) {
@@ -648,7 +863,13 @@ class LiveViewerLink extends ChangeNotifier {
         mode = liveModeFrom('${j['mode']}');
         page = (j['page'] as num?)?.toInt() ?? -1;
         total = (j['n'] as num?)?.toInt() ?? 0;
+        final names = j['names'];
+        if (names is List) roster = names.map((e) => '$e').toList();
         _wantSlide(page);
+        break;
+      case 'roster':
+        final n = j['n'];
+        if (n is List) roster = n.map((e) => '$e').toList();
         break;
       case 'page':
         page = (j['i'] as num?)?.toInt() ?? -1;
@@ -675,19 +896,125 @@ class LiveViewerLink extends ChangeNotifier {
         chat.add(LiveChatMsg('${j['from'] ?? ''}', '${j['text'] ?? ''}', teacher: j['tc'] == 1));
         if (chat.length > 200) chat.removeAt(0);
         break;
-      case 'cnt':
-        viewers = (j['n'] as num?)?.toInt() ?? viewers;
-        break;
       case 'end':
         _set(LiveViewState.ended, 'کلاس تمام شد');
         return;
+      case 'guest':
+        unawaited(_showGuest(j['on'] == true, '${j['name'] ?? ''}'));
+        return;
+      case 'guest_invite':
+        guestPrompt = 'invite';
+        break;
+      case 'guest_go':
+        unawaited(startMyGuest());
+        return;
+      case 'guest_stop':
+        unawaited(stopMyGuest(tellTeacher: false));
+        return;
+      case 'guest_no':
+        guestRequested = false;
+        denyNote = 'نمایش تصویر الان ممکن نیست';
+        break;
     }
+    if (!_disposed) notifyListeners();
+  }
+
+  // ---------- تصویر هم‌کلاسی (که معلم تأیید کرده) ----------
+  Future<void> _showGuest(bool on, String name) async {
+    try {
+      if (!on) {
+        guestShown = false;
+        guestShownName = '';
+        guestRenderer.srcObject = null;
+      } else if (guestSlots) {
+        if (!_guestRendererReady) {
+          await guestRenderer.initialize();
+          _guestRendererReady = true;
+        }
+        final s = await createLocalMediaStream('guest_view');
+        final vt = _gVideo?.receiver.track;
+        final at = _gAudio?.receiver.track;
+        if (vt != null) await s.addTrack(vt);
+        if (at != null) await s.addTrack(at);
+        guestRenderer.srcObject = s;
+        guestShown = true;
+        guestShownName = name;
+      }
+    } catch (e) {
+      debugPrint('LiveViewerLink show guest failed: $e');
+    }
+    if (!_disposed) notifyListeners();
+  }
+
+  // ---------- تصویر خودم (بعد از تأیید معلم) ----------
+  void requestGuest() {
+    if (!canRequestGuest) return;
+    guestRequested = true;
+    _send({'t': 'guest_req'});
+    notifyListeners();
+  }
+
+  void declineGuest() {
+    guestPrompt = '';
+    _send({'t': 'guest_decline'});
+    notifyListeners();
+  }
+
+  Future<void> startMyGuest() async {
+    guestPrompt = '';
+    if (!guestSlots || _gAudio == null || _gVideo == null) {
+      _send({'t': 'guest_decline'});
+      return;
+    }
+    try {
+      final s = await navigator.mediaDevices.getUserMedia({
+        'audio': {'echoCancellation': true, 'noiseSuppression': true},
+        'video': {'facingMode': 'user', 'width': {'ideal': 320}, 'height': {'ideal': 240}, 'frameRate': {'ideal': 15}},
+      });
+      _myGuestStream = s;
+      final at = s.getAudioTracks();
+      final vt = s.getVideoTracks();
+      if (at.isNotEmpty) await _gAudio!.sender.replaceTrack(at.first);
+      if (vt.isNotEmpty) await _gVideo!.sender.replaceTrack(vt.first);
+      myPreview = RTCVideoRenderer();
+      await myPreview!.initialize();
+      myPreview!.srcObject = s;
+      guestMe = true;
+      guestRequested = false;
+      _send({'t': 'guest_ready'});
+    } catch (e) {
+      debugPrint('LiveViewerLink start guest failed: $e');
+      _send({'t': 'guest_decline'});
+      denyNote = 'دسترسی به دوربین یا میکروفن داده نشد';
+    }
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> stopMyGuest({bool tellTeacher = true}) async {
+    if (tellTeacher) _send({'t': 'guest_decline'});
+    try {
+      await _gAudio?.sender.replaceTrack(null);
+      await _gVideo?.sender.replaceTrack(null);
+    } catch (_) {}
+    try {
+      for (final t in _myGuestStream?.getTracks() ?? <MediaStreamTrack>[]) {
+        await t.stop();
+      }
+      await _myGuestStream?.dispose();
+    } catch (_) {}
+    _myGuestStream = null;
+    try {
+      myPreview?.srcObject = null;
+      await myPreview?.dispose();
+    } catch (_) {}
+    myPreview = null;
+    guestMe = false;
+    guestRequested = false;
     if (!_disposed) notifyListeners();
   }
 
   void _wantSlide(int i) {
     if (i < 0 || slides.containsKey(i) || _asked.contains(i)) return;
-    // اگر تا ۲ ثانیه از معلم نیامد، خودمان بخواهیم
     _asked.add(i);
     Timer(const Duration(seconds: 2), () {
       if (!_disposed && !slides.containsKey(i)) _send({'t': 'need', 'i': i});
@@ -737,6 +1064,8 @@ class LiveViewerLink extends ChangeNotifier {
     } catch (_) {}
     _dc = null;
     _pc = null;
+    _gAudio = null;
+    _gVideo = null;
     if (_peerId > 0) {
       unawaited(LiveApi.leave(_peerId));
       _peerId = 0;
@@ -745,10 +1074,15 @@ class LiveViewerLink extends ChangeNotifier {
 
   Future<void> leave() async {
     _disposed = true;
+    await stopMyGuest(tellTeacher: false);
     await _closePc();
     try {
       remote.srcObject = null;
       await remote.dispose();
+    } catch (_) {}
+    try {
+      guestRenderer.srcObject = null;
+      if (_guestRendererReady) await guestRenderer.dispose();
     } catch (_) {}
   }
 }
