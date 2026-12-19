@@ -214,7 +214,7 @@ class LiveActionButton extends StatelessWidget {
   }
 }
 
-/// جدول پیام‌ها زیر تصویر: همه می‌بینند؛ نوشتن فقط بعد از اجازهٔ معلم (یا وقتی چت باز است).
+/// جدول پیام‌ها زیر تصویر: همه می‌بینند؛ نوشتن فقط بعد از اجازهٔ استاد (یا وقتی چت باز است).
 class LiveMessagesPanel extends StatefulWidget {
   const LiveMessagesPanel({
     super.key,
