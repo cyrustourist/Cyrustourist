@@ -755,7 +755,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
           }
           break;
         case 'nearby':
-          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => GgLobbyPage(moto: what == 'moto', game: what == 'traffic' || what == 'moto' ? 'traffic' : (what == 'racing' ? 'racing' : (what == 'shooting' ? 'shooting' : 'billiards')))));
+          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => GgLobbyPage(moto: what == 'moto', game: what == 'traffic' || what == 'moto' ? 'traffic' : (what == 'racing' ? 'racing' : (what == 'shooting' ? 'shooting' : (what == 'archery' ? 'archery' : 'billiards'))))));
           break;
       }
     } catch (_) {}
