@@ -76,8 +76,12 @@ class GiftCelebration {
       if (c == null || !c.mounted) return;
       final welcome = r.kinds.contains('welcome');
       final invited = r.kinds.contains('ref_inviter');
+      final deposit = r.kinds.contains('wallet_in');
       final only = r.kinds.toSet().length == 1;
-      if (welcome && only) {
+      if (deposit && only) {
+        // واریز از ولت یک کاربر دیگر: سکه هنگام ارسال به حساب اضافه شده؛ اینجا فقط جشن نشان داده می‌شود
+        await show(c, r.coins, emoji: '💰', title: '💰🎁CYR واریز شد', subtitle: r.titles.take(3).join('\n'), footer: 'به ولت سایروس توریست اضافه شد');
+      } else if (welcome && only) {
         await show(c, r.coins, title: '🎁 هدیهٔ خوش‌آمدگویی', subtitle: 'به سایروس توریست خوش آمدی!\nاین سکه‌ها هدیهٔ نصب برنامه است.');
       } else if (invited && only) {
         await show(c, r.coins, title: '🎉 شادباش! یک دوست را دعوت کردی', subtitle: 'دوستت با کد تو ثبت شد و سکهٔ معرفی به حسابت اضافه شد.');
@@ -100,14 +104,14 @@ class GiftCelebration {
     }
   }
 
-  static Future<void> show(BuildContext context, int coins, {String title = '🎁 هدیه برای تو!', String subtitle = ''}) {
+  static Future<void> show(BuildContext context, int coins, {String title = '🎁 هدیه برای تو!', String subtitle = '', String emoji = '🎁', String footer = 'به کیف سکه‌ات اضافه شد'}) {
     HapticFeedback.heavyImpact();
     return showGeneralDialog<void>(
       context: context,
       barrierDismissible: false,
       barrierColor: Colors.black.withValues(alpha: .86),
       transitionDuration: const Duration(milliseconds: 350),
-      pageBuilder: (_, __, ___) => _GiftView(coins: coins, title: title, subtitle: subtitle),
+      pageBuilder: (_, __, ___) => _GiftView(coins: coins, title: title, subtitle: subtitle, emoji: emoji, footer: footer),
       transitionBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
     );
   }
@@ -122,10 +126,12 @@ class _Burst {
 }
 
 class _GiftView extends StatefulWidget {
-  const _GiftView({required this.coins, required this.title, required this.subtitle});
+  const _GiftView({required this.coins, required this.title, required this.subtitle, this.emoji = '🎁', this.footer = 'به کیف سکه‌ات اضافه شد'});
   final int coins;
   final String title;
   final String subtitle;
+  final String emoji;
+  final String footer;
 
   @override
   State<_GiftView> createState() => _GiftViewState();
@@ -189,7 +195,7 @@ class _GiftViewState extends State<_GiftView> with TickerProviderStateMixin {
                       tween: Tween<double>(begin: .3, end: 1),
                       duration: const Duration(milliseconds: 700),
                       curve: Curves.elasticOut,
-                      builder: (_, v, __) => Transform.scale(scale: v, child: const Text('🎁', style: TextStyle(fontSize: 64))),
+                      builder: (_, v, __) => Transform.scale(scale: v, child: Text(widget.emoji, style: const TextStyle(fontSize: 64))),
                     ),
                     const SizedBox(height: 6),
                     Text(widget.title, textAlign: TextAlign.center, style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 21)),
@@ -206,7 +212,7 @@ class _GiftViewState extends State<_GiftView> with TickerProviderStateMixin {
                       Text(widget.subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.7)),
                     ],
                     const SizedBox(height: 4),
-                    const Text('به کیف سکه‌ات اضافه شد', style: TextStyle(color: gMuted, fontSize: 12.5)),
+                    Text(widget.footer, style: const TextStyle(color: gMuted, fontSize: 12.5)),
                     const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
