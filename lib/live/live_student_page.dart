@@ -21,8 +21,9 @@ class LiveStudentPage extends StatefulWidget {
 class _LiveStudentPageState extends State<LiveStudentPage> {
   late final LiveViewerLink _link;
   final TextEditingController _chatC = TextEditingController();
-  final ScrollController _scroll = ScrollController();
-  bool _chatOpen = false;
+  bool _msgOpen = false;
+  int _seenCount = 0;
+  DateTime? _roomSince;
   bool _rosterOpen = false;
   bool _swap = false; // true: تصویر معلم بزرگ، اسلاید کوچک
   int _lastChatCount = 0;
@@ -45,7 +46,6 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
   @override
   void dispose() {
     _chatC.dispose();
-    _scroll.dispose();
     unawaited(_link.leave());
     _link.dispose();
     super.dispose();
@@ -84,9 +84,14 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
           builder: (context, _) {
             if (_link.chat.length != _lastChatCount) {
               _lastChatCount = _link.chat.length;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
-              });
+              // وقتی معلم پیام می‌دهد، جدول پیام‌ها زیر تصویر باز می‌شود تا همه ببینند
+              final since = _roomSince;
+              final last = _link.chat.isNotEmpty ? _link.chat.last : null;
+              if (last != null && last.teacher && !_msgOpen && _link.cfg.msgPanel && since != null && DateTime.now().difference(since) > const Duration(seconds: 3)) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) setState(() => _msgOpen = true);
+                });
+              }
             }
             switch (_link.state) {
               case LiveViewState.connecting:
@@ -135,6 +140,7 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
   }
 
   Widget _room() {
+    _roomSince ??= DateTime.now();
     final slide = _link.currentSlide;
     final hasSlideArea = _link.page >= 0 && _link.total > 0;
     final Widget teacher = _link.teacherVideo
@@ -210,75 +216,64 @@ class _LiveStudentPageState extends State<LiveStudentPage> {
               left: right ? null : 8,
               child: LiveRosterPanel(names: _link.roster, onClose: () => setState(() => _rosterOpen = false)),
             ),
-          if (_chatOpen)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: 230,
-              child: Container(
-                color: Colors.black.withValues(alpha: 0.72),
-                child: ListView.builder(
-                  controller: _scroll,
-                  padding: const EdgeInsets.all(8),
-                  itemCount: _link.chat.length,
-                  itemBuilder: (c, i) {
-                    final m = _link.chat[i];
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Text.rich(TextSpan(children: [
-                        TextSpan(text: '${m.from}: ', style: TextStyle(color: m.teacher ? Colors.tealAccent : Colors.white60, fontWeight: FontWeight.bold)),
-                        TextSpan(text: m.text, style: const TextStyle(color: Colors.white)),
-                      ])),
-                    );
-                  },
-                ),
-              ),
-            ),
+          // پیام‌های زنده گوشهٔ چپ تصویر (مثل لایو اینستاگرام)
+          Positioned(
+            left: 8,
+            bottom: _link.guestMe ? 136 : 8,
+            child: LiveChatOverlay(messages: _link.chat, maxLines: _link.cfg.chatLines, fadeSeconds: _link.cfg.chatFadeSec),
+          ),
         ]),
       ),
+      if (_msgOpen)
+        LiveMessagesPanel(
+          messages: _link.chat,
+          controller: _chatC,
+          canChat: _link.canChat,
+          statusText: _link.mode == LiveChatMode.closed ? 'چت بسته است' : (_link.canChat ? 'می‌توانید بنویسید' : 'منتظر اجازهٔ معلم'),
+          onSend: _send,
+          onClose: () => setState(() {
+            _msgOpen = false;
+            _seenCount = _link.chat.length;
+          }),
+        ),
       Container(
-        color: Colors.black,
-        padding: const EdgeInsets.fromLTRB(8, 6, 8, 10),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(colors: [Color(0xFF111A2B), Colors.black], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+          border: Border(top: BorderSide(color: Colors.white12)),
+        ),
+        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
         child: SafeArea(
           top: false,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            if (_link.denyNote.isNotEmpty) Text(_link.denyNote, style: const TextStyle(color: Colors.orangeAccent, fontSize: 12)),
-            Row(children: [
-              IconButton(
-                tooltip: 'چت',
-                onPressed: () => setState(() => _chatOpen = !_chatOpen),
-                icon: Icon(_chatOpen ? Icons.chat_bubble : Icons.chat_bubble_outline, color: Colors.white),
+            if (_link.denyNote.isNotEmpty) Padding(padding: const EdgeInsets.only(bottom: 4), child: Text(_link.denyNote, style: const TextStyle(color: Colors.orangeAccent, fontSize: 12))),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+              LiveActionButton(
+                icon: _msgOpen ? Icons.forum_rounded : Icons.forum_outlined,
+                label: 'پیام‌ها',
+                colors: const [Color(0xFF2A8CFF), Color(0xFF7B5CFF)],
+                badge: _msgOpen ? 0 : (_link.chat.length - _seenCount).clamp(0, 99).toInt(),
+                active: _msgOpen,
+                onTap: () => setState(() {
+                  _msgOpen = !_msgOpen;
+                  _seenCount = _link.chat.length;
+                }),
               ),
-              if (_chatOpen)
-                Expanded(
-                  child: TextField(
-                    controller: _chatC,
-                    enabled: _link.canChat,
-                    maxLength: 300,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: InputDecoration(
-                      counterText: '',
-                      isDense: true,
-                      hintText: _link.canChat ? 'پیام...' : (_link.mode == LiveChatMode.closed ? 'چت بسته است' : 'منتظر اجازهٔ معلم'),
-                      hintStyle: const TextStyle(color: Colors.white38),
-                      border: const OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) => _send(),
-                  ),
-                )
-              else
-                const Spacer(),
-              if (_chatOpen) IconButton(onPressed: _link.canChat ? _send : null, icon: const Icon(Icons.send, color: Colors.white)),
+              LiveActionButton(
+                icon: Icons.pan_tool_rounded,
+                label: _link.handUp ? 'پایین آوردن' : 'بالا بردن دست',
+                colors: _link.handUp ? const [Color(0xFFFFC107), Color(0xFFFF8F00)] : const [Color(0xFF12A37F), Color(0xFF26C6DA)],
+                active: _link.handUp,
+                onTap: _link.toggleHand,
+              ),
               if (_link.canRequestGuest)
-                IconButton(tooltip: 'درخواست نمایش تصویر من', onPressed: _link.requestGuest, icon: const Icon(Icons.videocam, color: Colors.white)),
-              if (_link.guestRequested && !_link.guestMe) const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Text('منتظر تأیید...', style: TextStyle(color: Colors.white54, fontSize: 11))),
-              FilledButton.icon(
-                onPressed: _link.toggleHand,
-                style: FilledButton.styleFrom(backgroundColor: _link.handUp ? Colors.amber : null, foregroundColor: _link.handUp ? Colors.black : null),
-                icon: const Icon(Icons.pan_tool, size: 18),
-                label: Text(_link.handUp ? 'پایین آوردن' : 'بالا بردن دست'),
-              ),
+                LiveActionButton(
+                  icon: Icons.videocam_rounded,
+                  label: 'تصویر من',
+                  colors: const [Color(0xFFEF476F), Color(0xFFB5179E)],
+                  onTap: _link.requestGuest,
+                ),
+              if (_link.guestRequested && !_link.guestMe)
+                const Text('منتظر تأیید...', style: TextStyle(color: Colors.white54, fontSize: 11)),
             ]),
           ]),
         ),
