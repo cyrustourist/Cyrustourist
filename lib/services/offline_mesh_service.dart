@@ -530,26 +530,28 @@ class OfflineMeshService extends ChangeNotifier {
     final label = _label();
     final nearby = Nearby();
     try {
-      final advertisingStarted = await nearby.startAdvertising(
-        label,
-        _strategy,
-        onConnectionInitiated: _onInit,
-        onConnectionResult: _onResult,
-        onDisconnected: _onDisc,
-        serviceId: _serviceId,
-      );
-      if (!advertisingStarted) {
+      // تبلیغ و جستجو هم‌زمان شروع می‌شوند (قبلاً پشت‌سرهم بودند و شروع شبکه کندتر می‌شد)
+      final started = await Future.wait<bool>(<Future<bool>>[
+        nearby.startAdvertising(
+          label,
+          _strategy,
+          onConnectionInitiated: _onInit,
+          onConnectionResult: _onResult,
+          onDisconnected: _onDisc,
+          serviceId: _serviceId,
+        ),
+        nearby.startDiscovery(
+          label,
+          _strategy,
+          onEndpointFound: _onFound,
+          onEndpointLost: _onLost,
+          serviceId: _serviceId,
+        ),
+      ]);
+      if (!started[0]) {
         throw StateError('Nearby advertising could not be started');
       }
-
-      final discoveryStarted = await nearby.startDiscovery(
-        label,
-        _strategy,
-        onEndpointFound: _onFound,
-        onEndpointLost: _onLost,
-        serviceId: _serviceId,
-      );
-      if (!discoveryStarted) {
+      if (!started[1]) {
         throw StateError('Nearby discovery could not be started');
       }
 
@@ -636,7 +638,7 @@ class OfflineMeshService extends ChangeNotifier {
       final u = _vis[id];
       if (u != null) _skipUntil[u] = DateTime.now().millisecondsSinceEpoch + (n > 6 ? 60000 : 25000);
     }
-    final base = n > 6 ? 15000 : min(4000, 500 * n);
+    final base = n > 6 ? 15000 : min(3000, 300 * n);
     _scheduleElect(ms: base + _rng.nextInt(400));
   }
 
@@ -674,7 +676,7 @@ class OfflineMeshService extends ChangeNotifier {
   void _startWatchdog() {
     _watchTimer?.cancel();
     _lonelySince = DateTime.now().millisecondsSinceEpoch;
-    _watchTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+    _watchTimer = Timer.periodic(const Duration(seconds: 4), (_) {
       if (!running) return;
       final now = DateTime.now().millisecondsSinceEpoch;
       if (peers.isNotEmpty || _pending.isNotEmpty) {
@@ -684,17 +686,17 @@ class OfflineMeshService extends ChangeNotifier {
       }
       // وسط بازی اگر تنها همتای وصل‌شده قطع شد، زودتر رادیو را دوباره راه می‌اندازیم
       // (قبلاً ۲۰ تا ۳۵ ثانیه صبر می‌کرد؛ در این مدت مهمان از بازی بیرون می‌افتاد)
-      final gap = (gameHandler != null && _hadPeers) ? 9000 : _restartGap;
+      final gap = (gameHandler != null && _hadPeers) ? 6000 : _restartGap;
       if (now - _lonelySince > gap) {
         _lonelySince = now;
         // فاصله‌ی تصادفی: اگر دو گوشی هم‌زمان رادیو را ری‌استارت کنند، همدیگر را در همان لحظه گم می‌کنند
-        _restartGap = 20000 + _rng.nextInt(15000);
+        _restartGap = 14000 + _rng.nextInt(10000);
         unawaited(_restartRadio());
       }
     });
   }
 
-  int _restartGap = 12000; // اولین راه‌اندازی دوبارهٔ رادیو زودتر؛ بعدی‌ها ۲۰ تا ۳۵ ثانیه
+  int _restartGap = 8000; // اولین راه‌اندازی دوبارهٔ رادیو زودتر؛ بعدی‌ها ۲۰ تا ۳۵ ثانیه
   bool _hadPeers = false;
   final Random _rng = Random();
 
@@ -713,25 +715,31 @@ class OfflineMeshService extends ChangeNotifier {
       if (!running) return;
       _vis.clear(); // بعد از راه‌اندازی دوباره، گوشی‌های نزدیک دوباره پیدا و ثبت می‌شوند
       final label = _label();
-      try {
-        await nearby.startAdvertising(
-          label,
-          _strategy,
-          onConnectionInitiated: _onInit,
-          onConnectionResult: _onResult,
-          onDisconnected: _onDisc,
-          serviceId: _serviceId,
-        );
-      } catch (_) {}
-      try {
-        await nearby.startDiscovery(
-          label,
-          _strategy,
-          onEndpointFound: _onFound,
-          onEndpointLost: _onLost,
-          serviceId: _serviceId,
-        );
-      } catch (_) {}
+      await Future.wait<void>(<Future<void>>[
+        () async {
+          try {
+            await nearby.startAdvertising(
+              label,
+              _strategy,
+              onConnectionInitiated: _onInit,
+              onConnectionResult: _onResult,
+              onDisconnected: _onDisc,
+              serviceId: _serviceId,
+            );
+          } catch (_) {}
+        }(),
+        () async {
+          try {
+            await nearby.startDiscovery(
+              label,
+              _strategy,
+              onEndpointFound: _onFound,
+              onEndpointLost: _onLost,
+              serviceId: _serviceId,
+            );
+          } catch (_) {}
+        }(),
+      ]);
     } finally {
       _restarting = false;
     }
@@ -858,7 +866,7 @@ class OfflineMeshService extends ChangeNotifier {
     final u = _uidOfName(name);
     if (u.isNotEmpty && u != myUid) _vis[id] = u;
     // کمی صبر تا اگر گوشی با شناسه‌ی کوچک‌تری هم نزدیک است، اول همان دیده شود و هاب دوبار عوض نشود
-    _scheduleElect(ms: peers.isEmpty ? 450 : 900);
+    _scheduleElect(ms: peers.isEmpty ? 200 : 600);
   }
 
   void _onInit(String id, ConnectionInfo info) {
