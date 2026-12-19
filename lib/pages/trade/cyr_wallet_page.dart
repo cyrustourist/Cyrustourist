@@ -12,6 +12,7 @@ import '../profile/my_profile_page.dart';
 import 'cyr_coin_info_page.dart';
 import 'cyr_history_page.dart';
 import 'cyr_market.dart';
+import 'cyr_send_page.dart';
 import 'cyr_swap_page.dart';
 import 'cyr_widgets.dart';
 import 'stake_page.dart';
@@ -166,112 +167,17 @@ class _CyrWalletPageState extends State<CyrWalletPage> {
   }
 
   // ------------------------------------------------------------ ارسال
+  /// صفحهٔ ارسال جدید (کد معرف یا شمارهٔ 09، پازل ضد ربات، شبکه و جدول کارمزد): cyr_send_page.dart
   Future<void> _send() async {
     if (!await _guard()) return;
     if (verified == null) {
       if (mounted) gToast(context, 'ارسال سکه به‌زودی فعال می‌شود.');
       return;
     }
-    final to = TextEditingController();
-    final amt = TextEditingController();
-    bool busy = false;
-    String err = '';
     if (!mounted) return;
-    await _sheet(StatefulBuilder(builder: (c, setS) {
-      final a = int.tryParse(amt.text.trim()) ?? 0;
-      final fee = a > 0 ? (a * feeRate).ceil().clamp(1, 1 << 40) : 0;
-      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('ارسال سکه CYR', style: TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 17)),
-        const SizedBox(height: 12),
-        TextField(
-          controller: to,
-          textDirection: TextDirection.ltr,
-          style: const TextStyle(color: Colors.white),
-          decoration: _dec('شناسه یکتای گیرنده (مثلاً Cyrus123456)'),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: amt,
-          keyboardType: TextInputType.number,
-          onChanged: (_) => setS(() {}),
-          style: const TextStyle(color: Colors.white),
-          decoration: _dec('تعداد سکه'),
-        ),
-        const SizedBox(height: 10),
-        Text('موجودی: ${m.coins}  ·  کارمزد ۰٫۰۱٪: $fee سکه (از CYR کسر می‌شود)\nجمع کسر از تو: ${a + fee} سکه  ≈ ${CyrMarket.usd(m.usdOf(a + fee))}', style: const TextStyle(color: gMuted, fontSize: 12.5, height: 1.8)),
-        if (err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(err, style: const TextStyle(color: Colors.orangeAccent, fontSize: 12.5))),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: gBg, padding: const EdgeInsets.symmetric(vertical: 14)),
-            onPressed: busy
-                ? null
-                : () async {
-                    final code = to.text.trim();
-                    if (code.length < 4 || a <= 0) {
-                      setS(() => err = 'شناسه گیرنده و تعداد سکه را درست وارد کن.');
-                      return;
-                    }
-                    if (a + fee > m.coins) {
-                      setS(() => err = 'موجودی کافی نیست.');
-                      return;
-                    }
-                    setS(() {
-                      busy = true;
-                      err = '';
-                    });
-                    final r = await TradeApi.post('/api/wallet/send', <String, dynamic>{'to_code': code, 'amount': a, 'client_id': TradeApi.newId()});
-                    if (r.ok) {
-                      await GameWallet.instance.refresh();
-                      if (c.mounted) Navigator.pop(c);
-                      if (mounted) gToast(context, 'ارسال شد؛ $a سکه برای $code');
-                    } else {
-                      setS(() {
-                        busy = false;
-                        err = _sendErr(r.error);
-                      });
-                      if (r.error == 'not_verified') {
-                        if (c.mounted) Navigator.pop(c);
-                        verified = false;
-                        await _guard();
-                      }
-                    }
-                  },
-            child: busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('تأیید و ارسال', style: TextStyle(fontWeight: FontWeight.w900)),
-          ),
-        ),
-      ]);
-    }));
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CyrSendPage()));
+    await GameWallet.instance.refresh();
   }
-
-  String _sendErr(String e) {
-    switch (e) {
-      case 'net':
-        return 'اتصال اینترنت یا سرور برقرار نیست.';
-      case 'no_coins':
-        return 'موجودی کافی نیست.';
-      case 'no_such_code':
-        return 'این شناسه پیدا نشد.';
-      case 'self':
-        return 'به خودت نمی‌شود ارسال کرد.';
-      case 'recipient_unverified':
-        return 'گیرنده هنوز احراز هویت نکرده است.';
-      case 'not_verified':
-        return 'احراز هویت تو کامل نیست.';
-      default:
-        return 'ارسال انجام نشد ($e).';
-    }
-  }
-
-  InputDecoration _dec(String hint) => InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(color: gMuted, fontSize: 13),
-        filled: true,
-        fillColor: gBg,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: gLine)),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: gLine)),
-      );
 
   // ------------------------------------------------------------ دریافت
   Future<void> _receive() async {
