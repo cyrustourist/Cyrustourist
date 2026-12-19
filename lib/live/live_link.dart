@@ -43,18 +43,18 @@ Future<String> _localSdpAfterGathering(RTCPeerConnection pc, {required bool want
   pc.onIceGatheringState = (s) {
     if (s == RTCIceGatheringState.RTCIceGatheringStateComplete) complete = true;
   };
-  final end = DateTime.now().add(Duration(seconds: wantRelay ? 8 : 3));
+  final end = DateTime.now().add(Duration(seconds: wantRelay ? 6 : 3));
   var sdp = '';
   while (DateTime.now().isBefore(end)) {
     final d = await pc.getLocalDescription();
     sdp = d?.sdp ?? '';
     final good = wantRelay ? sdp.contains(' typ relay') : (sdp.contains(' typ srflx') || sdp.contains(' typ relay'));
     if (good) {
-      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await Future<void>.delayed(const Duration(milliseconds: 150));
       break;
     }
     if (complete) break;
-    await Future<void>.delayed(const Duration(milliseconds: 250));
+    await Future<void>.delayed(const Duration(milliseconds: 150));
   }
   final d = await pc.getLocalDescription();
   return d?.sdp ?? sdp;
@@ -202,7 +202,7 @@ class LiveTeacherHub extends ChangeNotifier {
       return false;
     }
     started = true;
-    _pollTimer = Timer.periodic(const Duration(milliseconds: 2500), (_) => _poll());
+    _pollTimer = Timer.periodic(const Duration(milliseconds: 1200), (_) => _poll());
     if (record && tier.video) {
       final vt = _local?.getVideoTracks() ?? <MediaStreamTrack>[];
       if (vt.isNotEmpty) recording = await _recorder.start(vt.first);
@@ -218,7 +218,7 @@ class LiveTeacherHub extends ChangeNotifier {
     try {
       final r = await LiveApi.pollTeacher(classId);
       if (r == null) {
-        if (++_pollFails >= 8) {
+        if (++_pollFails >= 16) {
           error = 'net';
           notifyListeners();
         }
@@ -242,10 +242,14 @@ class LiveTeacherHub extends ChangeNotifier {
     }
   }
 
+  // شناسه‌هایی که همین الان در حال پذیرفتن‌اند؛ پول‌های پشت‌سرهم نباید یک بیننده را دوبار بپذیرند
+  final Set<int> _accepting = <int>{};
+
   Future<void> _accept(Map<String, dynamic> j) async {
     final peerId = (j['peer_id'] as num?)?.toInt() ?? 0;
     final offer = '${j['offer_sdp'] ?? ''}';
     if (peerId <= 0 || offer.isEmpty || _peers.containsKey(peerId)) return;
+    if (!_accepting.add(peerId)) return;
     final uid = '${j['viewer_uid'] ?? ''}';
     for (final old in _peers.values.where((p) => p.uid == uid).toList()) {
       _drop(old.peerId);
@@ -310,6 +314,8 @@ class LiveTeacherHub extends ChangeNotifier {
     } catch (e) {
       debugPrint('LiveTeacherHub accept failed: $e');
       _drop(peerId);
+    } finally {
+      _accepting.remove(peerId);
     }
   }
 
@@ -768,11 +774,29 @@ class LiveViewerLink extends ChangeNotifier {
   bool _disposed = false;
   bool _rendererReady = false;
 
+  // اتصال دوباره‌ی خودکار: اگر بعد از وصل‌شدن شبکه برای لحظاتی قطع شد، تا ۴ بار خودش دوباره وارد می‌شود
+  bool _wasConnected = false;
+  int _autoTries = 0;
+  Timer? _retryTimer;
+  Timer? _dropTimer;
+
   bool get canChat => mode == LiveChatMode.open || (mode == LiveChatMode.approval && allowed);
   bool get canRequestGuest => cfg.guestAllowed && guestSlots && !guestMe && !guestRequested;
   Uint8List? get currentSlide => page >= 0 ? slides[page] : null;
 
   void _set(LiveViewState s, [String msg = '']) {
+    if (s == LiveViewState.failed && _wasConnected && !_disposed && state != LiveViewState.ended && _autoTries < 4) {
+      _autoTries++;
+      state = LiveViewState.connecting;
+      message = '';
+      step = 'اتصال قطع شد؛ در حال اتصال دوباره ($_autoTries/4)...';
+      notifyListeners();
+      _retryTimer?.cancel();
+      _retryTimer = Timer(Duration(milliseconds: 1200 * _autoTries), () {
+        if (!_disposed && state == LiveViewState.connecting) unawaited(join());
+      });
+      return;
+    }
     state = s;
     message = msg;
     if (!_disposed) notifyListeners();
@@ -816,7 +840,12 @@ class LiveViewerLink extends ChangeNotifier {
       dc.onDataChannelState = (s) {
         if (s == RTCDataChannelState.RTCDataChannelOpen) {
           _send({'t': 'hi', 'name': myName});
-          if (state != LiveViewState.ended) _set(LiveViewState.connected);
+          if (state != LiveViewState.ended) {
+            _wasConnected = true;
+            _autoTries = 0;
+            _dropTimer?.cancel();
+            _set(LiveViewState.connected);
+          }
         } else if (s == RTCDataChannelState.RTCDataChannelClosed && state == LiveViewState.connected) {
           _set(LiveViewState.failed, 'اتصال قطع شد');
         }
@@ -831,6 +860,15 @@ class LiveViewerLink extends ChangeNotifier {
         }
       };
       pc.onConnectionState = (s) {
+        if (s == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
+          _dropTimer?.cancel();
+        } else if (s == RTCPeerConnectionState.RTCPeerConnectionStateDisconnected && state == LiveViewState.connected) {
+          // قطعی کوتاه شبکه: ۶ ثانیه فرصت می‌دهیم؛ اگر برنگشت، اتصال دوباره‌ی خودکار شروع شود (به‌جای ۳۰ ثانیه انتظار برای failed)
+          _dropTimer?.cancel();
+          _dropTimer = Timer(const Duration(seconds: 6), () {
+            if (!_disposed && state == LiveViewState.connected) _set(LiveViewState.failed, 'اتصال قطع شد');
+          });
+        }
         if (s == RTCPeerConnectionState.RTCPeerConnectionStateFailed && state != LiveViewState.ended) {
           _set(LiveViewState.failed, 'اتصال برقرار نشد (شبکه‌ها نتوانستند به هم برسند)');
         }
@@ -855,8 +893,8 @@ class LiveViewerLink extends ChangeNotifier {
       var offlineSince = DateTime.now();
       var teacherSeen = r['teacher_online'] == true;
       _step(teacherSeen ? '۴/۴ منتظر پاسخ استاد...' : 'استاد هنوز آماده نیست؛ منتظر بمانید...');
-      for (var i = 0; i < 40 && !_disposed; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 1500));
+      for (var i = 0; i < 85 && !_disposed; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 700));
         final a = await LiveApi.getAnswer(_peerId);
         if (a == null) continue;
         if (a['gone'] == true || a['ended'] == true) {
@@ -1140,6 +1178,8 @@ class LiveViewerLink extends ChangeNotifier {
 
   Future<void> leave() async {
     _disposed = true;
+    _retryTimer?.cancel();
+    _dropTimer?.cancel();
     await stopMyGuest(tellTeacher: false);
     await _closePc();
     try {
