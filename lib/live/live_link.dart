@@ -123,6 +123,7 @@ class LiveTeacherHub extends ChangeNotifier {
   late LiveChatMode mode;
   final List<Uint8List> slides = [];
   int page = -1;
+  int deckV = 0; // نسخهٔ مجموعه اسلاید؛ با حذف/تعویض اسلاید زیاد می‌شود تا کش بیننده‌ها پاک شود
   final List<LiveChatMsg> chat = [];
   final RTCVideoRenderer localRenderer = RTCVideoRenderer();
   final RTCVideoRenderer guestRenderer = RTCVideoRenderer();
@@ -351,7 +352,7 @@ class LiveTeacherHub extends ChangeNotifier {
   void kick(int peerId) => _drop(peerId);
 
   void _onOpen(_TPeer p) {
-    p.send({'t': 'hello', 'title': title, 'mode': liveModeName(mode), 'page': page, 'n': slides.length, 'names': cfg.roster ? rosterNames : <String>[]});
+    p.send({'t': 'hello', 'title': title, 'mode': liveModeName(mode), 'page': page, 'n': slides.length, 'v': deckV, 'names': cfg.roster ? rosterNames : <String>[]});
     if (page >= 0) {
       unawaited(_sendSlide(p, page));
       if (page + 1 < slides.length) unawaited(_sendSlide(p, page + 1));
@@ -551,16 +552,55 @@ class LiveTeacherHub extends ChangeNotifier {
   }
 
   // ---------- اسلاید ----------
+  /// اسلایدهای تازه را به انتهای مجموعهٔ فعلی اضافه می‌کند (جایگزین نمی‌شود) و به اولین اسلایدِ تازه می‌رود.
+  /// خروجی: تعداد اسلایدی که واقعاً اضافه شد (سقف: cfg.slideMax).
+  int addSlides(List<Uint8List> list) {
+    final room = cfg.slideMax - slides.length;
+    if (room <= 0 || list.isEmpty) return 0;
+    final add = list.take(room).toList();
+    final first = slides.length;
+    slides.addAll(add);
+    page = first;
+    _announcePage();
+    notifyListeners();
+    return add.length;
+  }
+
+  /// همهٔ اسلایدها را با مجموعهٔ تازه عوض می‌کند.
   void setSlides(List<Uint8List> list) {
     slides
       ..clear()
       ..addAll(list.take(cfg.slideMax));
-    for (final p in _peers.values) {
-      p.sent.clear();
-    }
+    _resetDeck();
     page = slides.isEmpty ? -1 : 0;
     _announcePage();
     notifyListeners();
+  }
+
+  /// فقط اسلاید جاری حذف می‌شود.
+  void removeCurrent() {
+    if (page < 0 || page >= slides.length) return;
+    slides.removeAt(page);
+    _resetDeck();
+    page = slides.isEmpty ? -1 : page.clamp(0, slides.length - 1);
+    _announcePage();
+    notifyListeners();
+  }
+
+  /// همهٔ اسلایدها حذف می‌شود و کلاس به حالت تصویر/صدا برمی‌گردد.
+  void clearSlides() {
+    slides.clear();
+    _resetDeck();
+    page = -1;
+    _announcePage();
+    notifyListeners();
+  }
+
+  void _resetDeck() {
+    deckV++;
+    for (final p in _peers.values) {
+      p.sent.clear();
+    }
   }
 
   void goto(int i) {
@@ -574,7 +614,7 @@ class LiveTeacherHub extends ChangeNotifier {
   void prev() => goto(page - 1);
 
   void _announcePage() {
-    _broadcast({'t': 'page', 'i': page, 'n': slides.length});
+    _broadcast({'t': 'page', 'i': page, 'n': slides.length, 'v': deckV});
     if (page < 0) return;
     for (final p in _peers.values) {
       unawaited(_sendSlide(p, page));
@@ -591,7 +631,7 @@ class LiveTeacherHub extends ChangeNotifier {
     for (var k = 0; k < total; k++) {
       if (p.closed) return;
       final end = (k + 1) * chunk > b64.length ? b64.length : (k + 1) * chunk;
-      p.send({'t': 'sl', 'i': i, 'k': k, 'K': total, 'd': b64.substring(k * chunk, end)});
+      p.send({'t': 'sl', 'v': deckV, 'i': i, 'k': k, 'K': total, 'd': b64.substring(k * chunk, end)});
       if (k % 5 == 4) await Future<void>.delayed(const Duration(milliseconds: 12));
     }
   }
@@ -706,6 +746,7 @@ class LiveViewerLink extends ChangeNotifier {
   final Map<int, Uint8List> slides = {};
   final Map<int, List<String?>> _chunks = {};
   final Set<int> _asked = {};
+  int _deckV = 0;
   final List<LiveChatMsg> chat = [];
   String denyNote = '';
 
@@ -875,6 +916,7 @@ class LiveViewerLink extends ChangeNotifier {
         mode = liveModeFrom('${j['mode']}');
         page = (j['page'] as num?)?.toInt() ?? -1;
         total = (j['n'] as num?)?.toInt() ?? 0;
+        _syncDeck(j);
         final names = j['names'];
         if (names is List) roster = names.map((e) => '$e').toList();
         _wantSlide(page);
@@ -886,6 +928,7 @@ class LiveViewerLink extends ChangeNotifier {
       case 'page':
         page = (j['i'] as num?)?.toInt() ?? -1;
         total = (j['n'] as num?)?.toInt() ?? 0;
+        _syncDeck(j);
         if (total == 0) slides.clear();
         _wantSlide(page);
         break;
@@ -1025,6 +1068,16 @@ class LiveViewerLink extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  /// اگر استاد اسلاید را حذف/عوض کرده باشد، اسلایدهای ذخیره‌شدهٔ قدیمی پاک می‌شوند.
+  void _syncDeck(Map<String, dynamic> j) {
+    final v = (j['v'] as num?)?.toInt() ?? 0;
+    if (v == _deckV) return;
+    _deckV = v;
+    slides.clear();
+    _chunks.clear();
+    _asked.clear();
+  }
+
   void _wantSlide(int i) {
     if (i < 0 || slides.containsKey(i) || _asked.contains(i)) return;
     _asked.add(i);
@@ -1037,6 +1090,7 @@ class LiveViewerLink extends ChangeNotifier {
     final i = (j['i'] as num?)?.toInt() ?? -1;
     final k = (j['k'] as num?)?.toInt() ?? -1;
     final n = (j['K'] as num?)?.toInt() ?? 0;
+    if (((j['v'] as num?)?.toInt() ?? 0) != _deckV) return;
     if (i < 0 || k < 0 || n <= 0 || k >= n || slides.containsKey(i)) return;
     final list = _chunks.putIfAbsent(i, () => List<String?>.filled(n, null));
     if (list.length != n) return;
