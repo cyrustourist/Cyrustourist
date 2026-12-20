@@ -263,7 +263,7 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
     }
     if (lan == null && _tvs.length == 1) lan = _tvs.first;
     if (lan != null) {
-      await _connect(lan);
+      await _connect(lan, tryMira: false);
       return;
     }
     // اندروید به برنامه‌های عادی اجازهٔ وصل کردن Miracast را نمی‌دهد (مجوز سیستمی CONFIGURE_WIFI_DISPLAY)،
@@ -401,8 +401,41 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
   }
 
   /// یک کلیک: شروع بازتاب (پنجرهٔ مجوز اندروید) ← باز کردن صفحه روی تلویزیون ← منتظر ماندن تا تصویر برسد.
-  Future<void> _connect(FoundTv tv) async {
+  /// تلویزیونی که روی LAN پیدا شده را، اگر Miracast هم دارد، به همان نام در فهرست Wi‑Fi Direct تبدیل می‌کند.
+  /// Miracast تصویر را سخت‌افزاری (H.264) و با صدای هم‌زمان می‌فرستد؛ راه مرورگر (MJPEG) کندتر است و صدایش عقب می‌افتد.
+  Future<WfdPeer?> _pickWfdPeer(FoundTv tv) async {
+    if (OfflineMeshService.instance.running) return null; // مش بازی از Wi‑Fi Direct استفاده می‌کند
+    if (_wfd.isEmpty) {
+      if (mounted) setState(() => _status = _fa ? 'در حال جستجوی میرکست…' : 'Looking for Miracast…');
+      if ((await WfdMiracastService.prepare()).isNotEmpty) return null;
+      final peers = await WfdMiracastService.scan(ms: 5000);
+      for (final p in peers) {
+        _wfd[p.name] = p;
+      }
+    }
+    if (_wfd.isEmpty) return null;
+    String norm(String x) => x.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final n = norm(tv.name);
+    for (final p in _wfd.values) {
+      final q = norm(p.name);
+      if (q.isNotEmpty && n.isNotEmpty && (q.contains(n) || n.contains(q))) return p;
+    }
+    return _wfd.length == 1 ? _wfd.values.first : null;
+  }
+
+  Future<void> _connect(FoundTv tv, {bool tryMira = true}) async {
     if (_connecting) return;
+    if (tryMira) {
+      setState(() => _connecting = true); // جلوی دوبار زدن در حین جستجوی میرکست
+      final mp = await _pickWfdPeer(tv);
+      if (!mounted) return;
+      setState(() => _connecting = false);
+      if (mp != null) {
+        await _connectMira(FoundTv(name: mp.name, kind: 'miracast'));
+        return;
+      }
+      setState(() => _status = '');
+    }
     setState(() {
       _connecting = true;
       _error = '';
