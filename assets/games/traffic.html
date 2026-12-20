@@ -222,13 +222,13 @@ void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=mat3(uM)*aN;vC=aC;gl_Position=uVP*
 `precision mediump float;uniform vec3 uSun,uSunC,uAmb,uGnd,uFog,uCam,uPaint,uPaint2,uHL,uHD;uniform vec4 uFin;uniform float uFogN,uFogF,uNight,uAlpha,uHLon,uFlat,uWet;varying vec3 vN,vW;varying vec4 vC;varying float vD;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 void main(){vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;float m=vC.a*10.;vec3 c=vC.rgb,v=normalize(uCam-vW),em=vec3(0.);float sp=0.,rf=0.;
-if(m>1.5&&m<2.5){float fr0=pow(1.-max(dot(n,v),0.),2.);vec3 pc=mix(uPaint,uPaint2,clamp(fr0*uFin.z*1.05,0.,1.));c*=pc;sp=uFin.x;rf=uFin.y;if(uFin.w>0.){float fl=h(floor(vW.xz*60.)+floor(vW.y*60.));c*=1.+(fl-.5)*uFin.w*.8;sp+=fl*uFin.w*.9;}}else if(m>.5&&m<1.5){sp=.9;rf=.7;}else if(m>2.5&&m<3.5){em=c*1.2;c*=.15;}
+if(m>1.5&&m<2.5){float fr0=pow(1.-max(dot(n,v),0.),2.);vec3 pc=mix(uPaint,uPaint2,clamp(fr0*uFin.z*1.05,0.,1.));c*=pc;sp=uFin.x;rf=uFin.y;if(uFin.w>0.){float fl=h(floor(vW.xz*60.)+floor(vW.y*60.));c*=1.+(fl-.5)*uFin.w*.8;sp+=fl*uFin.w*.9;}}else if(m>.5&&m<1.5){sp=.9;rf=.7;}else if(m>2.5&&m<3.5){em=c*(1.3+uNight*1.7);c*=.15;}
 else if(m>3.5&&m<4.5){if(abs(n.y)<.5){vec2 g=vec2(abs(n.x)>abs(n.z)?vW.z:vW.x,vW.y);vec2 q=g/vec2(2.9,3.3),f=fract(q),id=floor(q);if(f.x>.2&&f.x<.8&&f.y>.22&&f.y<.74&&vW.y>2.){float lit=step(.45,h(id+floor(vW.x*.07+vW.z*.07)))*uNight;c=mix(vec3(.09,.12,.17),vec3(.5,.42,.25),lit);em=lit*vec3(1.,.8,.45)*.85;sp=.7;rf=.45;}}}
 else if(m>4.5&&m<5.5){c*=.94+.12*h(floor(vW.xz*14.));sp=uWet*.8;rf=uWet*.55;}
 else if(m>5.5&&m<6.5){c*=.9+.2*h(floor(vW.xz*3.));}
 float d=max(dot(n,uSun),0.);vec3 amb=mix(uGnd,uAmb,n.y*.5+.5),col=c*(amb+uSunC*d);
 if(uFlat>.5)col=c*(.5+.5*max(dot(n,normalize(vec3(.3,.8,.4))),0.))+em;
-else{vec3 r=reflect(-v,n);float fr=pow(1.-max(dot(n,v),0.),3.);vec3 env=mix(uGnd*1.3,uAmb*1.5+vec3(.12),clamp(r.y*.8+.35,0.,1.));col+=env*rf*(.3+.7*fr)+uSunC*sp*pow(max(dot(r,uSun),0.),40.);col+=em;
+else{vec3 r=reflect(-v,n);float fr=pow(1.-max(dot(n,v),0.),3.);if(rf>0.&&m<2.5){float ry=r.y,sd=max(dot(r,uSun),0.);vec3 hz=uAmb*1.25+vec3(.1),sky=mix(uAmb*1.2+vec3(.1),uAmb*1.6+vec3(.16),clamp(ry*1.4,0.,1.));vec3 env=ry>0.?mix(hz,sky,smoothstep(0.,.5,ry)):mix(hz*.55,uGnd*.9,smoothstep(0.,-.25,ry));float az=atan(r.z,r.x);float bands=smoothstep(.55,.95,sin(az*2.+ry*3.))*smoothstep(0.,.15,ry)*smoothstep(.75,.25,ry)*(1.-uNight*.7);env+=bands*.3*(.4+fr)+pow(sd,8.)*uSunC*.15;col+=env*rf*(.2+.7*fr)+uSunC*sp*(pow(sd,40.)+.5*pow(sd,200.));}else{vec3 env=mix(uGnd*1.3,uAmb*1.5+vec3(.12),clamp(r.y*.8+.35,0.,1.));col+=env*rf*(.3+.7*fr)+uSunC*sp*pow(max(dot(r,uSun),0.),40.);}col+=em;
 if(uHLon>0.){vec3 t=vW-uHL;float dd=length(t);float co=smoothstep(.82,.97,dot(t/dd,uHD))*(1.-clamp(dd/75.,0.,1.));col+=vec3(1.,.93,.75)*co*uHLon*(c.r+c.g+c.b+.12)*.8;}}
 float f=clamp((vD-uFogN)/(uFogF-uFogN),0.,1.);col=mix(col,uFog,f);gl_FragColor=vec4(col,uAlpha);}`,['aP','aN','aC']);
 uf(P1,'uM uVP uSun uSunC uAmb uGnd uFog uCam uPaint uPaint2 uFin uHL uHD uFogN uFogF uNight uAlpha uHLon uFlat uWet');
