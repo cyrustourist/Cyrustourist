@@ -100,7 +100,10 @@ class LiveCallService extends ChangeNotifier {
     stage = 'idle';
     await _stopNearby();
     final mesh = OfflineMeshService.instance;
-    if (mesh.running) await mesh.stop();
+    if (mesh.running) {
+      _resumeMesh = true;
+      await mesh.stop();
+    }
     await _ident();
     if (!await mesh.askPermissions()) {
       error = 'perm';
@@ -140,7 +143,10 @@ class LiveCallService extends ChangeNotifier {
   }
 
   Future<bool> startWaiting() async {
-    if (!await _prepare()) return false;
+    if (!await _prepare()) {
+      await _resumeMeshIfNeeded();
+      return false;
+    }
     _mode = 'wait';
     try {
       final ok = await Nearby().startAdvertising(
@@ -162,7 +168,10 @@ class LiveCallService extends ChangeNotifier {
   }
 
   Future<bool> startSearch() async {
-    if (!await _prepare()) return false;
+    if (!await _prepare()) {
+      await _resumeMeshIfNeeded();
+      return false;
+    }
     _mode = 'search';
     try {
       final ok = await Nearby().startDiscovery(
@@ -347,6 +356,7 @@ class LiveCallService extends ChangeNotifier {
     stage = 'idle';
     error = code;
     notifyListeners();
+    unawaited(_resumeMeshIfNeeded());
   }
 
   void _onInit(String id, ConnectionInfo info) {
