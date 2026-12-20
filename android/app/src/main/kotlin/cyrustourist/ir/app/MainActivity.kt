@@ -1055,6 +1055,11 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        // با خروج از برنامه (دکمهٔ برگشت)، بازتاب و Wi‑Fi Direct خاموش شود؛ چرخش صفحه (isFinishing=false) را قطع نمی‌کند
+        if (isFinishing) {
+            try { MirrorService.stop(applicationContext) } catch (_: Throwable) {}
+            WfdState.set("idle", "")
+        }
         netLocks(false)
         stopCompass()
         try {
