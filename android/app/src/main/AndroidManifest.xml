@@ -125,6 +125,7 @@
         <service
             android:name=".MirrorService"
             android:exported="false"
+            android:stopWithTask="true"
             android:foregroundServiceType="mediaProjection" />
 
         <!-- Flutter embedding -->
