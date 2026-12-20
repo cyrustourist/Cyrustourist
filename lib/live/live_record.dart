@@ -70,6 +70,28 @@ class LiveSavePref {
   }
 }
 
+/// جابه‌جایی صدا در فیلم ذخیره‌شده (میلی‌ثانیه): مثبت = صدا زودتر. وقتی صدا از تصویر دیرتر شنیده می‌شود افزایشش دهید.
+class LiveAudioShiftPref {
+  static const String key = 'live_audio_shift_ms';
+  static const int defaultMs = 250;
+
+  static Future<int> load() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      return (p.getInt(key) ?? defaultMs).clamp(-1000, 1500).toInt();
+    } catch (_) {
+      return defaultMs;
+    }
+  }
+
+  static Future<void> save(int v) async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setInt(key, v);
+    } catch (_) {}
+  }
+}
+
 class LiveSaveResult {
   const LiveSaveResult({required this.ok, this.sizeBytes = 0, this.stage = '', this.detail = '', this.note = ''});
   final bool ok;
@@ -90,7 +112,8 @@ class LiveSaver {
       final st = DateTime.now();
       String two(int v) => v.toString().padLeft(2, '0');
       final fname = '${name}_${st.year}${two(st.month)}${two(st.day)}_${two(st.hour)}${two(st.minute)}${two(st.second)}.mp4';
-      final r = await _save.invokeMethod<Map>('saveDirect', {'input': input, 'name': fname});
+      final shift = await LiveAudioShiftPref.load();
+      final r = await _save.invokeMethod<Map>('saveDirect', {'input': input, 'name': fname, 'audioShiftMs': shift});
       if (r == null || r['ok'] != true) {
         return LiveSaveResult(ok: false, stage: 'save', detail: '${r?['err'] ?? 'unknown'}');
       }
@@ -101,8 +124,8 @@ class LiveSaver {
       var note = '';
       if (r['hasAudio'] != true) {
         note = 'در این ضبط صدایی ثبت نشده بود.';
-      } else if (drift.abs() > 500 || off.abs() > 500) {
-        note = 'اختلاف زمان صدا و تصویر: شروع ${off}ms، طول ${drift}ms';
+      } else if (drift.abs() > 100 || off.abs() > 100) {
+        note = 'اختلاف زمان صدا و تصویر در ضبط خام: شروع ${off}ms، طول ${drift}ms (جابه‌جایی صدا: ${shift}ms)';
       }
       return LiveSaveResult(ok: true, sizeBytes: size, note: note);
     } on PlatformException catch (e) {
