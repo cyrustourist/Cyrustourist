@@ -48,13 +48,14 @@ class LiveClassSave(private val ctx: Context) {
                 "saveDirect" -> {
                     val input = call.argument<String>("input")
                     val name = call.argument<String>("name") ?: ("class_" + System.currentTimeMillis() + ".mp4")
+                    val shiftMs = (call.argument<Number>("audioShiftMs") ?: 0).toLong()
                     if (input == null || !File(input).exists()) {
                         result.success(mapOf("ok" to false, "err" to "args"))
                         return@setMethodCallHandler
                     }
                     Thread {
                         val r: Map<String, Any?> = try {
-                            saveDirect(File(input), name)
+                            saveDirect(File(input), name, shiftMs)
                         } catch (e: Throwable) {
                             mapOf("ok" to false, "err" to (e.message ?: e.javaClass.simpleName))
                         }
@@ -166,7 +167,7 @@ class LiveClassSave(private val ctx: Context) {
      * همترازی: زمان صفر = اولین فریم تصویر؛ صدای قبل از آن حذف می‌شود و صدای بعد از پایان تصویر بریده می‌شود
      * تا صدا نه جلوتر از تصویر باشد نه عقب‌تر.
      */
-    private fun saveDirect(src: File, name: String): Map<String, Any?> {
+    private fun saveDirect(src: File, name: String, shiftMs: Long = 0L): Map<String, Any?> {
         if (Build.VERSION.SDK_INT >= 29) {
             val resolver = ctx.contentResolver
             val values = ContentValues().apply {
@@ -181,7 +182,7 @@ class LiveClassSave(private val ctx: Context) {
             try {
                 pfd = resolver.openFileDescriptor(uri, "rw") ?: throw IllegalStateException("gallery_fd")
                 val mx = MediaMuxer(pfd.fileDescriptor, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-                val st = remuxSynced(src, mx).toMutableMap()
+                val st = remuxSynced(src, mx, shiftMs).toMutableMap()
                 val size = try { pfd.statSize } catch (_: Throwable) { 0L }
                 pfd.close()
                 pfd = null
@@ -203,7 +204,7 @@ class LiveClassSave(private val ctx: Context) {
         val f = File(dir, name)
         try {
             val mx = MediaMuxer(f.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-            val st = remuxSynced(src, mx).toMutableMap()
+            val st = remuxSynced(src, mx, shiftMs).toMutableMap()
             st["size"] = f.length()
             MediaScannerConnection.scanFile(ctx, arrayOf(f.absolutePath), arrayOf("video/mp4"), null)
             return st
@@ -214,7 +215,9 @@ class LiveClassSave(private val ctx: Context) {
     }
 
     /** بسته‌بندی دوبارهٔ بدون انکود با همترازی صدا و تصویر؛ muxer را خودش می‌بندد. */
-    private fun remuxSynced(src: File, mx: MediaMuxer): Map<String, Any?> {
+    private fun remuxSynced(src: File, mx: MediaMuxer, shiftMs: Long = 0L): Map<String, Any?> {
+        // shiftMs > 0: صدا زودتر پخش شود (وقتی صدا دیرتر از تصویر شنیده می‌شود)؛ shiftMs < 0: صدا دیرتر
+        val shiftUs = shiftMs * 1000L
         val ex = MediaExtractor()
         var started = false
         try {
@@ -272,7 +275,7 @@ class LiveClassSave(private val ctx: Context) {
             }
             val buf = ByteBuffer.allocate(cap)
             val info = MediaCodec.BufferInfo()
-            val audioTail = vEnd + 150_000L // صدا بیشتر از ۰٫۱۵ ثانیه بعد از آخرین تصویر نمی‌ماند
+            val audioTailUs = (vEnd - v0) + 150_000L // صدا بیشتر از ۰٫۱۵ ثانیه بعد از آخرین تصویر نمی‌ماند
             var lastV = -1L
             var lastA = -1L
             var vCount = 0
@@ -285,9 +288,10 @@ class LiveClassSave(private val ctx: Context) {
                 val size = ex.readSampleData(buf, 0)
                 if (size < 0) break
                 val isV = track == vIdx
-                val keep = isV || (af != null && track == aIdx && t >= v0 && t <= audioTail)
+                val ap = t - v0 - shiftUs // زمان صدا بعد از جابه‌جایی
+                val keep = isV || (af != null && track == aIdx && ap >= 0 && ap <= audioTailUs)
                 if (keep) {
-                    var pts = t - v0
+                    var pts = if (isV) t - v0 else ap
                     if (isV) { if (pts <= lastV) pts = lastV + 1; lastV = pts } else { if (pts <= lastA) pts = lastA + 1; lastA = pts }
                     info.set(0, size, pts, if ((ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) MediaCodec.BUFFER_FLAG_SYNC_FRAME else 0)
                     mx.writeSampleData(if (isV) vOut else aOut, buf, info)
@@ -306,6 +310,7 @@ class LiveClassSave(private val ctx: Context) {
                 "audio" to aCount,
                 "hasAudio" to (af != null),
                 "offsetMs" to (if (a0 >= 0) (a0 - v0) / 1000 else 0L),
+                "shiftMs" to shiftMs,
                 "videoMs" to vDur,
                 "audioMs" to aDur,
                 "driftMs" to (if (a0 >= 0) aDur - vDur else 0L)
