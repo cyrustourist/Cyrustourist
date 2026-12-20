@@ -29,6 +29,12 @@ class WfdMiracastService {
     } catch (e) {
       debugPrint('WfdMiracast perm: $e');
     }
+    // مجوز ضبط صدا برای فرستادن صدای بازی/فیلم هم‌زمان با تصویر؛ ندادنش فقط صدا را حذف می‌کند، نه اتصال را
+    try {
+      await Permission.microphone.request();
+    } catch (e) {
+      debugPrint('WfdMiracast mic: $e');
+    }
     try {
       final off = await RadiosService.ensureOn();
       if (off.contains('wifi')) return 'wifi';
