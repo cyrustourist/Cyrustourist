@@ -16,7 +16,12 @@ const Color _red = Color(0xffc62f35);
 /// تماس صوتی زنده آفلاین (آزمایشی): یک گوشی «دیده می‌شود»، گوشی دیگر او را پیدا و تماس می‌گیرد.
 /// بعد از تأیید کد در هر دو گوشی، تماس شروع می‌شود. کیفیت اتصال (RTT، افت بسته، لرزش) نمایش داده می‌شود.
 class LiveCallPage extends StatefulWidget {
-  const LiveCallPage({super.key});
+  /// [callUid]/[callName]: تماس یک‌لمسی با یک نفر از شبکهٔ مش. [invite]: پذیرفتن دعوت تماس ورودی.
+  const LiveCallPage({super.key, this.callUid, this.callName, this.invite});
+
+  final String? callUid;
+  final String? callName;
+  final Map<String, dynamic>? invite;
 
   @override
   State<LiveCallPage> createState() => _LiveCallPageState();
@@ -34,7 +39,28 @@ class _LiveCallPageState extends State<LiveCallPage> {
   void initState() {
     super.initState();
     _svc.addListener(_onChange);
-    _svc.reset();
+    _init();
+  }
+
+  bool _popped = false;
+
+  Future<void> _init() async {
+    await _svc.reset();
+    final uid = widget.callUid;
+    final inv = widget.invite;
+    if (uid == null && inv == null) return;
+    final ok = uid != null ? await _svc.callPeer(uid, widget.callName ?? '') : await _svc.answerInvite(inv!);
+    if (!ok && mounted) _autoFail();
+  }
+
+  void _autoFail() {
+    if (_popped) return;
+    _popped = true;
+    final msg = _errText();
+    if (msg.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 5), content: Text(msg)));
+    }
+    Navigator.of(context).maybePop();
   }
 
   @override
@@ -47,6 +73,7 @@ class _LiveCallPageState extends State<LiveCallPage> {
   void _onChange() {
     if (!mounted) return;
     setState(() {});
+    if (_svc.autoMode && _svc.stage == 'idle' && _svc.error.isNotEmpty) _autoFail();
     final p = _svc.pending;
     if (p != null && !_dlg) _confirm(p);
   }
@@ -108,6 +135,10 @@ class _LiveCallPageState extends State<LiveCallPage> {
         return _t('مجوز میکروفون لازم است', 'Microphone permission is required');
       case 'start':
         return _t('شروع نشد. بلوتوث، وای‌فای و GPS را روشن کنید و دوباره تلاش کنید (اینترنت لازم نیست)', 'Could not start. Turn on Bluetooth, Wi‑Fi and location, then try again (no internet needed)');
+      case 'declined':
+        return _t('تماس رد شد', 'Call declined');
+      case 'noanswer':
+        return _t('پاسخی نیامد. مطمئن شوید شبکهٔ آفلاین طرف مقابل روشن است', 'No answer. Make sure the other phone has the offline network on');
       case 'rejected':
         return _t('اتصال انجام نشد (رد شد یا کدها یکی نبود)', 'Connection was declined');
       case 'failed':
@@ -180,7 +211,9 @@ class _LiveCallPageState extends State<LiveCallPage> {
         return _center(
           icon: Icons.sync_rounded,
           title: _t('در حال اتصال…', 'Connecting…'),
-          text: _t('کد تأیید را در هر دو گوشی قبول کنید.', 'Accept the confirmation code on both phones.'),
+          text: _svc.autoMode
+              ? _t('در حال برقراری تماس با «${_svc.peerName}»؛ نیازی به کار دیگری نیست.', 'Calling “${_svc.peerName}”; nothing else to do.')
+              : _t('کد تأیید را در هر دو گوشی قبول کنید.', 'Accept the confirmation code on both phones.'),
           spinner: true,
           action: _outlined(_t('لغو', 'Cancel'), _svc.reset),
         );
