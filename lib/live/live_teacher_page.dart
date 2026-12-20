@@ -42,6 +42,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
   bool _cfgLoaded = false;
   int _tierId = 2;
   bool _record = true;
+  int _audioShift = LiveAudioShiftPref.defaultMs;
   bool _starting = false;
   String _err = '';
   LiveTeacherHub? _hub;
@@ -57,6 +58,9 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
     _title.text = widget.groupName;
     LiveSavePref.load().then((v) {
       if (mounted) setState(() => _record = v);
+    });
+    LiveAudioShiftPref.load().then((v) {
+      if (mounted) setState(() => _audioShift = v);
     });
     _loadCfg();
   }
@@ -400,6 +404,19 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
             title: const Text('ذخیرهٔ فیلم کلاس در گوشی من'),
             subtitle: Text(tier.video ? (_record ? 'روشن: با دکمهٔ پایان، فیلم با همان کیفیتِ کلاس (${tier.w}×${tier.h}) و بدون فشرده‌سازی در گالری، پوشهٔ Movies/Cyrustourist ذخیره می‌شود. روی سرور ذخیره نمی‌شود.' : 'خاموش: فیلمی روی گوشی ذخیره نمی‌شود.') : 'در حالت «فقط صدا و اسلاید» فیلمی وجود ندارد.'),
           ),
+          if (tier.video && _record) ...[
+            Text('تنظیم هم‌زمانی صدا در فیلم ذخیره‌شده: $_audioShift میلی‌ثانیه', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            Slider(
+              value: _audioShift.toDouble(),
+              min: -500,
+              max: 1000,
+              divisions: 30,
+              label: '$_audioShift',
+              onChanged: (v) => setState(() => _audioShift = v.round()),
+              onChangeEnd: (v) => LiveAudioShiftPref.save(v.round()),
+            ),
+            const Text('اگر در فیلم، صدا دیرتر از تصویر شنیده می‌شود عدد را بیشتر کنید؛ اگر زودتر است کمتر کنید. بعد از هر کلاس آزمایشی دوباره بسنجید.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+          ],
           if (_err.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err, style: const TextStyle(color: Colors.red))),
           const SizedBox(height: 16),
           FilledButton.icon(
