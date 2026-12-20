@@ -7,6 +7,7 @@ import 'tools/connection_status_screen.dart';
 import 'tools/compass_screen.dart';
 import 'tools/file_compressor_screen.dart';
 import 'tools/flashlight_screen.dart';
+import 'tools/timer_screen.dart';
 import 'tools/emergency_screen.dart';
 import 'tools/unit_converter_screen.dart';
 import 'tools/trip_calculator_screen.dart';
@@ -507,6 +508,15 @@ class CyrusSmartToolbox extends StatelessWidget {
         ),
         iconColor: const Color(0xff9be15d),
       ),
+      CyrusToolItem(
+        id: 'timer',
+        icon: Icons.timer_rounded,
+        title: _tr('تایمر و کرنومتر'),
+        subtitle: _tr(
+          'تایمر معکوس، کرنومتر و چند تایمر همزمان با هشدار آفلاین',
+        ),
+        iconColor: const Color(0xffffa94d),
+      ),
     ];
   }
 
@@ -718,6 +728,14 @@ class CyrusSmartToolbox extends StatelessWidget {
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => FileCompressorScreen(languageCode: languageCode),
+          ),
+        );
+        return;
+
+      case 'timer':
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => TimerScreen(languageCode: languageCode),
           ),
         );
         return;
@@ -1180,6 +1198,30 @@ class CyrusSmartToolbox extends StatelessWidget {
         'es': 'Brújula',
         'zh': '指南针',
         'it': 'Bussola',
+      },
+      'تایمر و کرنومتر': {
+        'fa': 'تایمر و کرنومتر',
+        'en': 'Timer & Stopwatch',
+        'ar': 'المؤقت والكرونومتر',
+        'tr': 'Zamanlayıcı ve Kronometre',
+        'ru': 'Таймер и секундомер',
+        'fr': 'Minuteur et chronomètre',
+        'de': 'Timer und Stoppuhr',
+        'es': 'Temporizador y cronómetro',
+        'zh': '计时器与秒表',
+        'it': 'Timer e cronometro',
+      },
+      'تایمر معکوس، کرنومتر و چند تایمر همزمان با هشدار آفلاین': {
+        'fa': 'تایمر معکوس، کرنومتر و چند تایمر همزمان با هشدار آفلاین',
+        'en': 'Countdown, stopwatch and multiple timers with offline alarms',
+        'ar': 'مؤقت تنازلي وكرونومتر وعدة مؤقتات مع تنبيه بدون إنترنت',
+        'tr': 'Geri sayım, kronometre ve çoklu zamanlayıcı, çevrimdışı alarm',
+        'ru': 'Таймер, секундомер и несколько таймеров с офлайн-сигналом',
+        'fr': 'Minuteur, chronomètre et plusieurs minuteurs, alarme hors ligne',
+        'de': 'Countdown, Stoppuhr und mehrere Timer mit Offline-Alarm',
+        'es': 'Cuenta atrás, cronómetro y varios temporizadores sin conexión',
+        'zh': '倒计时、秒表和多个计时器，离线提醒',
+        'it': 'Conto alla rovescia, cronometro e più timer con allarme offline',
       },
       'فشرده‌ساز فایل': {
         'fa': 'فشرده‌ساز فایل',
