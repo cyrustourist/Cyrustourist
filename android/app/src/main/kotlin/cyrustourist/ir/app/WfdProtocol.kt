@@ -20,6 +20,7 @@ import java.net.SocketTimeoutException
 
 internal object WfdFmt {
     const val VID_PID = 0x1011
+    const val AUD_PID = 0x1100
     const val PMT_PID = 0x100
 }
 
@@ -35,12 +36,13 @@ internal fun mpegCrc(b: ByteArray, off: Int, len: Int): Int {
     return crc
 }
 
-internal class TsMuxer {
+internal class TsMuxer(private val audio: Boolean = false) {
     private var ccPat = 0
     private var ccPmt = 0
     private var ccVid = 0
+    private var ccAud = 0
 
-    /** PAT و PMT (دو بستهٔ TS). */
+    /** PAT و PMT (دو بستهٔ TS). با [audio] یک جریان صدای AAC (ADTS، نوع 0x0F) هم در PMT اعلام می‌شود. */
     fun psi(): ByteArray {
         val out = ByteArrayOutputStream()
         // PAT
@@ -52,8 +54,15 @@ internal class TsMuxer {
         putCrc(pat)
         out.write(section(0, pat, ccPat))
         ccPat = (ccPat + 1) and 0x0F
-        // PMT: یک جریان تصویر H.264 (نوع 0x1B)
-        val pmt = byteArrayOf(
+        // PMT: تصویر H.264 (نوع 0x1B) و در صورت نیاز صدای AAC (نوع 0x0F)
+        val pmt = if (audio) byteArrayOf(
+            0x02, 0xB0.toByte(), 0x17, 0x00, 0x01, 0xC1.toByte(), 0x00, 0x00,
+            (0xE0 or (WfdFmt.VID_PID shr 8)).toByte(), (WfdFmt.VID_PID and 0xFF).toByte(),
+            0xF0.toByte(), 0x00,
+            0x1B, (0xE0 or (WfdFmt.VID_PID shr 8)).toByte(), (WfdFmt.VID_PID and 0xFF).toByte(), 0xF0.toByte(), 0x00,
+            0x0F, (0xE0 or (WfdFmt.AUD_PID shr 8)).toByte(), (WfdFmt.AUD_PID and 0xFF).toByte(), 0xF0.toByte(), 0x00,
+            0, 0, 0, 0
+        ) else byteArrayOf(
             0x02, 0xB0.toByte(), 0x12, 0x00, 0x01, 0xC1.toByte(), 0x00, 0x00,
             (0xE0 or (WfdFmt.VID_PID shr 8)).toByte(), (WfdFmt.VID_PID and 0xFF).toByte(),
             0xF0.toByte(), 0x00,
@@ -109,28 +118,49 @@ internal class TsMuxer {
         ptsBytes(0x20, pts90, pes, 9)
         System.arraycopy(aud, 0, pes, 14, aud.size)
         System.arraycopy(es, 0, pes, 14 + aud.size, es.size)
+        return packetize(WfdFmt.VID_PID, pes, true, pcr90, key)
+    }
 
+    /** یک یا چند فریم AAC با سرآیند ADTS را به بسته‌های TS تبدیل می‌کند. */
+    fun audio(pts90: Long, adts: ByteArray): ByteArray {
+        val len = 3 + 5 + adts.size // پس از فیلد طول: پرچم‌ها(۲) + طول سرآیند(۱) + PTS(۵) + داده
+        val pes = ByteArray(6 + len)
+        pes[0] = 0; pes[1] = 0; pes[2] = 1; pes[3] = 0xC0.toByte()
+        pes[4] = (len shr 8).toByte()
+        pes[5] = (len and 0xFF).toByte()
+        pes[6] = 0x84.toByte()
+        pes[7] = 0x80.toByte()
+        pes[8] = 5
+        ptsBytes(0x20, pts90, pes, 9)
+        System.arraycopy(adts, 0, pes, 14, adts.size)
+        return packetize(WfdFmt.AUD_PID, pes, false, 0L, false)
+    }
+
+    private fun packetize(pid: Int, pes: ByteArray, withPcr: Boolean, pcr90: Long, key: Boolean): ByteArray {
+        val isVid = pid == WfdFmt.VID_PID
         val out = ByteArrayOutputStream(pes.size + pes.size / 40 + 400)
         var pos = 0
         var first = true
         while (pos < pes.size) {
             val pkt = ByteArray(188) { 0xFF.toByte() }
             val remaining = pes.size - pos
+            val pcrHere = first && withPcr
             pkt[0] = 0x47
-            pkt[1] = ((if (first) 0x40 else 0) or (WfdFmt.VID_PID shr 8)).toByte()
-            pkt[2] = (WfdFmt.VID_PID and 0xFF).toByte()
-            var afTotal = if (first) 8 else 0
+            pkt[1] = ((if (first) 0x40 else 0) or (pid shr 8)).toByte()
+            pkt[2] = (pid and 0xFF).toByte()
+            var afTotal = if (pcrHere) 8 else 0
             val payloadLen = minOf(remaining, 184 - afTotal)
             val stuff = 184 - afTotal - payloadLen
             if (afTotal == 0 && stuff > 0) afTotal = stuff
             else if (afTotal > 0) afTotal += stuff
-            pkt[3] = ((if (afTotal > 0) 0x30 else 0x10) or ccVid).toByte()
-            ccVid = (ccVid + 1) and 0x0F
+            val cc = if (isVid) ccVid else ccAud
+            pkt[3] = ((if (afTotal > 0) 0x30 else 0x10) or cc).toByte()
+            if (isVid) ccVid = (ccVid + 1) and 0x0F else ccAud = (ccAud + 1) and 0x0F
             if (afTotal > 0) {
                 pkt[4] = (afTotal - 1).toByte()
                 if (afTotal > 1) {
-                    pkt[5] = (if (first) (0x10 or (if (key) 0x40 else 0)) else 0).toByte()
-                    if (first) {
+                    pkt[5] = (if (pcrHere) (0x10 or (if (key) 0x40 else 0)) else 0).toByte()
+                    if (pcrHere) {
                         pkt[6] = ((pcr90 shr 25) and 0xFF).toInt().toByte()
                         pkt[7] = ((pcr90 shr 17) and 0xFF).toInt().toByte()
                         pkt[8] = ((pcr90 shr 9) and 0xFF).toInt().toByte()
@@ -152,6 +182,13 @@ internal class TsMuxer {
 internal class RtpSender(private val sock: DatagramSocket, private val addr: InetAddress, private val port: Int) {
     private var seq = (System.nanoTime() and 0x7FFF).toInt()
     private val ssrc = 0x43595255 // «CYRU»
+
+    init {
+        // بافر بزرگ‌تر: فریم‌های کلیدی (۶۰ تا ۱۰۰ کیلوبایت) یک‌جا می‌روند و نباید در سوکت گم شوند
+        try { sock.sendBufferSize = 1 shl 20 } catch (_: Throwable) {}
+        // برچسب «تصویر زنده» (WMM/AC_VI) تا وای‌فای بسته‌ها را جلو بیندازد
+        try { sock.trafficClass = 0xA0 } catch (_: Throwable) {}
+    }
 
     /** بسته‌های TS (مضرب ۱۸۸ بایت) را هفت‌تا هفت‌تا داخل RTP می‌فرستد. */
     fun send(ts: ByteArray, ts90: Long) {
@@ -183,8 +220,18 @@ internal class RtpSender(private val sock: DatagramSocket, private val addr: Ine
     }
 }
 
-/** نتیجهٔ مذاکره: اندازهٔ تصویر و نرخ فریمی که باید رمزگذار تولید کند. */
-internal class WfdPlan(val width: Int, val height: Int, val fps: Int)
+/**
+ * نتیجهٔ مذاکره: اندازهٔ تصویر، نرخ فریم، بیت‌ریت، بیت CEA/سطح H.264 که در M4 اعلام می‌شود، و اینکه صدای AAC برقرار است یا نه.
+ */
+internal class WfdPlan(
+    val width: Int,
+    val height: Int,
+    val fps: Int,
+    val ceaHex: String,
+    val levelHex: String,
+    val bitrate: Int,
+    val aac: Boolean
+)
 
 /**
  * RTSP سمت فرستنده روی یک اتصال TCP که تلویزیون (یا ما) برقرار کرده.
@@ -207,7 +254,7 @@ internal class WfdRtsp(
     private var m2ok = false
     private var m3sent = false
     private var sinkRtp = 19000
-    private var plan = WfdPlan(640, 480, 30)
+    private var plan = WfdPlan(640, 480, 60, "00000001", "01", 2_000_000, false)
     private val session = "6b8b4567"
     @Volatile private var ended = false
 
@@ -370,34 +417,49 @@ internal class WfdRtsp(
         }
     }
 
-    /** قابلیت‌های تلویزیون را می‌خواند و اندازهٔ تصویر را از میان فرمت‌های رایج انتخاب می‌کند. */
+    /**
+     * قابلیت‌های تلویزیون را می‌خواند و بهترین حالت را انتخاب می‌کند: اولویت با روانی (۶۰ فریم) است.
+     * بیت‌های جدول CEA: 0x01 640x480p60، 0x02 720x480p60، 0x20 720p30، 0x40 720p60، 0x80 1080p30، 0x100 1080p60.
+     * سطح H.264 (بیت‌ها): 0x01=3.1، 0x02=3.2، 0x04=4.0، 0x08=4.1، 0x10=4.2.
+     */
     private fun parseM3(body: String) {
         var cea = 0L
+        var lvl = 0
+        var aac = false
         for (raw in body.split('\n')) {
             val l = raw.trim()
             if (l.startsWith("wfd_video_formats:")) {
                 val t = l.substringAfter(':').trim().split(Regex("[ ,]+"))
-                if (t.size > 4) cea = t[4].toLongOrNull(16) ?: 0L
+                if (t.size > 4) {
+                    lvl = t[3].toIntOrNull(16) ?: 0
+                    cea = t[4].toLongOrNull(16) ?: 0L
+                }
             } else if (l.startsWith("wfd_client_rtp_ports:")) {
                 val t = l.substringAfter(':').trim().split(' ')
                 if (t.size > 1) sinkRtp = t[1].toIntOrNull() ?: sinkRtp
+            } else if (l.startsWith("wfd_audio_codecs:")) {
+                // مثل: AAC 00000001 00, LPCM 00000003 00 — بیت ۰ در AAC یعنی ۴۸ کیلوهرتز استریو
+                val m = Regex("AAC\\s+([0-9a-fA-F]{8})").find(l)
+                val mask = m?.groupValues?.get(1)?.toLongOrNull(16) ?: 0L
+                aac = (mask and 1L) != 0L
             }
         }
+        val lvlMax = if (lvl <= 0) 0x01 else Integer.highestOneBit(lvl)
+        fun has(b: Long) = (cea and b) != 0L
         plan = when {
-            (cea and 0x20L) != 0L -> WfdPlan(1280, 720, 30) // 720p30
-            (cea and 0x02L) != 0L -> WfdPlan(720, 480, 30) // 480p60 (۳۰ فریم)
-            else -> WfdPlan(640, 480, 30) // 640x480p60 (همیشه پشتیبانی می‌شود)
+            has(0x40L) && lvlMax >= 0x02 -> WfdPlan(1280, 720, 60, "00000040", "02", 6_000_000, aac)
+            has(0x80L) && lvlMax >= 0x04 -> WfdPlan(1920, 1080, 30, "00000080", "04", 6_000_000, aac)
+            has(0x20L) -> WfdPlan(1280, 720, 30, "00000020", "01", 4_000_000, aac)
+            has(0x02L) -> WfdPlan(720, 480, 60, "00000002", "01", 2_500_000, aac)
+            else -> WfdPlan(640, 480, 60, "00000001", "01", 2_000_000, aac)
         }
-        log("plan ${plan.width}x${plan.height} cea=0x${java.lang.Long.toHexString(cea)} port=$sinkRtp")
+        log("plan ${plan.width}x${plan.height}@${plan.fps} cea=0x${java.lang.Long.toHexString(cea)} lvl=0x${Integer.toHexString(lvl)} aac=${plan.aac} port=$sinkRtp")
     }
 
     private fun sendM4() {
-        val bit = when (plan.width) {
-            1280 -> "00000020"
-            720 -> "00000002"
-            else -> "00000001"
-        }
-        val body = "wfd_video_formats: 00 00 01 01 $bit 00000000 00000000 00 0000 0000 00 none none\r\n" +
+        val audioLine = if (plan.aac) "wfd_audio_codecs: AAC 00000001 00\r\n" else "wfd_audio_codecs: none\r\n"
+        val body = "wfd_video_formats: 00 00 01 ${plan.levelHex} ${plan.ceaHex} 00000000 00000000 00 0000 0000 00 none none\r\n" +
+            audioLine +
             "wfd_presentation_URL: rtsp://$myIp/wfd1.0/streamid=0 none\r\n" +
             "wfd_client_rtp_ports: RTP/AVP/UDP;unicast $sinkRtp 0 mode=play\r\n"
         sendRequest("SET_PARAMETER", "rtsp://localhost/wfd1.0", "", body, "M4")
