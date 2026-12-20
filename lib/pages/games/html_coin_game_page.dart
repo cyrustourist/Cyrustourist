@@ -150,6 +150,14 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
     );
   }
 
+  /// اندروید می‌گوید حافظه کم است: کیفیت بازی پایین می‌آید و حافظهٔ میز دوباره ساخته می‌شود، تا برنامه بسته نشود.
+  @override
+  void didHaveMemoryPressure() {
+    if (widget.asset.endsWith('/pool.html')) {
+      _c.runJavaScript('window.__lowMem&&window.__lowMem()');
+    }
+  }
+
   /// بازگشت از پس‌زمینه: صفحه روشن می‌ماند و ارتباط بازی چندنفره فوری تازه می‌شود (تا «قطع‌شده» حساب نشود).
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
