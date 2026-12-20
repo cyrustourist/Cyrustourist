@@ -94,6 +94,7 @@ class MirrorService : Service() {
     private var curW = 0
     private var curH = 0
     private var curDpi = 0
+    private var encBmp: Bitmap? = null
 
     /** با چرخیدن گوشی (عمودی/افقی) بلافاصله اندازهٔ تصویر عوض می‌شود. */
     private val rotationListener = object : DisplayManager.DisplayListener {
@@ -108,6 +109,12 @@ class MirrorService : Service() {
     private val audioQueues = CopyOnWriteArrayList<LinkedBlockingQueue<ByteArray>>()
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    /** با بستن برنامه از لیست اخیر، بازتاب و Wi‑Fi Direct هم کامل بسته شود (آیکون Cast بالای صفحه نماند). */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null || intent.action == ACTION_STOP) {
@@ -236,17 +243,26 @@ class MirrorService : Service() {
             if (external) return
             val now = SystemClock.uptimeMillis()
             val want = clients > 0 || latest == null || now - lastSnapReq < 5000
-            if (!want || now - lastEnc < 66) return
+            if (!want || now - lastEnc < 33) return // تا ~۳۰ فریم بر ثانیه
             lastEnc = now
             val p = img.planes[0]
             val bw = p.rowStride / p.pixelStride
-            val full = Bitmap.createBitmap(bw, img.height, Bitmap.Config.ARGB_8888)
+            // بیت‌مپ یک بار ساخته و دوباره استفاده می‌شود (ساختن ۱۵ بار در ثانیه، حافظه و پردازنده را می‌خورد)
+            var full = encBmp
+            if (full == null || full.width != bw || full.height != img.height) {
+                full?.recycle()
+                full = Bitmap.createBitmap(bw, img.height, Bitmap.Config.ARGB_8888)
+                encBmp = full
+            }
             full.copyPixelsFromBuffer(p.buffer)
-            val bmp = if (bw != img.width) Bitmap.createBitmap(full, 0, 0, img.width, img.height) else full
             val out = ByteArrayOutputStream(96 * 1024)
-            bmp.compress(Bitmap.CompressFormat.JPEG, 55, out)
-            if (bmp !== full) bmp.recycle()
-            full.recycle()
+            if (bw == img.width) {
+                full.compress(Bitmap.CompressFormat.JPEG, 55, out)
+            } else {
+                val bmp = Bitmap.createBitmap(full, 0, 0, img.width, img.height)
+                bmp.compress(Bitmap.CompressFormat.JPEG, 55, out)
+                bmp.recycle()
+            }
             synchronized(lock) {
                 latest = out.toByteArray()
                 seq++
@@ -502,6 +518,8 @@ start();
         try { reader?.close() } catch (_: Throwable) {}
         try { projection?.stop() } catch (_: Throwable) {}
         try { thread?.quitSafely() } catch (_: Throwable) {}
+        try { encBmp?.recycle() } catch (_: Throwable) {}
+        encBmp = null
         pool.shutdownNow()
         super.onDestroy()
     }
