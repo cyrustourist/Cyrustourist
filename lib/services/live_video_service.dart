@@ -140,12 +140,26 @@ class LiveVideoService extends ChangeNotifier {
     myName = n.isEmpty ? 'Traveler' : n;
   }
 
+  /// اگر شبکهٔ مش (چت و بازی) قبل از تماس روشن بوده، بعد از پایان تماس یا لغو دوباره روشن می‌شود.
+  bool _resumeMesh = false;
+
+  Future<void> _resumeMeshIfNeeded() async {
+    if (!_resumeMesh) return;
+    _resumeMesh = false;
+    try {
+      await OfflineMeshService.instance.start();
+    } catch (_) {}
+  }
+
   Future<bool> _prepare() async {
     error = '';
     stage = 'idle';
     await _stopNearby();
     final mesh = OfflineMeshService.instance;
-    if (mesh.running) await mesh.stop();
+    if (mesh.running) {
+      _resumeMesh = true;
+      await mesh.stop();
+    }
     await _ident();
     if (!await mesh.askPermissions()) {
       error = 'perm';
@@ -196,7 +210,10 @@ class LiveVideoService extends ChangeNotifier {
   // ------------------------------------------------------------------ پیدا کردن و اتصال Nearby
 
   Future<bool> startWaiting() async {
-    if (!await _prepare()) return false;
+    if (!await _prepare()) {
+      await _resumeMeshIfNeeded();
+      return false;
+    }
     _mode = 'wait';
     try {
       final ok = await Nearby().startAdvertising(
@@ -218,7 +235,10 @@ class LiveVideoService extends ChangeNotifier {
   }
 
   Future<bool> startSearch() async {
-    if (!await _prepare()) return false;
+    if (!await _prepare()) {
+      await _resumeMeshIfNeeded();
+      return false;
+    }
     _mode = 'search';
     try {
       final ok = await Nearby().startDiscovery(
@@ -269,6 +289,7 @@ class LiveVideoService extends ChangeNotifier {
     stage = 'idle';
     error = code;
     notifyListeners();
+    unawaited(_resumeMeshIfNeeded());
   }
 
   void _onInit(String id, ConnectionInfo info) {
@@ -840,6 +861,7 @@ class LiveVideoService extends ChangeNotifier {
     try {
       await _ch.invokeMethod<bool>('screen', <String, dynamic>{'on': false});
     } catch (_) {}
+    unawaited(_resumeMeshIfNeeded());
     if (errorCode.isNotEmpty) error = errorCode;
     if (wasCall) {
       stage = reason == 'lost' ? 'lost' : 'ended';
@@ -879,5 +901,6 @@ class LiveVideoService extends ChangeNotifier {
     peerName = '';
     seconds = 0;
     notifyListeners();
+    unawaited(_resumeMeshIfNeeded());
   }
 }
