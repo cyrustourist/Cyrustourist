@@ -410,9 +410,9 @@ CALC=[[.85,.08,.08],[.95,.75,.1],[.1,.4,.95],[.95,.45,.05],[.7,.72,.78],[.1,.1,.
 TINTC=[[.04,.06,.09],[.008,.01,.014],[.1,.18,.28]],ZD={rim:0,rc:-1,cal:-1,tint:0};
 function hsv(h,s,v){const f=n=>{const k=(n+h*6)%6;return v-v*s*Math.max(0,Math.min(k,4-k,1))};return[f(5),f(3),f(1)]}
 function rgb2hsv(r,g,b){const M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m;let h=0;if(d){h=M==r?((g-b)/d+6)%6:M==g?(b-r)/d+2:(r-g)/d+4;h/=6}return[h,M?d/M:0,M]}
-const DEFC={a02:3,cyrus:22,quik:4,saina:9,tara:1,dena:3,shahin:7,haima:2,camry:16,gr86:6,wrx:3,evo:1,wrang:5,raptor:23,must:20,camaro:4,c63:7,m4:21,char:19,lc:11,g63:17,supra:0,gtr:16,roma:18,amg:22,p911:13,hur:5,f8:0,chiron:19,hilux:1,defend:17,patrol:22,bronco:21,trx:2,hiace:1,transit:3,sprint:7,vclass:2,actros:1};
+const DEFC={str200:1,a02:3,cyrus:22,quik:4,saina:9,tara:1,dena:3,shahin:7,haima:2,camry:16,gr86:6,wrx:3,evo:1,wrang:5,raptor:23,must:20,camaro:4,c63:7,m4:21,char:19,lc:11,g63:17,supra:0,gtr:16,roma:18,amg:22,p911:13,hur:5,f8:0,chiron:19,hilux:1,defend:17,patrol:22,bronco:21,trx:2,hiace:1,transit:3,sprint:7,vclass:2,actros:1};
 const colOf=id=>{const c=SV.col&&SV.col[id];if(c!=null)return c;if(DEFC[id]!=null)return DEFC[id];let h=0;for(const ch of ''+id)h=(h*31+ch.charCodeAt(0))>>>0;return h%PAINT.length};
-const czOf=id=>{const z=(SV.cz||{})[id]||{};return{col:colOf(id),rgb:z.rgb||null,hsv:z.hsv||null,p2:z.p2||null,h2:z.h2==null?.6:z.h2,fin:z.fin||0,rim:z.rim==null?(id=='cyrus'?4:0):z.rim,rc:z.rc==null?-1:z.rc,cal:z.cal==null?-1:z.cal,tint:z.tint||0,sc:z.sc||0,hc:z.hc||0,roof:z.roof|0}};
+const czOf=id=>{const z=(SV.cz||{})[id]||{};return{col:colOf(id),rgb:z.rgb||null,hsv:z.hsv||null,p2:z.p2||null,h2:z.h2==null?.6:z.h2,fin:z.fin||0,rim:z.rim==null?(id=='cyrus'?4:id=='str200'?2:0):z.rim,rc:z.rc==null?-1:z.rc,cal:z.cal==null?-1:z.cal,tint:z.tint||0,sc:z.sc||0,hc:z.hc||0,roof:z.roof|0}};
 const czSet=(id,k,v)=>{if(!SV.cz)SV.cz={};(SV.cz[id]||(SV.cz[id]={}))[k]=v};
 const DRV=[['Arash','آرش'],['Kian','کیان'],['Dara','دارا'],['Mina','مینا'],['Sara','سارا'],['Nika','نیکا'],['Omid','امید'],['Neda','ندا']],DCOL=['#e63946','#00c8ff','#d4af37','#c77dff','#2ecc71','#ff7a1a','#4cc9f0','#ff5d8f'];
 const DAV=[[0,'#e0ac82','#1c1411',0,'#e63946'],[0,'#c68a5d','#2a1b12',1,'#00c8ff'],[0,'#e8b98d','#4a2c17',2,'#d4af37'],[1,'#e8b98d','#1a1210',0,'#c77dff'],[1,'#d79b6c','#2b1b12',1,'#2ecc71'],[1,'#f0c8a0','#6b3b1e',2,'#ff7a1a'],[0,'#b57d52','#0d0b0a',1,'#4cc9f0'],[1,'#c68a5d','#3a2012',2,'#ff5d8f']];
@@ -718,7 +718,7 @@ box(A,0,-.16,0,.04,.17,.03,bl,0);const sp=(a,w)=>{const c=cs(a),s=sn(a);quad(A,[
 sp(0,1);sp(PI,1);sp(PI/2,-1);box(A,-.0,-.03,-.01,.12,.06,.05,ac,1);return new Mesh(A)})();
 /* ================= MOTO: موتورسواری (روی همان پایهٔ ماشین) ================= */
 const BIKES=[
-['cg125','City 125','موتور شهری ۱۲۵','ct',120,.4,.55,.5,190,.6,0,1,0,0,.45,1,.45],['scoot','City Scooter','اسکوتر شهری','sc',130,.45,.58,.55,200,.58,0,1,0,0,.45,1,.45],
+['cg125','City 125','موتور شهری ۱۲۵','ct',120,.4,.55,.5,190,.6,0,1,0,0,.45,1,.45],['str200','Street Naked 200','استریت نیکد ۲۰۰','ct',140,.48,.6,.55,190,.6,300,1,0,0,.45,1,.45],['scoot','City Scooter','اسکوتر شهری','sc',130,.45,.58,.55,200,.58,0,1,0,0,.45,1,.45],
 ['cross','Cross 250','کراس ۲۵۰','cx',165,.62,.7,.65,180,.62,0,1,0,0,.45,1,.45],['sp300','Sport 300','اسپرت ۳۰۰','sb',200,.68,.8,.75,210,.5,300,2,0,0,.45,1,.45],
 ['sbk','Superbike 1000','سوپربایک ۱۰۰۰','sb',290,.97,.94,.92,240,.44,1800,4,0,0,.45,1,.45],['gp','Hyper GP-R','هایپر GP-R','sb',318,1,.97,.95,245,.4,2900,4,0,0,.45,1,.45],
 ['rr','Apex RR-X Factory','اپکس RR-X فکتوری','sb',342,1.08,1.04,1.05,236,.36,2800,4,0,0,.45,1,.45]];
@@ -893,7 +893,8 @@ for(const s of[-1,1]){box(A,s*.2,.78,.16,.016,.12,.22,[.08,.08,.09],0);
 tube(A,[[s*.12,.78,.62],[s*.19,.8,.74]],.008,5,blk,0);sphS(A,s*.2,.8,.76,.034,8,6,[1,.55,.1],3,1);sphS(A,s*.14,.745,-1.03,.03,8,6,[1,.55,.1],3,1);
 tube(A,[[s*.15,.8,-.5],[s*.17,.88,-.62],[s*.17,.9,-.9],[s*.14,.86,-1.02]],.009,6,ch,1);
 cylA(A,s>0?.1:-.122,.81,-.72,.055,.022,16,[.96,.96,.93],0,'x');segNum(A,s,s*.1235,.81,-.72+s*.035,'125',.05,[.05,.05,.06],.035)}
-{const rr=.4,rs=[];for(const a of[1.15,.9,.6,.3,0,-.3,-.55]){const yc=ryR+rr*cs(a);rs.push([rzz+rr*sn(a),yc-.012,yc+.012,.095])}loft(A,subd(rs,3),n=>[.06,.06,.07,0])}}
+{const rr=.4,rs=[];for(const a of[1.15,.9,.6,.3,0,-.3,-.55]){const yc=ryR+rr*cs(a);rs.push([rzz+rr*sn(a),yc-.012,yc+.012,.095])}loft(A,subd(rs,3),n=>[.06,.06,.07,0])}
+if(id=='str200'){lf([[.5,.7,1.02,.14],[.6,.74,1.08,.17],[.7,.78,1.07,.16],[.79,.8,.99,.1]],PCOL,3);const gy=[.2,.21,.25];for(const s of[-1,1]){box(A,s*.205,.74,.36,.03,.15,.36,gy,0);box(A,s*.15,.62,.62,.02,.08,.16,gy,0)}box(A,0,.5,.2,.3,.05,.46,gy,0)}}
 }else if(cls=='drt'){
 lf([[.45,.9,1.12,.1],[.3,.88,1.1,.14],[.1,.86,1.06,.14],[-.1,.88,1.0,.12]],PCOL,3);
 lf([[-.1,.9,.98,.1],[-.35,.92,.97,.12],[-.7,.94,.98,.1]],[.07,.07,.08,0],3);
