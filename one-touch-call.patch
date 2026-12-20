@@ -167,7 +167,7 @@ diff -ru /home/claude/lib_backup/pages/offline/offline_chat_page.dart lib/pages/
                style: TextButton.styleFrom(foregroundColor: const Color(0xff29e0ad), visualDensity: VisualDensity.compact),
 diff -ru /home/claude/lib_backup/services/live_call_service.dart lib/services/live_call_service.dart
 --- /home/claude/lib_backup/services/live_call_service.dart	2026-12-20 22:32:36.981872015 +0000
-+++ lib/services/live_call_service.dart	2026-12-20 22:32:37.014637607 +0000
++++ lib/services/live_call_service.dart	2026-12-20 22:54:42.371648476 +0000
 @@ -1,5 +1,6 @@
  import 'dart:async';
  import 'dart:convert';
@@ -175,7 +175,7 @@ diff -ru /home/claude/lib_backup/services/live_call_service.dart lib/services/li
  import 'dart:typed_data';
  
  import 'package:flutter/foundation.dart';
-@@ -74,6 +75,26 @@
+@@ -74,12 +75,35 @@
      myName = n.isEmpty ? 'Traveler' : n;
    }
  
@@ -202,7 +202,41 @@ diff -ru /home/claude/lib_backup/services/live_call_service.dart lib/services/li
    Future<bool> _prepare() async {
      error = '';
      stage = 'idle';
-@@ -167,6 +188,140 @@
+     await _stopNearby();
+     final mesh = OfflineMeshService.instance;
+-    if (mesh.running) await mesh.stop();
++    if (mesh.running) {
++      _resumeMesh = true;
++      await mesh.stop();
++    }
+     await _ident();
+     if (!await mesh.askPermissions()) {
+       error = 'perm';
+@@ -119,7 +143,10 @@
+   }
+ 
+   Future<bool> startWaiting() async {
+-    if (!await _prepare()) return false;
++    if (!await _prepare()) {
++      await _resumeMeshIfNeeded();
++      return false;
++    }
+     _mode = 'wait';
+     try {
+       final ok = await Nearby().startAdvertising(
+@@ -141,7 +168,10 @@
+   }
+ 
+   Future<bool> startSearch() async {
+-    if (!await _prepare()) return false;
++    if (!await _prepare()) {
++      await _resumeMeshIfNeeded();
++      return false;
++    }
+     _mode = 'search';
+     try {
+       final ok = await Nearby().startDiscovery(
+@@ -167,6 +197,140 @@
      }
    }
  
@@ -343,7 +377,12 @@ diff -ru /home/claude/lib_backup/services/live_call_service.dart lib/services/li
    Future<void> connectTo(String id) async {
      if (stage != 'search') return;
      stage = 'connecting';
-@@ -196,6 +351,15 @@
+@@ -192,10 +356,20 @@
+     stage = 'idle';
+     error = code;
+     notifyListeners();
++    unawaited(_resumeMeshIfNeeded());
+   }
  
    void _onInit(String id, ConnectionInfo info) {
      _names[id] = info.endpointName;
@@ -359,7 +398,7 @@ diff -ru /home/claude/lib_backup/services/live_call_service.dart lib/services/li
      pending = PendingConn(id, info.endpointName, '${info.authenticationToken}');
      notifyListeners();
    }
-@@ -230,8 +394,10 @@
+@@ -230,8 +404,10 @@
    void _onResult(String id, Status s) {
      if (s == Status.CONNECTED) {
        _peerId = id;
@@ -371,7 +410,7 @@ diff -ru /home/claude/lib_backup/services/live_call_service.dart lib/services/li
        _startCall();
      } else {
        pending = null;
-@@ -437,6 +603,7 @@
+@@ -437,6 +613,7 @@
      if (notifyPeer) await Future<void>.delayed(const Duration(milliseconds: 300));
      await _stopNearby();
      if (wasCall) await OfflineMeshService.instance.stopLiveForeground();
@@ -379,13 +418,91 @@ diff -ru /home/claude/lib_backup/services/live_call_service.dart lib/services/li
      if (wasCall || stage == 'incall') {
        stage = reason == 'lost' ? 'lost' : 'ended';
      } else {
-@@ -456,6 +623,8 @@
+@@ -456,6 +633,8 @@
      stage = 'idle';
      error = '';
      peerName = '';
 +    autoMode = false;
 +    unawaited(_resumeMeshIfNeeded());
      notifyListeners();
+   }
+ }
+diff -ru /home/claude/lib_backup/services/live_video_service.dart lib/services/live_video_service.dart
+--- /home/claude/lib_backup/services/live_video_service.dart	2026-12-20 22:32:36.981911606 +0000
++++ lib/services/live_video_service.dart	2026-12-20 22:54:42.371417051 +0000
+@@ -140,12 +140,26 @@
+     myName = n.isEmpty ? 'Traveler' : n;
+   }
+ 
++  /// اگر شبکهٔ مش (چت و بازی) قبل از تماس روشن بوده، بعد از پایان تماس یا لغو دوباره روشن می‌شود.
++  bool _resumeMesh = false;
++
++  Future<void> _resumeMeshIfNeeded() async {
++    if (!_resumeMesh) return;
++    _resumeMesh = false;
++    try {
++      await OfflineMeshService.instance.start();
++    } catch (_) {}
++  }
++
+   Future<bool> _prepare() async {
+     error = '';
+     stage = 'idle';
+     await _stopNearby();
+     final mesh = OfflineMeshService.instance;
+-    if (mesh.running) await mesh.stop();
++    if (mesh.running) {
++      _resumeMesh = true;
++      await mesh.stop();
++    }
+     await _ident();
+     if (!await mesh.askPermissions()) {
+       error = 'perm';
+@@ -196,7 +210,10 @@
+   // ------------------------------------------------------------------ پیدا کردن و اتصال Nearby
+ 
+   Future<bool> startWaiting() async {
+-    if (!await _prepare()) return false;
++    if (!await _prepare()) {
++      await _resumeMeshIfNeeded();
++      return false;
++    }
+     _mode = 'wait';
+     try {
+       final ok = await Nearby().startAdvertising(
+@@ -218,7 +235,10 @@
+   }
+ 
+   Future<bool> startSearch() async {
+-    if (!await _prepare()) return false;
++    if (!await _prepare()) {
++      await _resumeMeshIfNeeded();
++      return false;
++    }
+     _mode = 'search';
+     try {
+       final ok = await Nearby().startDiscovery(
+@@ -269,6 +289,7 @@
+     stage = 'idle';
+     error = code;
+     notifyListeners();
++    unawaited(_resumeMeshIfNeeded());
+   }
+ 
+   void _onInit(String id, ConnectionInfo info) {
+@@ -840,6 +861,7 @@
+     try {
+       await _ch.invokeMethod<bool>('screen', <String, dynamic>{'on': false});
+     } catch (_) {}
++    unawaited(_resumeMeshIfNeeded());
+     if (errorCode.isNotEmpty) error = errorCode;
+     if (wasCall) {
+       stage = reason == 'lost' ? 'lost' : 'ended';
+@@ -879,5 +901,6 @@
+     peerName = '';
+     seconds = 0;
+     notifyListeners();
++    unawaited(_resumeMeshIfNeeded());
    }
  }
 diff -ru /home/claude/lib_backup/services/offline_mesh_service.dart lib/services/offline_mesh_service.dart
