@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -72,6 +73,26 @@ class LiveCallService extends ChangeNotifier {
       n = prof.displayName.trim().isNotEmpty ? prof.displayName.trim() : prof.username.trim();
     } catch (_) {}
     myName = n.isEmpty ? 'Traveler' : n;
+  }
+
+  /// تماس یک‌لمسی از فهرست افراد مش: شناسهٔ تماس (cid) همان نام تبلیغ و کلید تأیید خودکار است.
+  String _autoCid = '';
+  String _autoPeerName = '';
+  bool _resumeMesh = false;
+  Timer? _autoT;
+
+  /// true از شروع تماس یک‌لمسی تا reset(): صفحه با آن خطاها را نشان می‌دهد.
+  bool autoMode = false;
+
+  Future<void> _resumeMeshIfNeeded() async {
+    _autoT?.cancel();
+    _autoT = null;
+    _autoCid = '';
+    if (!_resumeMesh) return;
+    _resumeMesh = false;
+    try {
+      await OfflineMeshService.instance.start();
+    } catch (_) {}
   }
 
   Future<bool> _prepare() async {
@@ -167,6 +188,140 @@ class LiveCallService extends ChangeNotifier {
     }
   }
 
+  String _newCid() {
+    final r = Random.secure();
+    return List.generate(8, (_) => r.nextInt(16).toRadixString(16)).join();
+  }
+
+  /// تماس با یک نفر از شبکهٔ مش با یک لمس: دعوت از راه مش می‌رود، بعد از قبول، هر دو گوشی
+  /// خودکار به اتصال مستقیم دونفره (سریع‌ترین مسیر) می‌روند و کد تأیید دستی لازم نیست.
+  Future<bool> callPeer(String uid, String name) async {
+    final mesh = OfflineMeshService.instance;
+    autoMode = true;
+    error = '';
+    if (!mesh.running) {
+      error = 'start';
+      notifyListeners();
+      return false;
+    }
+    await _ident();
+    final cid = _newCid();
+    peerName = name;
+    stage = 'connecting';
+    notifyListeners();
+    final reply = Completer<int>();
+    mesh.callReplyHandler = (m) {
+      if ('${m['cid']}' != cid || reply.isCompleted) return;
+      reply.complete((m['cl'] as num?)?.toInt() ?? 3);
+    };
+    // دعوت را چند بار می‌فرستیم (بستهٔ اول ممکن است گم شود؛ گیرنده تکراری‌ها را نادیده می‌گیرد)
+    for (var i = 0; i < 3; i++) {
+      mesh.sendCall(<String, dynamic>{'cl': 1, 'cid': cid, 'to': uid});
+      if (i < 2) await Future<void>.delayed(const Duration(milliseconds: 700));
+      if (reply.isCompleted) break;
+    }
+    final code = await reply.future.timeout(const Duration(seconds: 25), onTimeout: () => 0);
+    mesh.callReplyHandler = null;
+    if (code != 2) {
+      error = code == 3 ? 'declined' : 'noanswer';
+      stage = 'idle';
+      notifyListeners();
+      return false;
+    }
+    _resumeMesh = true;
+    if (!await _prepare()) {
+      _resumeMesh = false;
+      try {
+        await mesh.start();
+      } catch (_) {}
+      return false;
+    }
+    _mode = 'search';
+    _autoCid = cid;
+    _autoPeerName = name;
+    try {
+      final ok = await Nearby().startDiscovery(
+        cid,
+        Strategy.P2P_POINT_TO_POINT,
+        onEndpointFound: (id, n, serviceId) {
+          if (n != cid || _peerId.isNotEmpty || stage == 'incall') return;
+          Nearby().requestConnection(cid, id, onConnectionInitiated: _onInit, onConnectionResult: _onResult, onDisconnected: _onDisc).catchError((_) => false);
+        },
+        onEndpointLost: (id) {},
+        serviceId: _serviceId,
+      );
+      if (!ok) throw StateError('discovery failed');
+      stage = 'connecting';
+      notifyListeners();
+      _armAutoTimeout();
+      return true;
+    } catch (e) {
+      await _fail('start', '$e');
+      await _resumeMeshIfNeeded();
+      return false;
+    }
+  }
+
+  /// پذیرفتن دعوت تماس (طرف مقابل): قبول را از راه مش می‌فرستد، شبکهٔ چت را کنار می‌گذارد و منتظر او می‌ماند.
+  Future<bool> answerInvite(Map<String, dynamic> invite) async {
+    final mesh = OfflineMeshService.instance;
+    autoMode = true;
+    final cid = '${invite['cid']}';
+    final from = '${invite['u']}';
+    final nm = '${invite['n']}'.trim();
+    if (!mesh.running || cid.isEmpty || from.isEmpty) {
+      error = 'failed';
+      notifyListeners();
+      return false;
+    }
+    peerName = nm.isEmpty ? 'Traveler' : nm;
+    stage = 'connecting';
+    notifyListeners();
+    mesh.sendCall(<String, dynamic>{'cl': 2, 'cid': cid, 'to': from});
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    mesh.sendCall(<String, dynamic>{'cl': 2, 'cid': cid, 'to': from});
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    _resumeMesh = true;
+    if (!await _prepare()) {
+      _resumeMesh = false;
+      try {
+        await mesh.start();
+      } catch (_) {}
+      return false;
+    }
+    _mode = 'wait';
+    _autoCid = cid;
+    _autoPeerName = peerName;
+    try {
+      final ok = await Nearby().startAdvertising(
+        cid,
+        Strategy.P2P_POINT_TO_POINT,
+        onConnectionInitiated: _onInit,
+        onConnectionResult: _onResult,
+        onDisconnected: _onDisc,
+        serviceId: _serviceId,
+      );
+      if (!ok) throw StateError('advertising failed');
+      stage = 'connecting';
+      notifyListeners();
+      _armAutoTimeout();
+      return true;
+    } catch (e) {
+      await _fail('start', '$e');
+      await _resumeMeshIfNeeded();
+      return false;
+    }
+  }
+
+  void _armAutoTimeout() {
+    _autoT?.cancel();
+    _autoT = Timer(const Duration(seconds: 30), () async {
+      if (stage == 'incall' || _autoCid.isEmpty) return;
+      await _fail('failed', 'auto connect timeout');
+      await _resumeMeshIfNeeded();
+    });
+  }
+
   Future<void> connectTo(String id) async {
     if (stage != 'search') return;
     stage = 'connecting';
@@ -196,6 +351,15 @@ class LiveCallService extends ChangeNotifier {
 
   void _onInit(String id, ConnectionInfo info) {
     _names[id] = info.endpointName;
+    // تماس یک‌لمسی: نام تبلیغ همان cid محرمانه‌ای است که فقط از راه دعوت مش رد و بدل شده؛ بدون پرسش قبول می‌شود
+    if (_autoCid.isNotEmpty && info.endpointName == _autoCid) {
+      Nearby().acceptConnection(
+        id,
+        onPayLoadRecieved: _onPayload,
+        onPayloadTransferUpdate: (id, u) {},
+      ).catchError((_) => false);
+      return;
+    }
     pending = PendingConn(id, info.endpointName, '${info.authenticationToken}');
     notifyListeners();
   }
@@ -230,8 +394,10 @@ class LiveCallService extends ChangeNotifier {
   void _onResult(String id, Status s) {
     if (s == Status.CONNECTED) {
       _peerId = id;
-      peerName = _names[id] ?? '';
+      peerName = _autoPeerName.isNotEmpty && _autoCid.isNotEmpty ? _autoPeerName : (_names[id] ?? '');
       error = '';
+      _autoT?.cancel();
+      _autoT = null;
       _startCall();
     } else {
       pending = null;
@@ -437,6 +603,7 @@ class LiveCallService extends ChangeNotifier {
     if (notifyPeer) await Future<void>.delayed(const Duration(milliseconds: 300));
     await _stopNearby();
     if (wasCall) await OfflineMeshService.instance.stopLiveForeground();
+    unawaited(_resumeMeshIfNeeded());
     if (wasCall || stage == 'incall') {
       stage = reason == 'lost' ? 'lost' : 'ended';
     } else {
@@ -456,6 +623,8 @@ class LiveCallService extends ChangeNotifier {
     stage = 'idle';
     error = '';
     peerName = '';
+    autoMode = false;
+    unawaited(_resumeMeshIfNeeded());
     notifyListeners();
   }
 }
