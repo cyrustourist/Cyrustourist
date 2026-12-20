@@ -195,6 +195,63 @@ class OfflineMeshService extends ChangeNotifier {
   String myName = '';
   String myUid = '';
 
+  // ---------------------------------------------------------------- تماس یک‌لمسی از راه مش
+  /// دعوت تماس ورودی: {cid, u, n, v, ts}. صفحهٔ چت آن را نشان می‌دهد.
+  Map<String, dynamic>? incomingCall;
+
+  /// پاسخ دعوت (قبول/رد) که ما فرستاده‌ایم؛ سرویس تماس آن را می‌گیرد.
+  void Function(Map<String, dynamic> m)? callReplyHandler;
+
+  void clearIncomingCall() {
+    incomingCall = null;
+    notifyListeners();
+  }
+
+  /// پیام تماس (کلید 'cl'): 1 دعوت، 2 قبول، 3 رد. به همسایهٔ مستقیم یا با رله (TTL) به دورتر می‌رسد.
+  void sendCall(Map<String, dynamic> m) {
+    if (!running) return;
+    final gid = '$myUid-${DateTime.now().microsecondsSinceEpoch}-${_gameSeq++}';
+    _markGameSeen(gid);
+    final out = <String, dynamic>{...m, 'u': myUid, 'n': myName, 'gid': gid, 'ttl': _gameTtl, 'ts': DateTime.now().millisecondsSinceEpoch};
+    final bytes = Uint8List.fromList(utf8.encode(jsonEncode(out)));
+    final ep = _endpointOfUid('${m['to']}');
+    if (ep != null) {
+      Nearby().sendBytesPayload(ep, bytes).catchError((_) {});
+    } else {
+      _broadcast(bytes);
+    }
+  }
+
+  void _onCallPayload(String from, Map<String, dynamic> m) {
+    final gid = m['gid'];
+    if (gid != null && !_markGameSeen('$gid')) return;
+    final to = '${m['to']}';
+    if (to == myUid) {
+      final k = (m['cl'] as num?)?.toInt() ?? 0;
+      if (k == 1) {
+        final ts = (m['ts'] as num?)?.toInt() ?? 0;
+        if (DateTime.now().millisecondsSinceEpoch - ts > 40000) return; // دعوت کهنه
+        incomingCall = Map<String, dynamic>.from(m);
+        notifyListeners();
+      } else {
+        callReplyHandler?.call(m);
+      }
+      return;
+    }
+    final ttl = (m['ttl'] as num?)?.toInt() ?? 0;
+    if (ttl <= 1) return;
+    final out = <String, dynamic>{...m, 'ttl': ttl - 1};
+    final bytes = Uint8List.fromList(utf8.encode(jsonEncode(out)));
+    final ep = _endpointOfUid(to);
+    if (ep != null) {
+      Nearby().sendBytesPayload(ep, bytes).catchError((_) {});
+      return;
+    }
+    for (final e in peers.keys) {
+      if (e != from) Nearby().sendBytesPayload(e, bytes).catchError((_) {});
+    }
+  }
+
   /// پیام‌های بازی (کلید 'g') به‌جای چت به این تابع می‌رسند؛ فقط همسایه‌ی مستقیم، بدون relay.
   void Function(Map<String, dynamic> m)? gameHandler;
 
@@ -1050,6 +1107,10 @@ class OfflineMeshService extends ChangeNotifier {
           _fileMeta[pid] = m;
           _tryFinishImage(pid);
         }
+        return;
+      }
+      if (m['cl'] != null) {
+        _onCallPayload(fromEndpoint, m);
         return;
       }
       if (m['g'] != null) {
