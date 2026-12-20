@@ -9,6 +9,7 @@ import 'package:record/record.dart';
 
 import '../../core/language/menu_translations.dart';
 import '../../services/offline_mesh_service.dart';
+import 'live_call_page.dart';
 import 'file_transfer_page.dart';
 import '../groups/chat_media_save.dart';
 
@@ -76,6 +77,7 @@ class _OfflineChatPageState extends State<OfflineChatPage> {
 
   void _onChange() {
     if (!mounted) return;
+    _checkRing();
     final n = _msgs.length;
     final grew = n > _lastCount;
     _lastCount = n;
@@ -89,6 +91,56 @@ class _OfflineChatPageState extends State<OfflineChatPage> {
         _scroll.animateTo(p.maxScrollExtent, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
       }
     });
+  }
+
+  bool _ring = false;
+
+  /// دعوت تماس ورودی از یک نفر در شبکه (فقط روی بالاترین صفحه نشان داده می‌شود).
+  Future<void> _checkRing() async {
+    final c = _svc.incomingCall;
+    if (c == null || _ring || !mounted) return;
+    final age = DateTime.now().millisecondsSinceEpoch - ((c['ts'] as num?)?.toInt() ?? 0);
+    if (age > 40000) {
+      _svc.clearIncomingCall();
+      return;
+    }
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _ring = true;
+    final name = '${c['n']}'.trim().isEmpty ? 'Traveler' : '${c['n']}';
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => Directionality(
+        textDirection: MenuLanguage.isRtl ? TextDirection.rtl : TextDirection.ltr,
+        child: AlertDialog(
+          backgroundColor: _card,
+          title: Text(_t('تماس از «$name»', 'Call from “$name”'), style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 16)),
+          content: Text(_t('تماس صوتی آفلاین. با قبول کردن، تماس خودکار وصل می‌شود.', 'Offline voice call. Accepting connects automatically.'), style: const TextStyle(color: Colors.white70, height: 1.7)),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(_t('رد', 'Decline'), style: const TextStyle(color: Colors.white70))),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: _gold, foregroundColor: _bg),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(_t('قبول', 'Accept'), style: const TextStyle(fontWeight: FontWeight.w900)),
+            ),
+          ],
+        ),
+      ),
+    );
+    _ring = false;
+    _svc.clearIncomingCall();
+    if (!mounted) return;
+    if (ok == true) {
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LiveCallPage(invite: c)));
+      if (mounted) setState(() {});
+    } else {
+      _svc.sendCall(<String, dynamic>{'cl': 3, 'cid': c['cid'], 'to': '${c['u']}'});
+    }
+  }
+
+  Future<void> _callPeer(OfflinePerson p) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => LiveCallPage(callUid: p.uid, callName: p.name)));
+    if (mounted) setState(() {});
   }
 
   Future<void> _toggle() async {
@@ -248,6 +300,13 @@ class _OfflineChatPageState extends State<OfflineChatPage> {
             onPressed: () => _openDm(p),
             icon: Badge(isLabelVisible: unread > 0, label: Text('$unread'), child: const Icon(Icons.chat_bubble_rounded, size: 18)),
             label: Text(_t('پیام', 'Message'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          ),
+          IconButton(
+            tooltip: _t('تماس صوتی', 'Voice call'),
+            visualDensity: VisualDensity.compact,
+            color: const Color(0xff66d9ff),
+            onPressed: () => _callPeer(p),
+            icon: const Icon(Icons.call_rounded, size: 20),
           ),
           if (p.direct)
             TextButton.icon(
