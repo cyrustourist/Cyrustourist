@@ -12,11 +12,11 @@ class ApiConfig {
   ApiConfig._();
 
   /// آدرس اصلی Cloudflare Worker API.
-  static const String baseUrl = 'https://api.cyrustourist.ir';
+  static const String baseUrl = 'https://cyrus-tourist-api.cyrustourist.workers.dev';
 
   /// Worker پنل مدیریت (cyrus-tourist-admin-panel) — اقامتگاه‌هایی که از پنل ثبت می‌شوند
   /// در دیتابیس همین Worker هستند و مسیر عمومی /accommodations از همین‌جا خوانده می‌شود.
-  static const String panelBaseUrl = 'https://panel.cyrustourist.ir';
+  static const String panelBaseUrl = 'https://cyrus-tourist-admin-panel.cyrustourist.workers.dev';
 
   /// مسیر بررسی سلامت سرور (اگر بک‌اند مسیر دیگری داشت، فقط همین را عوض کنید).
   static const String healthPath = '/';
