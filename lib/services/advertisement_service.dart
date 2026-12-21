@@ -21,7 +21,7 @@ class AdvertisementService {
   /// Worker مربوط به cyrus-tourist-api مسیر /advertisements ندارد
   /// (پاسخ Endpoint not found)، پس اپ باید از همین آدرس بخواند.
   static const String _baseUrl =
-      'https://panel.cyrustourist.ir/advertisements';
+      'https://cyrus-tourist-admin-panel.cyrustourist.workers.dev/advertisements';
 
   String _cacheKey(int slot) => 'cyrus_advertisements_slot_$slot';
 
