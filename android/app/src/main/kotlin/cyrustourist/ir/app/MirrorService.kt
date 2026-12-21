@@ -192,7 +192,7 @@ class MirrorService : Service() {
         d.getRealMetrics(dm)
         var w = dm.widthPixels
         var h = dm.heightPixels
-        val maxSide = 960
+        val maxSide = 854
         val s = maxSide.toFloat() / Math.max(w, h)
         if (s < 1f) {
             w = (w * s).toInt()
@@ -261,10 +261,10 @@ class MirrorService : Service() {
             full.copyPixelsFromBuffer(p.buffer)
             val out = ByteArrayOutputStream(96 * 1024)
             if (bw == img.width) {
-                full.compress(Bitmap.CompressFormat.JPEG, 50, out)
+                full.compress(Bitmap.CompressFormat.JPEG, 42, out)
             } else {
                 val bmp = Bitmap.createBitmap(full, 0, 0, img.width, img.height)
-                bmp.compress(Bitmap.CompressFormat.JPEG, 50, out)
+                bmp.compress(Bitmap.CompressFormat.JPEG, 42, out)
                 bmp.recycle()
             }
             synchronized(lock) {
@@ -298,14 +298,14 @@ class MirrorService : Service() {
             rec.startRecording()
             record = rec
             pool.execute {
-                val buf = ByteArray(4096)
+                val buf = ByteArray(2048) // حدود ۱۲ میلی‌ثانیه صدا
                 while (running || record != null) {
                     val rd = try { rec.read(buf, 0, buf.size) } catch (_: Throwable) { -1 }
                     if (rd <= 0) break
                     if (audioQueues.isEmpty()) continue
                     val chunk = buf.copyOf(rd)
                     for (q in audioQueues) {
-                        if (q.size > 40) q.clear()
+                        while (q.size >= 12) q.poll() // صف حداکثر حدود ۱۴۰ میلی‌ثانیه؛ قدیمی‌ترین تکه دور ریخته می‌شود
                         q.offer(chunk)
                     }
                 }
@@ -444,6 +444,7 @@ class MirrorService : Service() {
         val q = LinkedBlockingQueue<ByteArray>()
         audioQueues.add(q)
         try {
+            sock.sendBufferSize = 8 * 1024 // صدای کهنه در بافر شبکه نماند
             os.write("HTTP/1.1 200 OK\r\nContent-Type: audio/wav\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n".toByteArray())
             os.write(wavHeader())
             os.flush()
@@ -504,6 +505,8 @@ e.onerror=function(){ clearTimeout(timer); timer=setTimeout(next,300); };
 timer=setTimeout(next,3000);
 e.src='/next.jpg?k='+K+'&c='+C+'&n='+(++n); }
 window.onresize=function(){ fit(im[cur]); };
+// اگر مرورگر تلویزیون صدا را انباشته کرد، به لبهٔ زنده بپر
+setInterval(function(){ try{ var b=a.buffered; if(b.length){ var end=b.end(b.length-1); if(end-a.currentTime>0.6){ a.currentTime=end-0.2; } } }catch(e){} },1000);
 try{ var x=new XMLHttpRequest(); x.open('GET','/status?k='+K); x.onload=function(){ try{ if(JSON.parse(x.responseText).audio){ a.src='/audio.wav?k='+K; a.play(); } }catch(e){} }; x.send(); }catch(e){}
 next();
 </script></body></html>"""
