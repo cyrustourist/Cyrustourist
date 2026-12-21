@@ -27,7 +27,7 @@ class NotificationService {
 
   /// آدرس API اعلان‌های سایروس توریست.
   static const String _endpoint =
-      'https://cyrus-tourist-api.cyrustourist.workers.dev/notifications';
+      'https://api.cyrustourist.ir/notifications';
 
   /// کلید ذخیره‌سازی آخرین شناسه‌ی دیده‌شده (برای شمارش خوانده‌نشده‌ها).
   static const String _lastSeenIdKey = 'cyrus_last_seen_notification_id';
