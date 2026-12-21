@@ -290,6 +290,12 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
       ),
     );
     if (yes != true || !mounted) return;
+    await _finish(hub);
+  }
+
+  /// پایان کلاس و ذخیرهٔ فیلم؛ هم برای دکمهٔ «پایان» و هم وقتی مدیر گروه کلاس را می‌بندد.
+  Future<void> _finish(LiveTeacherHub hub) async {
+    if (_finishing) return;
     setState(() => _finishing = true);
     _tick?.cancel();
     await hub.end();
@@ -523,12 +529,7 @@ class _LiveTeacherPageState extends State<LiveTeacherPage> {
                         const Text('این کلاس از سمت مدیر گروه بسته شد.', style: TextStyle(color: Colors.white)),
                         const SizedBox(height: 12),
                         FilledButton(
-                          onPressed: () async {
-                            setState(() => _finishing = true);
-                            await hub.end();
-                            await _screen(false);
-                            if (mounted) Navigator.of(context).pop();
-                          },
+                          onPressed: () => _finish(hub),
                           child: const Text('خروج'),
                         ),
                       ]),
