@@ -53,7 +53,10 @@ class MirrorService : Service() {
 
         @Volatile var running = false
         @Volatile var audioOn = false
-        @Volatile var clients = 0
+        @Volatile var streams = 0
+        @Volatile var lastPull = 0L
+        /** تلویزیون‌های متصل: استریم MJPEG یا صفحه‌ای که همین الان فریم‌به‌فریم می‌گیرد. */
+        val clients: Int get() = streams + (if (lastPull > 0L && SystemClock.uptimeMillis() - lastPull < 3000) 1 else 0)
         @Volatile var token = ""
 
         /** true = تصویر از بازی می‌آید (pushFrame) و ضبط صفحه فریم نمی‌سازد */
@@ -85,6 +88,7 @@ class MirrorService : Service() {
     private var server: ServerSocket? = null
     private var wfd: WfdSession? = null
     private val pool = Executors.newCachedThreadPool()
+    private val seen = java.util.concurrent.ConcurrentHashMap<String, Long>() // آخرین فریمی که هر تلویزیون گرفته
 
     private val lock = Object()
     @Volatile private var latest: ByteArray? = null
@@ -188,7 +192,7 @@ class MirrorService : Service() {
         d.getRealMetrics(dm)
         var w = dm.widthPixels
         var h = dm.heightPixels
-        val maxSide = 1280
+        val maxSide = 960
         val s = maxSide.toFloat() / Math.max(w, h)
         if (s < 1f) {
             w = (w * s).toInt()
@@ -257,10 +261,10 @@ class MirrorService : Service() {
             full.copyPixelsFromBuffer(p.buffer)
             val out = ByteArrayOutputStream(96 * 1024)
             if (bw == img.width) {
-                full.compress(Bitmap.CompressFormat.JPEG, 55, out)
+                full.compress(Bitmap.CompressFormat.JPEG, 50, out)
             } else {
                 val bmp = Bitmap.createBitmap(full, 0, 0, img.width, img.height)
-                bmp.compress(Bitmap.CompressFormat.JPEG, 55, out)
+                bmp.compress(Bitmap.CompressFormat.JPEG, 50, out)
                 bmp.recycle()
             }
             synchronized(lock) {
@@ -330,6 +334,7 @@ class MirrorService : Service() {
     private fun handle(sock: Socket) {
         try {
             sock.tcpNoDelay = true
+            sock.sendBufferSize = 64 * 1024 // بافر کوچک تا فریم‌های کهنه در صف نمانند
             val br = sock.getInputStream().bufferedReader()
             val line = br.readLine() ?: return
             while (true) {
@@ -362,6 +367,22 @@ class MirrorService : Service() {
                     if (f == null) respond(os, 503, "text/plain", "No frame".toByteArray()) else respond(os, 200, "image/jpeg", f)
                     sock.close()
                 }
+                "/next.jpg" -> {
+                    // تلویزیون فقط بعد از نمایش فریم قبلی، فریم تازه می‌خواهد؛ پس صفی ساخته نمی‌شود
+                    val now = SystemClock.uptimeMillis()
+                    lastPull = now
+                    lastSnapReq = now
+                    val c = query.split('&').firstOrNull { it.startsWith("c=") } ?: "c="
+                    var f: ByteArray?
+                    synchronized(lock) {
+                        if (seen[c] == seq) lock.wait(500)
+                        f = latest
+                        seen[c] = seq
+                    }
+                    val frame = f
+                    if (frame == null) respond(os, 503, "text/plain", "No frame".toByteArray()) else respond(os, 200, "image/jpeg", frame)
+                    sock.close()
+                }
                 "/status" -> {
                     respond(os, 200, "application/json", "{\"audio\":$audioOn,\"clients\":$clients}".toByteArray())
                     sock.close()
@@ -387,7 +408,7 @@ class MirrorService : Service() {
     }
 
     private fun streamVideo(sock: Socket, os: BufferedOutputStream) {
-        clients++
+        streams++
         try {
             os.write(
                 ("HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary=cyrusframe\r\n" +
@@ -409,7 +430,7 @@ class MirrorService : Service() {
             }
         } catch (_: Throwable) {
         } finally {
-            clients--
+            streams--
             try { sock.close() } catch (_: Throwable) {}
         }
     }
@@ -467,17 +488,24 @@ document.getElementById('c').onkeydown=function(e){if(e.keyCode===13){go();}};</
     private fun page(): String = """<!doctype html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>CYRUS TOURIST</title>
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
-#v{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:contain}
+img{position:absolute;visibility:hidden}
 #m{position:absolute;left:0;right:0;top:42%;text-align:center;color:#ffd36a;font:700 30px sans-serif}</style></head>
-<body><img id="v" alt=""><div id="m">CYRUS TOURIST<br><span style="font-size:20px;color:#fff">در حال اتصال…</span></div><audio id="a" autoplay></audio>
+<body><img id="v0" alt=""><img id="v1" alt=""><div id="m">CYRUS TOURIST<br><span style="font-size:20px;color:#fff">در حال اتصال…</span></div><audio id="a" autoplay></audio>
 <script>
-var K='$token',v=document.getElementById('v'),m=document.getElementById('m'),a=document.getElementById('a'),mode='mjpg',fails=0;
-function start(){ if(mode==='mjpg'){ v.src='/stream.mjpg?k='+K+'&t='+new Date().getTime(); } }
-function poll(){ v.src='/snap.jpg?k='+K+'&t='+new Date().getTime(); setTimeout(function(){ if(mode==='snap'){ poll(); } },200); }
-v.onload=function(){ m.style.display='none'; fails=0; };
-v.onerror=function(){ if(mode==='mjpg'){ fails++; if(fails>2){ mode='snap'; poll(); } else { setTimeout(start,800); } } };
+var K='$token',C=Math.floor(Math.random()*1000000),m=document.getElementById('m'),a=document.getElementById('a'),
+im=[document.getElementById('v0'),document.getElementById('v1')],cur=0,n=0,timer=0;
+// اندازه را خودمان حساب می‌کنیم تا گوشی عمودی، عمودی بماند و کشیده نشود
+function fit(e){ var W=window.innerWidth||document.documentElement.clientWidth,H=window.innerHeight||document.documentElement.clientHeight,
+w=e.naturalWidth||e.width,h=e.naturalHeight||e.height; if(!w||!h){return;} var s=Math.min(W/w,H/h),x=Math.round(w*s),y=Math.round(h*s);
+e.style.width=x+'px'; e.style.height=y+'px'; e.style.left=Math.round((W-x)/2)+'px'; e.style.top=Math.round((H-y)/2)+'px'; }
+function next(){ clearTimeout(timer); var e=im[1-cur];
+e.onload=function(){ clearTimeout(timer); fit(e); e.style.visibility='visible'; im[cur].style.visibility='hidden'; cur=1-cur; m.style.display='none'; setTimeout(next,0); };
+e.onerror=function(){ clearTimeout(timer); timer=setTimeout(next,300); };
+timer=setTimeout(next,3000);
+e.src='/next.jpg?k='+K+'&c='+C+'&n='+(++n); }
+window.onresize=function(){ fit(im[cur]); };
 try{ var x=new XMLHttpRequest(); x.open('GET','/status?k='+K); x.onload=function(){ try{ if(JSON.parse(x.responseText).audio){ a.src='/audio.wav?k='+K; a.play(); } }catch(e){} }; x.send(); }catch(e){}
-start();
+next();
 </script></body></html>"""
 
     // ------------------------------------------------------------------ اعلان
@@ -507,7 +535,8 @@ start();
         inst = null
         running = false
         audioOn = false
-        clients = 0
+        streams = 0
+        lastPull = 0L
         synchronized(lock) { lock.notifyAll() }
         try { server?.close() } catch (_: Throwable) {}
         try { (getSystemService(Context.DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(rotationListener) } catch (_: Throwable) {}
