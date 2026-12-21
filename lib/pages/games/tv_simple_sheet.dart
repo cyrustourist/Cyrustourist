@@ -307,6 +307,22 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
     }
   }
 
+  /// میرکست خود گوشی: همان آینهٔ واقعی اندروید (کم‌تأخیر، عمودی/افقی مثل صفحهٔ گوشی).
+  Future<void> _systemCast() async {
+    var kind = 'none';
+    try {
+      kind = (await _sys.invokeMethod<String>('openCastSettings')) ?? 'none';
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _error = '';
+      _status = kind == 'cast'
+          ? (_fa ? 'در لیست Cast تلویزیون را انتخاب کنید.' : 'Pick your TV in the Cast list.')
+          : (_fa ? 'در تنظیمات باز شده، «نمایش صفحه / Screen mirroring» را بزنید.' : 'In Settings, open Screen mirroring / Cast.');
+      if (kind == 'none') _status = _fa ? 'از نوار بالای گوشی «Cast / Smart View» را بزنید.' : 'Use Cast / Smart View in quick settings.';
+    });
+  }
+
   Future<void> _startOnly() async {
     final svc = ScreenMirrorService.instance;
     if (svc.session != null && await svc.isRunning()) return;
@@ -591,6 +607,13 @@ class _TvSimpleSheetState extends State<TvSimpleSheet> {
                   label: Text(fa ? 'جستجوی میرکست' : 'Search Miracast', style: const TextStyle(color: gGold, fontWeight: FontWeight.w800, fontSize: 12.5)),
                 ),
               ),
+              if (!_pad)
+                FilledButton.icon(
+                  onPressed: _connecting ? null : _systemCast,
+                  style: FilledButton.styleFrom(backgroundColor: gGold, foregroundColor: Colors.black),
+                  icon: const Icon(Icons.screen_share_rounded, size: 18),
+                  label: Text(fa ? 'آینهٔ واقعی (میرکست گوشی)' : 'True mirroring (phone Miracast)', style: const TextStyle(fontWeight: FontWeight.w900)),
+                ),
               if (!_onWifi)
                 Container(
                   margin: const EdgeInsets.only(top: 6, bottom: 6),
