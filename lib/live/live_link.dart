@@ -135,6 +135,7 @@ class LiveTeacherHub extends ChangeNotifier {
   bool _pollBusy = false;
   int _pollFails = 0;
   final LiveRecorder _recorder = LiveRecorder();
+  final LiveAudioKeeper _audioKeeper = LiveAudioKeeper();
   final DateTime startedAt = DateTime.now();
   String? recordedPath;
   int coinHold = 0; // سکهٔ رزروشدهٔ این لایو
@@ -205,7 +206,11 @@ class LiveTeacherHub extends ChangeNotifier {
     _pollTimer = Timer.periodic(const Duration(milliseconds: 1200), (_) => _poll());
     if (record && tier.video) {
       final vt = _local?.getVideoTracks() ?? <MediaStreamTrack>[];
-      if (vt.isNotEmpty) recording = await _recorder.start(vt.first);
+      if (vt.isNotEmpty) {
+        // اول صدا را راه می‌اندازیم، بعد ضبط را، تا هر دو هم‌زمان شروع شوند
+        await _audioKeeper.start(_local!);
+        recording = await _recorder.start(vt.first);
+      }
     }
     notifyListeners();
     return true;
@@ -674,6 +679,11 @@ class LiveTeacherHub extends ChangeNotifier {
     _pollTimer?.cancel();
     _rosterTimer?.cancel();
     _broadcast({'t': 'end'});
+    // ضبط همان لحظهٔ «پایان» بسته می‌شود، پیش از قطع اتصال‌ها
+    if (_recorder.running) {
+      recordedPath = await _recorder.stop();
+    }
+    await _audioKeeper.stop();
     await Future<void>.delayed(const Duration(milliseconds: 300));
     for (final id in _peers.keys.toList()) {
       _drop(id);
@@ -687,10 +697,6 @@ class LiveTeacherHub extends ChangeNotifier {
           coinCharged = cj['charged'] == true;
         }
       } catch (_) {}
-    }
-    if (_recorder.running) {
-      recordedPath = await _recorder.stop();
-      await Future<void>.delayed(const Duration(milliseconds: 600));
     }
     await _disposeMedia();
     notifyListeners();
