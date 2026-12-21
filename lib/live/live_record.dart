@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -9,6 +10,77 @@ import 'package:path_provider/path_provider.dart';
 import 'package:flutter/material.dart';
 
 import '../services/safe_prefs.dart';
+
+/// میکروفن WebRTC فقط وقتی صدا تحویل می‌دهد که یک اتصال در حال فرستادن صدا باشد.
+/// بدون شاگرد، ضبط‌کننده منتظر صدا می‌ماند و فایلی ساخته نمی‌شود؛ و اگر شاگرد دیر برسد، صدا از تصویر جلو می‌افتد.
+/// این کلاس یک اتصال داخلی روی خود گوشی می‌سازد (بدون مصرف اینترنت) تا صدا از اولِ ضبط تا آخر جاری باشد.
+class LiveAudioKeeper {
+  RTCPeerConnection? _a;
+  RTCPeerConnection? _b;
+
+  Future<bool> start(MediaStream local) async {
+    try {
+      final audio = local.getAudioTracks();
+      if (audio.isEmpty) return false;
+      const cfg = <String, dynamic>{'iceServers': <dynamic>[], 'sdpSemantics': 'unified-plan'};
+      final a = _a = await createPeerConnection(cfg);
+      final b = _b = await createPeerConnection(cfg);
+      final connected = Completer<bool>();
+      final toA = <RTCIceCandidate>[];
+      final toB = <RTCIceCandidate>[];
+      var ready = false;
+      a.onIceCandidate = (c) {
+        if (ready) {
+          unawaited(b.addCandidate(c));
+        } else {
+          toB.add(c);
+        }
+      };
+      b.onIceCandidate = (c) {
+        if (ready) {
+          unawaited(a.addCandidate(c));
+        } else {
+          toA.add(c);
+        }
+      };
+      a.onConnectionState = (s) {
+        if (s == RTCPeerConnectionState.RTCPeerConnectionStateConnected && !connected.isCompleted) connected.complete(true);
+      };
+      // سمت گیرنده بی‌صدا است تا استاد صدای خودش را نشنود
+      b.onTrack = (e) => e.track.enabled = false;
+      await a.addTrack(audio.first, local);
+      final offer = await a.createOffer();
+      await a.setLocalDescription(offer);
+      await b.setRemoteDescription(offer);
+      final answer = await b.createAnswer();
+      await b.setLocalDescription(answer);
+      await a.setRemoteDescription(answer);
+      ready = true;
+      for (final c in toA) {
+        await a.addCandidate(c);
+      }
+      for (final c in toB) {
+        await b.addCandidate(c);
+      }
+      final ok = await connected.future.timeout(const Duration(seconds: 4), onTimeout: () => false);
+      // کمی صبر تا میکروفن واقعاً شروع به تحویل صدا کند
+      if (ok) await Future<void>.delayed(const Duration(milliseconds: 300));
+      return ok;
+    } catch (e) {
+      debugPrint('LiveAudioKeeper failed: $e');
+      return false;
+    }
+  }
+
+  Future<void> stop() async {
+    try {
+      await _a?.close();
+      await _b?.close();
+    } catch (_) {}
+    _a = null;
+    _b = null;
+  }
+}
 
 /// ضبط کلاس روی گوشی استاد؛ بعد از پایان بدون فشرده‌سازی و با همترازی صدا/تصویر مستقیم در گالری ذخیره می‌شود.
 /// هیچ چیزی به سرور فرستاده نمی‌شود و اینترنتی مصرف نمی‌شود.
