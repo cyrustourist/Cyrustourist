@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import 'badge_service.dart';
+import 'call_safety_code.dart';
 import 'call_audio.dart';
 import 'call_service.dart';
 import 'call_texts.dart';
@@ -98,6 +99,9 @@ class CallSession extends ChangeNotifier {
   String statusText = '';
   bool muted = false;
   bool speaker = false;
+
+  /// کد ایموجی برای تأیید امنیت تماس (بعد از وصل شدن)
+  String? safetyCode;
 
   // تماس تصویری
   final RTCVideoRenderer localRenderer = RTCVideoRenderer();
@@ -358,6 +362,18 @@ class CallSession extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<void> _makeSafetyCode(RTCPeerConnection pc) async {
+    try {
+      final local = await pc.getLocalDescription();
+      final remote = await pc.getRemoteDescription();
+      if (_closed) return;
+      safetyCode = CallSafetyCode.fromSdp(local?.sdp, remote?.sdp);
+      notifyListeners();
+    } catch (e) {
+      debugPrint('call safety code failed: $e');
+    }
+  }
+
   Future<bool> _buildPeer() async {
     final ice = await _loadIce();
     if (_closed) return false;
@@ -425,6 +441,7 @@ class CallSession extends ChangeNotifier {
           _disconnectTimer?.cancel();
           _stopRenego();
           _connectTimeout?.cancel();
+          unawaited(_makeSafetyCode(pc));
           if (phase != CallPhase.connected) {
             _connectedAt = DateTime.now();
             _clock?.cancel();
