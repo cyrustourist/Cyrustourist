@@ -8,6 +8,7 @@ import '../services/call_service.dart';
 import '../services/call_session.dart';
 import '../services/call_texts.dart';
 import '../services/friends_service.dart';
+import '../widgets/call_safety_code_view.dart';
 import '../widgets/call_widgets.dart';
 
 enum _VMode { pip, split, full }
@@ -91,6 +92,12 @@ class _CallPageState extends State<CallPage> with SingleTickerProviderStateMixin
     CallService.instance.markPage(false);
     super.dispose();
   }
+
+  String get _safetyHint => _l(
+        'اگر شکلک‌ها در هر دو گوشی یکی بود، تماس امن است',
+        'If both phones show the same emoji, the call is secure',
+        'إذا ظهرت الرموز نفسها على الهاتفين فالمكالمة آمنة',
+      );
 
   String _fmt(Duration d) {
     final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
@@ -186,7 +193,11 @@ class _CallPageState extends State<CallPage> with SingleTickerProviderStateMixin
             child: Column(
               children: [
                 const Spacer(flex: 3),
-                _avatarWithHalo(),
+                // روی گوشی‌های کوتاه، عکس کوچک‌تر می‌شود تا کد امنیت جا شود
+                if (s.safetyCode != null && MediaQuery.of(context).size.height < 760)
+                  SizedBox(height: 150, child: FittedBox(child: _avatarWithHalo()))
+                else
+                  _avatarWithHalo(),
                 const SizedBox(height: 26),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -217,6 +228,10 @@ class _CallPageState extends State<CallPage> with SingleTickerProviderStateMixin
                   _pill(Icons.person_add_alt_1_rounded, CT.t('add_to_friends'), _addFriend),
                 ],
                 const Spacer(flex: 4),
+                if (s.phase == CallPhase.connected && s.safetyCode != null) ...[
+                  CallSafetyCodeView(code: s.safetyCode!, hint: _safetyHint),
+                  const SizedBox(height: 14),
+                ],
                 if (incomingRinging)
                   _incomingControls()
                 else if (!ended)
@@ -314,7 +329,7 @@ class _CallPageState extends State<CallPage> with SingleTickerProviderStateMixin
               case _VMode.pip:
                 pipRect = true;
                 final pw = w * _pipW[_pipSize], ph = pw * 4 / 3;
-                final off = _pipOff ?? Offset(w - pw - 14, pad.top + 78);
+                final off = _pipOff ?? Offset(w - pw - 14, pad.top + (s.safetyCode == null ? 78 : 210));
                 final pip = Rect.fromLTWH(
                   off.dx.clamp(0.0, w - pw).toDouble(),
                   off.dy.clamp(0.0, h - ph).toDouble(),
@@ -421,6 +436,10 @@ class _CallPageState extends State<CallPage> with SingleTickerProviderStateMixin
                                   style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w600)),
                               const SizedBox(height: 4),
                               Text(_fmt(s.elapsed), style: const TextStyle(color: Colors.white70, fontSize: 15)),
+                              if (s.safetyCode != null) ...[
+                                const SizedBox(height: 6),
+                                CallSafetyCodeView(code: s.safetyCode!, hint: _safetyHint),
+                              ],
                             ],
                           ),
                         ),
