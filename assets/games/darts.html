@@ -72,16 +72,17 @@ table{width:100%;border-collapse:collapse;text-align:center;font-size:13px}td,th
 #hint{color:#ffd24a;font-weight:800}
 body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;background:conic-gradient(from 160deg at 50% -8%,transparent,#cfe4ff1c 20deg,transparent 40deg)}
 #menu{overflow-y:auto}#menu>*{flex-shrink:0}.mode{min-height:50px}.grid{gap:6px}
+.logo b{line-height:1.5;padding-bottom:4px}
 </style></head><body>
 <canvas id="cv"></canvas><canvas id="guide"></canvas><div id="ret"></div>
 <div id="hud"><div id="brand">سایروس توریست</div><div id="pls"></div><div id="info"><div id="round"></div><div id="turnD"></div><div id="hint"></div></div></div>
 <div id="pw"><i></i><b></b></div><div id="tip"></div><div id="ban"></div>
 <div id="tools"><button id="bMenu">☰</button><button id="bL">↶</button><button id="bZ">🔍</button><button id="bR">↷</button><button id="bSnd">🔊</button></div>
 <div class="scr" id="menu">
- <div class="logo"><small>سایروس توریست</small><b>دارت سه‌بعدی</b><div class="chip" id="stat"></div><div class="wm"><button data-a="wallet">👛 والت سایروس توریست<small id="bal">…</small></button><button data-a="market">🛒 مارکت سایروس توریست<small>خرید با سکه</small></button></div></div>
+ <div class="logo"><small>سایروس توریست</small><b>دارت سه‌بعدی</b><div class="chip" id="stat"></div><div class="wm"><button data-a="wallet">👛 کیف پول سایروس توریست<small id="bal">…</small></button><button data-a="market">🛒 بازارچه سایروس توریست<small>خرید با سکه</small></button></div></div>
  <div style="display:flex;flex-direction:column;gap:9px;align-items:center">
  <div class="grid">
-  <button class="mode m1 wide" data-a="bot"><b>🤖 بازی با رایانه</b><small>۱ تا ۳ حریف · مبتدی، حرفه‌ای، استاد · ۳۰۱ و ۵۰۱</small></button>
+  <button class="mode m1 wide" data-a="bot"><b>🤖 بازی با رایانه</b><small>۱ تا ۳ حریف · ساده، میانه، سخت · ۳۰۱ و ۵۰۱</small></button>
   <button class="mode m5 wide" data-a="near"><b>📡 گوشی‌های اطراف</b><small>۲ تا ۴ نفر · شبکه‌ی نزدیک · بدون اینترنت</small></button>
   <button class="mode m3" data-a="friend"><b>👥 دوستانه</b><small>۲ تا ۴ نفر روی یک گوشی</small></button>
   <button class="mode m4" data-a="cup"><b>🏆 جام حذفی</b><small>چهار نفر · دو نیمه‌نهایی و دور پایانی</small></button>
@@ -287,7 +288,7 @@ async function play(h){if(!G||busy)return;const g=gen;busy=1;if(h.b===undefined)
 function flash(){const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:9;pointer-events:none;background:radial-gradient(circle,#ffeaa0aa,transparent 65%);transition:opacity .6s';document.body.appendChild(d);requestAnimationFrame(()=>d.style.opacity=0);setTimeout(()=>d.remove(),700)}
 /* ---------- سکه، آتش‌بازی ---------- */
 const STEPS=[100,120,140,160,180,200],prize=()=>STEPS[Math.min(SV.streak,STEPS.length-1)];
-let BALC=0;const showBal=b=>{BALC=b;$('#bal').textContent='🪙 '+fa(b)+' سکه'};window.__bal=showBal;
+let BALC=0;const showBal=b=>{BALC=b;$('#bal').textContent=LANG==='fa'?'🪙 '+fa(b)+' سکه':'🪙 '+b+' CYR'};window.__bal=showBal;
 const loadBal=()=>eco('bal').then(r=>{if(r.ok)showBal(r.bal)});
 const fx=$('#fx'),f2=fx.getContext('2d');let sparks=[],fwRun=0;
 function fireworks(sec){const end=performance.now()+sec*1000;let nxt=0,id=++fwRun;fx.width=innerWidth;fx.height=innerHeight;
@@ -320,14 +321,14 @@ async function finish(){const g=gen,S=G.S,w=S.win,P=S.pl[w],me=G.net?G.net.me:0;
 if(G.cup){const c=G.cup;c.win.push(c.cur[w]);if(c.win.length<3){cupBtn='<button class="btn" id="x1">مسابقه بعدی ▶</button>'}else{head='🏆 قهرمان جام: '+esc(c.names[c.win[2]])}}
  const rows=S.pl.map((p,i)=>`<tr><td style="color:${COL[i]}">${esc(p.n)}</td><td>${fa(p.sc)}</td><td>${fa(p.th)}</td><td>${fa(p.th?Math.round(p.tot/p.th*3):0)}</td></tr>`).join('');
  const again=G.net?(G.net.me===0?'<button class="btn" id="x2">دوباره</button>':'<div style="text-align:center;margin-top:8px">میزبان می‌تواند دوباره آغاز کند</div>'):G.cup?(cupBtn?'':'<button class="btn" id="x2">جام بعدی ▶</button>'):'<button class="btn" id="x2">'+(kind==='tour'?'نقشهٔ تور':pay?'گام بعدی ▶ +'+fa(prize())+' سکه':'دوباره')+'</button>';
- const coinBox=(pay?`<div class="prize">+${fa(got)} سکه</div>${got?'':'<div style="text-align:center">سقف سکهٔ امروز پر شده است</div>'}${ladder()}`:got?`<div class="prize">+${fa(got)} سکه</div>`:'')+(party||pay?'<button class="btn s" id="xw">👛 والت</button>':'');
+ const coinBox=(pay?`<div class="prize">+${fa(got)} سکه</div>${got?'':'<div style="text-align:center">سقف سکهٔ امروز پر شده است</div>'}${ladder()}`:got?`<div class="prize">+${fa(got)} سکه</div>`:'')+(party||pay?'<button class="btn s" id="xw">👛 کیف پول</button>':'');
  dlg(`<h2>${head}</h2>${coinBox}<table><tr><th>بازیکن</th><th>امتیاز</th><th>تیر</th><th>میانگین</th></tr>${rows}</table>${cupBtn}${again}<button class="btn s" id="x3">${G.net?'برون رفت':'پایان بازی'}</button>`);
  const o=G.opt,c=G.cup;if($('#x1'))$('#x1').onclick=()=>cupMatch(c);if($('#x2'))$('#x2').onclick=()=>{stopFw();if(G.net)hostPick();else if(c)startCup();else o()};if($('#xw'))$('#xw').onclick=()=>ACT.wallet();$('#x3').onclick=()=>G.net?exitGame():menu()}
 /* ---------- حالت‌ها ---------- */
 const today=()=>new Date().toISOString().slice(0,10);
 function dlg(h){$('#box').innerHTML=h;$('#dlg').classList.add('on')}const closeDlg=()=>$('#dlg').classList.remove('on');
 function menu(){stopFw();gen++;G=null;busy=0;fly=null;stuck=[];focus=null;closeDlg();['hud','tools','pw','ret'].forEach(i=>$('#'+i).style.display='none');$('#tip').textContent='';$('#menu').classList.add('on');
- $('#stat').textContent=`🏅 ${fa(SV.wins)} برد از ${fa(SV.games)} · بهترین نوبت ${fa(SV.bestTurn)} · 🎁 جایزهٔ برد بعدی ${fa(prize())} سکه`;loadBal()}
+ $('#stat').textContent=`🏅 ${fa(SV.wins)} برد از ${fa(SV.games)} · بهترین نوبت ${fa(SV.bestTurn)} · 🎁 جایزهٔ برد بعدی ${fa(prize())} سکه`;enStat();loadBal()}
 const CH={start:301,dout:0,bots:1,lv:1,hum:2};
 const seg=(k,list)=>`<div class="seg">${list.map(([v,l])=>`<button data-k="${k}" data-v="${v}" class="${CH[k]===v?'on':''}">${l}</button>`).join('')}</div>`;
 function form(title,rows,go,label='آغاز بازی'){const draw=()=>{dlg(`<h2>${title}</h2>${rows.map(([n,k,l])=>`<div class="row"><span>${n}</span>${seg(k,l)}</div>`).join('')}<button class="btn" id="go">${label}</button><button class="btn s" id="bk">بازگشت</button>`);
@@ -372,14 +373,21 @@ function treasure(){const m=mis(),done=MIS.every(([,k,n])=>m[k]>=n);
  dlg(`<h2>🎁 گنجینه</h2>${MIS.map(([t,k,n])=>`<div class="row"><span>${t}</span><b>${m[k]>=n?'✅':fa(m[k])+' از '+fa(n)}</b></div>`).join('')}<button class="btn" id="ch" ${done&&!m.open?'':'disabled style="opacity:.5"'}>${m.open?'صندوق امروز باز شد':'گشودن صندوق · ۵۰ سکه'}</button><h2>نشان‌ها</h2>${MEDAL.map(([t,f])=>`<div class="row" style="opacity:${f()?1:.4}"><span>${t}</span><b>${f()?'🏅':'بسته'}</b></div>`).join('')}<button class="btn s" id="bk">بازگشت</button>`);
  $('#bk').onclick=menu;
  $('#ch').onclick=async()=>{if(opening||m.open||!done)return;opening=1;const r=await eco('add',50);opening=0;if(!r.ok){toast('ارتباط برقرار نشد؛ دوباره بزنید');return}m.open=1;save();showBal(r.bal);if(r.extra){toast(fa(r.extra)+' سکه گرفتی');sCheer(1);fireworks(2)}else toast('سقف سکه‌ی امروز پر شده است');treasure()}}
+/* ---------- زبان نمای ورودی: همانند صفحهٔ بازی‌ها (پارسی یا انگلیسی) ---------- */
+const EN={bot:['Play vs computer','1–3 rivals · Easy, Medium, Hard · 301 and 501'],near:['Nearby phones','2–4 players · local network · no internet'],friend:['Friendly','2–4 players on one phone'],cup:['Knockout cup','4 players · semi-finals and final'],tour:['Iran tour','11 cities, rival by rival'],clock:['Round the clock','1 to 20 and bull, vs computer'],balloon:['Balloon hunt','21 darts; gold balloon scores 3'],cricket:['Cricket','15–20 and bull, vs computer'],practice:['Practice','Throw path guide'],record:['High score','30 darts, most points'],off:['Online match','Coming soon'],daily:['Daily challenge'],settings:['Settings & shop'],treasure:['Treasures'],records:['My best'],help:['How to play'],exit:['Exit'],wallet:['Cyrus Tourist wallet'],market:['Cyrus Tourist market','Buy with coins']};
+const enStat=()=>{if(LANG!=='fa')$('#stat').textContent=`🏅 ${SV.wins} wins of ${SV.games} · best turn ${SV.bestTurn} · 🎁 next prize ${prize()} CYR`};
+const FA0=new Map();
+function put(n,v){if(!n)return;if(!FA0.has(n))FA0.set(n,n.textContent);n.textContent=LANG==='fa'?FA0.get(n):v}
+window.onLang=()=>{document.querySelectorAll('#menu button').forEach(b=>{const k=b.dataset.a||'off',t=EN[k];if(!t)return;const h=b.querySelector('b'),sm=b.querySelector('small'),ic=b.querySelector('.ic');put(ic&&ic.nextSibling,t[0]);if(sm&&k!=='wallet')put(sm,t[1])});
+ put($('.logo>small'),'Cyrus Tourist');put($('.logo>b'),'3D Darts');$('#menu').dir=LANG==='fa'?'rtl':'ltr';if(!G&&!N){menu();showBal(BALC)}};
 const ACT={cricket:startCricket,balloon:startBalloon,treasure,tour:openTour,clock:startClock,bot:()=>form('🤖 بازی با رایانه',[['تعداد رایانه','bots',[[1,'۱'],[2,'۲'],[3,'۳']]],R_LV,...R_GAME],startBot),
  friend:()=>form('👥 مسابقه دوستانه',[['تعداد بازیکن','hum',[[2,'۲'],[3,'۳'],[4,'۴']]],...R_GAME],startFriend),
  cup:()=>form('🏆 جام حذفی چهار نفره',[R_LV,...R_GAME],startCup),practice:startPractice,record:startRecord,
  daily:()=>form('📅 چالش روز',[],startDaily,SV.daily===today()?'انجام شده ✓ — دوباره':'قبول می‌کنم'),
  near:()=>{if(IN)msg({id:0,a:'nearby',w:'darts'});else toast('این بخش داخل برنامه Cyrus Tourist کار می‌کند')},
  exit:()=>exitGame(),
- wallet:()=>{if(IN)msg({id:0,a:'wallet'});else toast('والت داخل برنامه Cyrus Tourist باز می‌شود')},
- market:()=>{if(IN)msg({id:0,a:'market'});else toast('مارکت داخل برنامه Cyrus Tourist باز می‌شود')},
+ wallet:()=>{if(IN)msg({id:0,a:'wallet'});else toast('کیف پول داخل برنامه Cyrus Tourist باز می‌شود')},
+ market:()=>{if(IN)msg({id:0,a:'market'});else toast('بازارچه داخل برنامه Cyrus Tourist باز می‌شود')},
  help:()=>{dlg('<h2>❓ آموزش</h2><div style="line-height:2;font-size:14px">۱) انگشت را روی صفحه بکشید تا نشانه حرکت کند (نشانه بالاتر از انگشت است).<br>۲) وقتی خط سفید کنار صفحه در ناحیه سبز است رها کنید. بالاتر = تیر بلند، پایین‌تر = تیر کوتاه.<br>۳) نگه‌داشتن طولانی، دست را می‌لرزاند.<br>۴) در ۳۰۱ و ۵۰۱ باید دقیقاً به صفر برسید. در «دوبرابر» تیر آخر باید دوبرابر یا مرکز باشد.<br>امتیاز مرکز ۵۰ است.</div><div class="row"><span>پرتاب ساده (بدون نوار قدرت)</span><button class="btn s" id="ez" style="width:auto;margin:0">'+(SV.easy?'روشن':'خاموش')+'</button></div><button class="btn" id="bk">فهمیدم</button>');$('#ez').onclick=()=>{SV.easy^=1;save();ACT.help()};$('#bk').onclick=closeDlg},
  records:()=>{dlg(`<h2>🏅 بهترین‌های من</h2><div class="row"><span>برد / بازی</span><b>${fa(SV.wins)} / ${fa(SV.games)}</b></div><div class="row"><span>بهترین سه تیر</span><b>${fa(SV.bestTurn)}</b></div><div class="row"><span>تعداد ۱۸۰</span><b>${fa(SV.best180)}</b></div><div class="row"><span>بهترین امتیاز ۳۰ تیر</span><b>${fa(SV.record)}</b></div><table>${SV.hist.map(h=>`<tr><td>${h[0]}</td><td>${esc(h[1])}</td><td>${h[2]?'✅':'—'}</td><td>${fa(h[3])}</td></tr>`).join('')}</table><button class="btn" id="bk">بستن</button>`);$('#bk').onclick=closeDlg},
  settings:()=>settings()};
@@ -482,7 +490,6 @@ window.__netConn=(i,ok)=>{if(!N||N.me!==0)return;ok?N.gone.delete(i):N.gone.add(
   if(!ok&&G.S.pl.filter(p=>!p.gone).length<2)toast('بقیه بازیکنان رفتند');sendState();hud();pump()}};
 window.__netLink=(i,ok)=>{if(N)toast(ok?'✅ ارتباط برقرار شد':'ارتباط ضعیف است؛ منتظر اتصال دوباره…')};
 setInterval(()=>{if(!N||!G||!G.net)return;if(N.me===0){if(!busy){if(G.S.win<0&&G.S.turn!==0&&performance.now()-N.idle>90000){N.q.push({s:G.S.seq,f:G.S.turn,h:{x:3,y:0,p:1}});N.idle=performance.now();pump()}sendState()}}else if(N.pend&&!busy)netRaw(N.pend)},2500);
-window.__setLang=()=>{};
 document.addEventListener('visibilitychange',()=>{aim=null});
 orient(1);
 $('#ret').style.borderColor=RETS[SV.ret][2];
