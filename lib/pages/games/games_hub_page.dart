@@ -839,6 +839,38 @@ class _GamesHubPageState extends State<GamesHubPage> {
     );
   }
 
+  /// کلید بزرگ و برجستهٔ ورود به دارت (تصویر کامل، بدون برش).
+  Widget _dartsEntry(VoidCallback onTap) {
+    final r = BorderRadius.circular(22);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: r,
+        border: Border.all(color: gGold, width: 2),
+        boxShadow: const [BoxShadow(color: Color(0xFF6B4A0E), offset: Offset(0, 6)), BoxShadow(color: Colors.black54, offset: Offset(0, 12), blurRadius: 16)],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Material(
+          color: gPanel,
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Ink.image(image: const AssetImage('assets/images/games/darts_entry.webp'), fit: BoxFit.cover, child: const AspectRatio(aspectRatio: 16 / 9)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(GameT.fa ? 'دارت سه‌بعدی' : '3D Darts', textAlign: TextAlign.center, style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 20)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _gameCard(String emoji, String title, VoidCallback? onTap, {Widget? icon}) {
     final soon = onTap == null;
     return Opacity(
@@ -910,6 +942,8 @@ class _GamesHubPageState extends State<GamesHubPage> {
                 const TradeEntryCards(),
                 _goalsCard(),
                 const SizedBox(height: 12),
+                _dartsEntry(() => _push(const HtmlCoinGamePage(asset: 'assets/games/darts.html', titleFa: 'دارت سه‌بعدی سایروس', titleEn: 'Cyrus 3D Darts', prefKey: 'dt', bg: Color(0xFF070B18), barColor: Color(0xFF12256A), dailyCap: 1500))),
+                const SizedBox(height: 12),
                 const TvCastCard(),
                 const SizedBox(height: 12),
                 const RadioCard(),
@@ -952,7 +986,6 @@ class _GamesHubPageState extends State<GamesHubPage> {
                     _gameCard('😎', GameT.fa ? 'حدس ایموجی' : 'Emoji Guess', () => _push(const HtmlCoinGamePage(asset: 'assets/games/emoji.html', titleFa: 'حدس ایموجی', titleEn: 'Emoji Guess', prefKey: 'em', bg: Color(0xFF8A5A1E), barColor: Color(0xFFE8545E), dailyCap: 150))),
                     _gameCard('🎳', GameT.fa ? 'بولینگ سه‌بعدی' : '3D Bowling', () => _push(const HtmlCoinGamePage(asset: 'assets/games/bowling.html', titleFa: 'بولینگ سه‌بعدی', titleEn: '3D Bowling', prefKey: 'bw', bg: Color(0xFF070B1A), barColor: Color(0xFF12256A), dailyCap: 250))),
                     _gameCard('🏹', GameT.fa ? 'کمان‌اندازی سه‌بعدی' : '3D Archery', () => _push(const HtmlCoinGamePage(asset: 'assets/games/archery.html', titleFa: 'کمان‌اندازی سه‌بعدی', titleEn: '3D Archery', prefKey: 'ar', bg: Color(0xFF0B1A12), barColor: Color(0xFF14532D), dailyCap: 250))),
-                    _gameCard('🎯', GameT.fa ? 'دارت سه‌بعدی' : '3D Darts', () => _push(const HtmlCoinGamePage(asset: 'assets/games/darts.html', titleFa: 'دارت سه‌بعدی سایروس', titleEn: 'Cyrus 3D Darts', prefKey: 'dt', bg: Color(0xFF070B18), barColor: Color(0xFF12256A), dailyCap: 1500))),
                     _gameCard('💅', GameT.fa ? 'سالن زیبایی سایروس' : 'Cyrus Beauty Market', () => _push(const HtmlCoinGamePage(asset: 'assets/games/beauty.html', titleFa: 'سالن زیبایی سایروس', titleEn: 'Cyrus Beauty Market', prefKey: 'bt', bg: Color(0xFFFDEAF2), barColor: Color(0xFFB87ADF), dailyCap: 0)), icon: const BeautySalonIcon(height: 92)),
                     _gameCard('👶', GameT.fa ? 'دنیای کوچولوی من' : 'My Little World', () => _push(const HtmlCoinGamePage(asset: 'assets/games/little_world.html', titleFa: 'دنیای کوچولوی من', titleEn: 'My Little World', prefKey: 'lw', bg: Color(0xFFFFF4FB), barColor: Color(0xFFB074FF), dailyCap: 0)), icon: const LittleWorldIcon(size: 104)),
                   ],
