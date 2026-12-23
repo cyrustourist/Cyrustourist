@@ -19,6 +19,7 @@ import 'ludo_layouts.dart';
 import 'ludo_prefs.dart';
 import 'game_wheel.dart';
 import '../../services/tv_cast_server.dart';
+import '../trade/cyr_wallet_page.dart';
 import '../groups/group_ui.dart' show gPanel, gGold;
 import 'tv_simple_sheet.dart' show TvSimpleSheet;
 import 'pool_link.dart';
@@ -171,7 +172,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
   }
 
   /// بیلیارد تمام‌صفحه اجرا می‌شود (بدون نوار عنوان و نوارهای سیستم) تا میز بزرگ‌تر دیده شود.
-  bool get _full => widget.asset.endsWith('/pool.html') || widget.asset.endsWith('/bowling.html') || widget.asset.endsWith('/archery.html') || widget.asset.endsWith('/traffic.html') || widget.asset.endsWith('/little_world.html') || widget.asset.endsWith('/ludo_boards.html');
+  bool get _full => widget.asset.endsWith('/pool.html') || widget.asset.endsWith('/bowling.html') || widget.asset.endsWith('/archery.html') || widget.asset.endsWith('/darts.html') || widget.asset.endsWith('/traffic.html') || widget.asset.endsWith('/little_world.html') || widget.asset.endsWith('/ludo_boards.html');
 
   bool get _isPool => widget.asset.endsWith('/pool.html');
 
@@ -179,7 +180,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
 
   /// صفحه روشن می‌ماند تا گوشی مهمان در نوبت حریف قفل نشود و از بازی دونفره بیرون نیفتد.
   void _keepAwake(bool on) {
-    if (!_isPool) return;
+    if (!_isPool && !widget.asset.endsWith('/darts.html')) return;
     try {
       _screenCh.invokeMethod<dynamic>('screen', <String, dynamic>{'on': on});
     } catch (_) {}
@@ -691,7 +692,8 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
           _reply(id, ok, GameEconomy.balance);
           break;
         case 'add':
-          final g = (n > 0 && n <= 150) ? await _grant(n) : 0;
+          final maxAdd = widget.asset.endsWith('/darts.html') ? 200 : 150;
+          final g = (n > 0 && n <= maxAdd) ? await _grant(n) : 0;
           _reply(id, true, GameEconomy.balance, g);
           break;
         case 'vib':
@@ -724,6 +726,10 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
           await showGameShop(context);
           if (mounted) _c.runJavaScript('window.__bal&&window.__bal(${GameEconomy.balance})');
           break;
+        case 'wallet':
+          await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CyrWalletPage()));
+          if (mounted) _c.runJavaScript('window.__bal&&window.__bal(${GameEconomy.balance})');
+          break;
         case 'lbgo':
           // «ثبت و ادامه بازی» در صفحهٔ تخته‌های منچ: برگهٔ تنظیمات هم بسته می‌شود و مستقیم به بازی برمی‌گردیم
           Navigator.of(context).pop(true);
@@ -746,7 +752,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
           }
           break;
         case 'nearby':
-          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => GgLobbyPage(moto: what == 'moto', game: what == 'traffic' || what == 'moto' ? 'traffic' : (what == 'racing' ? 'racing' : (what == 'shooting' ? 'shooting' : (what == 'archery' ? 'archery' : 'billiards'))))));
+          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => GgLobbyPage(moto: what == 'moto', game: what == 'traffic' || what == 'moto' ? 'traffic' : (what == 'racing' ? 'racing' : (what == 'shooting' ? 'shooting' : (what == 'archery' ? 'archery' : (what == 'darts' ? 'darts' : 'billiards')))))));
           break;
       }
     } catch (_) {}
