@@ -55,6 +55,16 @@ table{width:100%;border-collapse:collapse;text-align:center;font-size:13px}td,th
 @keyframes fall{to{transform:translateY(105vh) rotate(600deg)}}
 @media (max-height:760px){#tools button{width:38px;height:38px}#tip{bottom:calc(52px + env(safe-area-inset-bottom))}.logo small{font-size:10px}.logo b{font-size:34px}.chip{margin-top:2px;padding:3px 10px;font-size:11px}.wm{margin-top:4px}.wm button{padding:4px}.grid{gap:6px}.mode{min-height:52px;padding:5px 10px}.mode b{font-size:14px}.mode small{font-size:10px}.wide{min-height:44px}.dk{padding:5px 8px;font-size:11px}}
 .tabs{display:flex;gap:4px;margin-bottom:8px}.tabs button{flex:1;padding:7px 0;border-radius:10px;background:#ffffff14;font-size:12px}.tabs button.on{background:#35d0ff;color:#06101e;font-weight:800}.it{display:flex;align-items:center;gap:10px;width:100%;border-radius:13px;padding:10px;margin-top:7px;background:#ffffff14;border:2px solid transparent;font-size:14px}.it.on{border-color:#7affc9}.it i{width:30px;height:30px;border-radius:50%;flex:none;border:2px solid #fff8}.it span{flex:1;text-align:start}.it b{font-size:12px;color:#ffd24a}
+.mode,.dk,.btn,.wm button{border:2px solid;border-color:#f4f7ff #7d889c #4c566b #c9d2e3;box-shadow:0 5px 0 #1b2236,0 8px 12px #0008,inset 0 1px 0 #fff6;position:relative;overflow:hidden}
+.mode:active,.dk:active,.btn:active,.wm button:active{transform:translateY(4px);box-shadow:0 1px 0 #1b2236,inset 0 3px 8px #0008}
+.mode:not(.off)::after{content:"";position:absolute;top:0;bottom:0;width:30%;left:-45%;background:linear-gradient(100deg,transparent,#fff5,transparent);animation:sh 4s infinite}
+@keyframes sh{40%,100%{left:130%}}
+.ic{width:1.3em;height:1.3em;vertical-align:-.3em;margin-inline-end:5px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#menu::before{content:"";position:fixed;inset:-20% -20% 30%;pointer-events:none;background:conic-gradient(from 150deg at 20% 0,transparent,#ffe9a02e 25deg,transparent 50deg),conic-gradient(from 160deg at 80% 0,transparent,#8fd0ff2e 25deg,transparent 50deg);animation:beam 5s ease-in-out infinite alternate}
+@keyframes beam{from{transform:translateX(-6%)}to{transform:translateX(6%)}}
+.logo b{background:linear-gradient(#fff6c2,#ffc938 50%,#9a6200);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+.map{width:100%;transform:perspective(500px) rotateX(28deg);filter:drop-shadow(0 12px 0 #06251c);font-size:4px;text-anchor:middle;direction:rtl}
+@media(prefers-reduced-motion:reduce){.mode::after,#menu::before{animation:none!important}}
 </style></head><body>
 <canvas id="cv"></canvas><canvas id="guide"></canvas><div id="ret"></div>
 <div id="hud"><div id="brand">CYRUS TOURIST</div><div id="pls"></div><div id="info"><div id="round"></div><div id="turnD"></div><div id="hint"></div></div></div>
@@ -68,6 +78,8 @@ table{width:100%;border-collapse:collapse;text-align:center;font-size:13px}td,th
   <button class="mode m5 wide" data-a="near"><b>📡 گوشی‌های اطراف</b><small>۲ تا ۴ نفر · وای‌فای / مش · بدون اینترنت</small></button>
   <button class="mode m3" data-a="friend"><b>👥 دوستانه</b><small>۲ تا ۴ نفر روی یک گوشی</small></button>
   <button class="mode m4" data-a="cup"><b>🏆 جام حذفی</b><small>چهار نفر · دو نیمه‌نهایی و فینال</small></button>
+  <button class="mode m1" data-a="tour"><b>🗺️ تور ایران</b><small>۱۱ شهر، حریف به حریف</small></button>
+  <button class="mode m3" data-a="clock"><b>🕐 دور ساعت</b><small>۱ تا ۲۰ و وسط، با ربات</small></button>
   <button class="mode m2" data-a="practice"><b>🎯 تمرین</b><small>راهنمای مسیر پرتاب</small></button>
   <button class="mode m2" data-a="record"><b>📈 رکوردگیری</b><small>۳۰ تیر، بیشترین امتیاز</small></button>
   <button class="mode off wide" disabled><b>🌐 مسابقه آنلاین</b><small>به‌زودی</small></button>
@@ -127,7 +139,7 @@ const confetti=()=>{for(let i=0;i<50;i++){const d=document.createElement('i');d.
 'use strict';
 const ORDER=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5],COL=['#2a6bff','#ff3d6a','#1fb86a','#ff9a3c'],BOTN=['آرش','میترا','داریوش'],LVN=['مبتدی','حرفه‌ای','استاد'],SIG=[.4,.19,.085];
 const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const SV=Object.assign({venue:0,skin:0,own:[0],snd:1,easy:0,wins:0,games:0,best180:0,bestTurn:0,record:0,avg:0,daily:'',hist:[],streak:0,open:0,board:0,ret:0,fw:0,bought:[],sens:1,vib:1,follow:1},LS.g('cx_dt',{}));const save=()=>LS.s('cx_dt',SV);
+const SV=Object.assign({venue:0,skin:0,own:[0],snd:1,easy:0,wins:0,games:0,best180:0,bestTurn:0,record:0,avg:0,daily:'',hist:[],streak:0,open:0,tour:0,board:0,ret:0,fw:0,bought:[],sens:1,vib:1,follow:1},LS.g('cx_dt',{}));const save=()=>LS.s('cx_dt',SV);
 /* ---------- صدا ---------- */
 let AC,NB;const au=()=>{if(!SV.snd)return null;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume();if(!NB){NB=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}}catch(e){return null}return AC};
 function tone(f,d,ty,v,to,at){const a=au();if(!a)return;const o=a.createOscillator(),g=a.createGain(),T=a.currentTime+(at||0);o.type=ty||'sine';o.frequency.setValueAtTime(f,T);if(to)o.frequency.exponentialRampToValueAtTime(to,T+d);g.gain.setValueAtTime(v||.15,T);g.gain.exponentialRampToValueAtTime(.001,T+d);o.connect(g);g.connect(a.destination);o.start(T);o.stop(T+d)}
@@ -183,6 +195,7 @@ const newState=(mode,names,o={})=>({mode,dout:o.dout?1:0,max:o.max||0,seq:0,turn
 function apply(S,h){const P=S.pl[S.turn],s=h.b?{p:0,d:0,l:'برگشت!'}:score(h.x,h.y),ev={s,by:S.turn,end:0,bust:0};
  if(S.dart===0){P.st=P.sc;S.tsum=0}
  if(S.mode==='x01'){const n=P.sc-s.p;if(n<0||(S.dout&&(n===1||(n===0&&!s.d)))){ev.bust=1;P.tot-=S.tsum;P.sc=P.st;ev.end=1}else{P.sc=n;S.tsum+=s.p;P.tot+=s.p;if(!n)S.win=S.turn}}
+ else if(S.mode==='clock'){const mid=!h.b&&Math.hypot(h.x,h.y)<=.159,n=mid||!s.p?0:s.p/(s.t?3:s.d?2:1);if(P.sc===21?mid:n===P.sc){P.sc++;if(P.sc>21)S.win=S.turn}}
  else{P.sc+=s.p;S.tsum+=s.p;P.tot+=s.p}
  P.th++;S.dart++;S.seq++;ev.sum=S.tsum;
  if(S.dart>=3)ev.end=1;
@@ -193,12 +206,13 @@ const lastActive=S=>{for(let i=S.pl.length-1;i>=0;i--)if(!S.pl[i].gone)return i;
 function advance(S){const n=S.pl.length;let t=S.turn;for(let k=0;k<n;k++){t=(t+1)%n;if(t===0)S.round++;if(!S.pl[t].gone)break}S.turn=t;S.dart=0;S.tsum=0}
 /* ---------- هدف‌گیری ربات ---------- */
 function pt(n,m){if(n===50)return[0,0];if(n===25)return[0,.11];const d=ORDER.indexOf(n)*Math.PI/10,r=m===3?1.03:m===2?1.66:1.33;return[Math.sin(d)*r,Math.cos(d)*r]}
-function botAim(S,lv){const sc=S.mode==='x01'?S.pl[S.turn].sc:999;
+function botAim(S,lv){if(S.mode==='clock'){const n=S.pl[S.turn].sc;return n>20?pt(50):pt(n,1)}
+ const sc=S.mode==='x01'?S.pl[S.turn].sc:999;
  if(sc===50)return pt(50);if(sc<=40&&sc%2===0)return S.dout||sc>20?pt(sc/2,2):pt(sc,1);
  if(sc<=20)return S.dout?pt(1,1):pt(sc,1);if(sc<=40)return pt(S.dout?(sc%2?Math.min(19,sc-32>0?sc-32:1):sc/2):Math.min(20,sc-20),1);
  if(sc<=60)return pt(Math.min(20,sc-40)||20,1);return pt(20,lv?3:1)}
 const gauss=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(6.283*Math.random());
-function botHit(S,lv){const[x,y]=botAim(S,lv),s=SIG[lv];return{x:x+gauss()*s,y:y+gauss()*s*1.08,p:1}}
+function botHit(S,lv){const[x,y]=botAim(S,lv),s=G&&G.S===S&&G.sig||SIG[lv];return{x:x+gauss()*s,y:y+gauss()*s*1.08,p:1}}
 /* ---------- بازی ---------- */
 let G=null,stuck=[],fly=null,busy=0,gen=0,view={yaw:0,zoom:0},cam={e:[0,0,9],g:[0,0,0]},focus=null;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -208,9 +222,9 @@ const curType=()=>!G?'':G.S.pl[G.S.turn]&&G.bots[G.S.turn]!=null?'bot':G.net&&G.
 const canAim=()=>G&&!busy&&G.S.win<0&&curType()==='me'&&!(G.net&&G.net.pend)&&!$('.scr.on');
 function hud(){if(!G)return;const S=G.S;$('#pls').innerHTML=S.pl.map((p,i)=>`<div class="pc${i===S.turn?' on':''}${p.gone?' gone':''}" style="border-top-color:${COL[i]}"><span>${esc(p.n)}</span><b>${G.kind==='practice'?fa(p.sc):fa(p.sc)}</b><small>میانگین ${fa(p.th?Math.round(p.tot/p.th*3):0)}</small></div>`).join('');
  $('#round').textContent=G.cupName||('دور '+fa(S.round));$('#turnD').textContent='🎯'.repeat(3-S.dart)+' · '+fa(S.tsum);
- let h='';const sc=S.pl[S.turn].sc;if(S.mode==='x01'){if(sc===50)h='پایان: BULL';else if(sc<=40&&sc%2===0)h='پایان: D'+fa(sc/2);else if(!S.dout&&sc<=20)h='پایان: '+fa(sc);else h=S.dout?'دبل‌اوت':fa(S.pl[S.turn].st||sc)+' ◂'}$('#hint').textContent=h||G.label;
+ let h='';const sc=S.pl[S.turn].sc;if(S.mode==='clock')h='هدف: '+(sc>20?'وسط':fa(sc));if(S.mode==='x01'){if(sc===50)h='پایان: BULL';else if(sc<=40&&sc%2===0)h='پایان: D'+fa(sc/2);else if(!S.dout&&sc<=20)h='پایان: '+fa(sc);else h=S.dout?'دبل‌اوت':fa(S.pl[S.turn].st||sc)+' ◂'}$('#hint').textContent=h||G.label;
  const c=curType();$('#tip').textContent=S.win>=0?'':c==='me'?(SV.easy?'بکشید و نشانه بگیرید، رها کنید':'بکشید و نشانه بگیرید؛ وقتی خط در ناحیه سبز است رها کنید'):'نوبت '+S.pl[S.turn].n+'…'}
-function begin(o){gen++;stopFw();if(['bot','near','cup','daily'].includes(o.kind)){if(SV.open&&o.kind!=='near')SV.streak=0;SV.open=1;save()}closeDlg();$('#menu').classList.remove('on');G={kind:o.kind,S:o.S,bots:o.bots||{},lv:o.lv||0,net:o.net||null,cup:o.cup||null,cupName:o.cupName||'',label:o.label||'',opt:o.opt};stuck=[];fly=null;busy=0;focus=null;view={yaw:0,zoom:0};
+function begin(o){gen++;stopFw();if(['bot','near','cup','daily','tour'].includes(o.kind)){if(SV.open&&o.kind!=='near')SV.streak=0;SV.open=1;save()}closeDlg();$('#menu').classList.remove('on');G={kind:o.kind,S:o.S,bots:o.bots||{},lv:o.lv||0,net:o.net||null,cup:o.cup||null,cupName:o.cupName||'',label:o.label||'',opt:o.opt,sig:o.sig,ti:o.ti};stuck=[];fly=null;busy=0;focus=null;view={yaw:0,zoom:0};
  $('#hud').style.display='block';$('#tools').style.display='flex';introT=performance.now();hud();banner(o.cupName||'شروع!');tone(440,.3,'triangle',.15,880);next()}
 async function next(){const g=gen;hud();if(!G||G.S.win>=0)return;if(curType()==='bot'){await wait(900);while(g===gen&&$('.scr.on'))await wait(300);if(g!==gen||busy)return;play(botHit(G.S,G.lv))}}
 /* پرواز تیر: سهمی، چرخش دور محور و نشستن روی تخته */
@@ -224,7 +238,7 @@ async function play(h){if(!G||busy)return;const g=gen;busy=1;if(h.b===undefined)
  const ev=apply(G.S,h),human=G.bots[by]==null;focus={x:h.x,y:h.y,t:performance.now()};
  banner(ev.bust?'سوخت!':ev.s.l+(ev.s.p?' · '+fa(ev.s.p):''));
  if(ev.s.p>=50||ev.s.t){flash();sCheer(0)}
- if(ev.end&&!ev.bust&&ev.sum>=100){await wait(600);banner(ev.sum===180?'۱۸۰ !!!':fa(ev.sum)+' امتیاز');sCheer(ev.sum===180?1:.4);if(ev.sum===180){confetti();if(human){SV.best180++;save()}}}
+ if(ev.end&&!ev.bust&&ev.sum>=100){await wait(600);if(ev.sum===180)say('صد و هشتاد!');banner(ev.sum===180?'۱۸۰ !!!':fa(ev.sum)+' امتیاز');sCheer(ev.sum===180?1:.4);if(ev.sum===180){confetti();if(human){SV.best180++;save()}}}
  if(human&&ev.end&&!ev.bust&&ev.sum>SV.bestTurn){SV.bestTurn=ev.sum;save()}
  hud();await wait(ev.end?1250:420);if(g!==gen)return;
  if(ev.end){stuck=[];focus=null}busy=0;
@@ -244,25 +258,26 @@ function fireworks(sec){const end=performance.now()+sec*1000;let nxt=0,id=++fwRu
   for(const p of sparks){p.x+=p.vx;p.y+=p.vy;p.vy+=.05;p.vx*=.98;p.l-=.016;f2.fillStyle=`hsla(${p.h},100%,65%,${Math.max(0,p.l)})`;f2.beginPath();f2.arc(p.x,p.y,2.6,0,7);f2.fill()}
   if(t<end||sparks.length)requestAnimationFrame(step);else f2.clearRect(0,0,fx.width,fx.height)})(performance.now())}
 const stopFw=()=>{fwRun++;sparks=[];f2.clearRect(0,0,fx.width,fx.height)};
-async function reward(){const n=prize();SV.streak++;save();const r=await eco('add',n);if(r.ok)showBal(r.bal);return r.ok?r.extra||0:0}
+async function reward(min){const n=Math.max(prize(),min||0);SV.streak++;save();const r=await eco('add',n);if(r.ok)showBal(r.bal);return r.ok?r.extra||0:0}
 const ladder=()=>`<div class="lad">${STEPS.map((v,i)=>`<i class="${i<SV.streak?'d':i===Math.min(SV.streak,5)?'n':''}">${fa(v)}</i>`).join('')}</div>`;
 /* ---------- پایان ---------- */
 async function finish(){const g=gen,S=G.S,w=S.win,P=S.pl[w],me=G.net?G.net.me:0;if(G.done)return;G.done=1;
  const iWon=G.net?w===me:G.bots[w]==null,kind=G.kind;let coins=0,head='🏆 برنده: '+esc(P.n);
  if(kind!=='friend'&&kind!=='record'){SV.games++;if(iWon)SV.wins++}
  const mine=S.pl[me];if(mine.th)SV.avg=Math.round(mine.tot/mine.th*3);
- let pay=(kind==='bot'||kind==='near')&&iWon,party=iWon;
- if(kind==='bot'||kind==='near'){if(!iWon)SV.streak=0;SV.open=0}
+ let pay=(kind==='bot'||kind==='near'||kind==='tour')&&iWon,party=iWon;
+ if(kind==='tour'&&iWon&&G.ti===SV.tour)SV.tour++;
+ if(kind==='bot'||kind==='near'||kind==='tour'){if(!iWon)SV.streak=0;SV.open=0}
  if(kind==='record'){const v=mine.sc,best=v>SV.record;if(best)SV.record=v;head=(best?'🎉 رکورد تازه! ':'پایان رکوردگیری: ')+fa(v);if(best)coins=20;party=best}
  if(kind==='daily'){const ok=mine.sc===0;head=ok?'✅ چالش امروز را بردی':'این بار نشد';party=ok;SV.open=0;if(!ok)SV.streak=0;else if(SV.daily!==today()){SV.daily=today();pay=true}}
  SV.hist.unshift([today(),G.label,iWon?1:0,mine.th?Math.round(mine.tot/mine.th*3):0]);SV.hist.length=Math.min(8,SV.hist.length);save();
  let cupBtn='';
  if(G.cup){const c=G.cup,champ=c.win.length===2&&c.cur[w]===0;party=iWon;pay=champ;SV.open=0;if(!iWon&&c.cur.includes(0))SV.streak=0}
- save();let got=0;if(pay)got=await reward();else if(coins){const r=await eco('add',coins);if(r.ok){showBal(r.bal);got=r.extra||0}}if(g!==gen)return;
+ save();let got=0;if(pay)got=await reward(kind==='tour'?Math.min(200,100+G.ti*10):0);else if(coins){const r=await eco('add',coins);if(r.ok){showBal(r.bal);got=r.extra||0}}if(g!==gen)return;
  if(party){confetti();flash();sCheer(1);fireworks(pay?6:3.5)}else tone(260,.5,'triangle',.15,130);
 if(G.cup){const c=G.cup;c.win.push(c.cur[w]);if(c.win.length<3){cupBtn='<button class="btn" id="x1">مسابقه بعدی ▶</button>'}else{head='🏆 قهرمان جام: '+esc(c.names[c.win[2]])}}
  const rows=S.pl.map((p,i)=>`<tr><td style="color:${COL[i]}">${esc(p.n)}</td><td>${fa(p.sc)}</td><td>${fa(p.th)}</td><td>${fa(p.th?Math.round(p.tot/p.th*3):0)}</td></tr>`).join('');
- const again=G.net?(G.net.me===0?'<button class="btn" id="x2">دوباره</button>':'<div style="text-align:center;margin-top:8px">میزبان می‌تواند دوباره شروع کند</div>'):G.cup?(cupBtn?'':'<button class="btn" id="x2">جام بعدی ▶</button>'):'<button class="btn" id="x2">'+(pay?'گام بعدی ▶ +'+fa(prize())+' CYR':'دوباره')+'</button>';
+ const again=G.net?(G.net.me===0?'<button class="btn" id="x2">دوباره</button>':'<div style="text-align:center;margin-top:8px">میزبان می‌تواند دوباره شروع کند</div>'):G.cup?(cupBtn?'':'<button class="btn" id="x2">جام بعدی ▶</button>'):'<button class="btn" id="x2">'+(kind==='tour'?'نقشهٔ تور':pay?'گام بعدی ▶ +'+fa(prize())+' CYR':'دوباره')+'</button>';
  const coinBox=(pay?`<div class="prize">+${fa(got)} CYR</div>${got?'':'<div style="text-align:center">سقف سکهٔ امروز پر شده است</div>'}${ladder()}`:got?`<div class="prize">+${fa(got)} CYR</div>`:'')+(party||pay?'<button class="btn s" id="xw">👛 والت</button>':'');
  dlg(`<h2>${head}</h2>${coinBox}<table><tr><th>بازیکن</th><th>امتیاز</th><th>تیر</th><th>میانگین</th></tr>${rows}</table>${cupBtn}${again}<button class="btn s" id="x3">${G.net?'برون رفت':'منو'}</button>`);
  const o=G.opt,c=G.cup;if($('#x1'))$('#x1').onclick=()=>cupMatch(c);if($('#x2'))$('#x2').onclick=()=>{stopFw();if(G.net)hostPick();else if(c)startCup();else o()};if($('#xw'))$('#xw').onclick=()=>ACT.wallet();$('#x3').onclick=()=>G.net?exitGame():menu()}
@@ -288,7 +303,19 @@ function cupMatch(c){const k=c.win.length;c.cur=k===0?[0,1]:k===1?[2,3]:[c.win[0
  if(!c.cur.includes(0)){let n=0;while(S.win<0&&n++<600)apply(S,botHit(S,c.lv));c.win.push(c.cur[Math.max(0,S.win)]);toast(c.names[c.win[c.win.length-1]]+' به فینال رسید',2500);if(c.win.length<3){cupMatch(c)}else{menu();dlg(`<h2>🏆 قهرمان جام: ${esc(c.names[c.win[2]])}</h2><button class="btn" id="bk">منو</button>`);$('#bk').onclick=closeDlg}return}
  begin({kind:'cup',S,bots,lv:c.lv,cup:c,cupName:k<2?'نیمه‌نهایی':'فینال',label:'جام'})}
 const startCup=()=>cupMatch({names:['شما',...BOTN.map(n=>'🤖 '+n)],win:[],start:CH.start,dout:CH.dout,lv:CH.lv});
-const ACT={bot:()=>form('🤖 بازی با ربات',[['تعداد ربات','bots',[[1,'۱'],[2,'۲'],[3,'۳']]],R_LV,...R_GAME],startBot),
+/* ---------- تور ایران ---------- */
+const CITY=[['تهران',37,26],['رشت',28,16],['تبریز',12,11],['کرمانشاه',16,34],['اهواز',24,52],['اصفهان',38,44],['شیراز',43,62],['بندرعباس',62,77],['کرمان',66,58],['یزد',52,49],['مشهد',78,22]];
+function openTour(){const n=Math.min(SV.tour,CITY.length-1);
+ dlg(`<h2>تور ایران · ${fa(Math.min(SV.tour,CITY.length))} از ${fa(CITY.length)}</h2><svg class="map" viewBox="0 0 100 92"><path fill="#17785a" stroke="#ffd24a" d="M0 4L5 2L20 7L25 15L33 19L50 19L50 16L65 11L85 20L86 26L83 36L84 51L89 54L85 61L97 78L88 89L68 86L64 77L50 80L38 73L30 59L23 60L19 54L8 39L7 25L1 17Z"/>${CITY.map(([c,x,y],i)=>`<g data-c="${i}" opacity="${i>SV.tour?.4:1}"><circle cx="${x}" cy="${y}" r="${i===n?3.5:2.5}" fill="${i<SV.tour?'#7affc9':i===SV.tour?'#ffd24a':'#99a'}"/><text x="${x}" y="${y-4}" fill="#fff">${c}</text></g>`).join('')}</svg><button class="btn" id="go">مسابقه در ${CITY[n][0]} · جایزه ${fa(Math.max(prize(),Math.min(200,100+n*10)))} CYR</button><button class="btn s" id="bk">بازگشت</button>`);
+ $('#go').onclick=()=>playCity(n);$('#bk').onclick=menu;$('#box').querySelectorAll('[data-c]').forEach(g=>g.onclick=()=>{const i=+g.dataset.c;i<=SV.tour?playCity(i):toast('اول شهر قبلی را ببرید')})}
+function playCity(i){const c=CITY[i][0];begin({kind:'tour',ti:i,sig:.42-i*.033,lv:i<4?0:i<8?1:2,S:newState('x01',['شما','حریف '+c],{start:i<6?301:501,dout:i>8?1:0}),bots:{1:1},label:'تور · '+c,cupName:'',opt:openTour})}
+function startClock(){const S=newState('clock',['شما','ربات '+BOTN[0]],{});S.pl.forEach(p=>p.sc=1);begin({kind:'clock',S,bots:{1:1},lv:1,label:'دور ساعت',opt:startClock})}
+/* گزارشگر: فقط اگر دستگاه صدای فارسی داشته باشد */
+function say(m){try{const v=SV.snd&&speechSynthesis.getVoices().find(v=>/^fa/i.test(v.lang));if(!v)return;const u=new SpeechSynthesisUtterance(m);u.voice=v;u.lang=v.lang;speechSynthesis.speak(u)}catch(e){}}
+/* آیکون‌های برداری */
+const IC={bot:'M5 9h14v10H5zM12 9V5M9 14h.1M15 14h.1',near:'M12 18h.1M8 14a6 6 0 018 0M5 10a11 11 0 0114 0',friend:'M9 11a3 3 0 100-6 3 3 0 000 6M3 19a6 6 0 0112 0M17 11a3 3 0 000-6M18 14a5 5 0 013 5',cup:'M7 4h10v5a5 5 0 01-10 0zM7 6H4a3 4 0 004 5M17 6h3a3 4 0 01-4 5M12 14v5M8 20h8',tour:'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',clock:'M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l4 2',practice:'M12 3a9 9 0 100 18 9 9 0 000-18M12 8a4 4 0 100 8 4 4 0 000-8',record:'M4 19L10 12l4 3 6-9M15 6h5v5',off:'M12 3a9 9 0 100 18 9 9 0 000-18M3 12h18M12 3q-8 9 0 18 8-9 0-18',daily:'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',settings:'M4 7h16M4 17h16M9 4v6M15 14v6',records:'M12 3l3 6 6 1-4 4 1 7-6-3-6 3 1-7-4-4 6-1z',help:'M9 9a3 3 0 115 2q-2 1-2 3M12 18h.1',exit:'M14 4h6v16h-6M4 12h11M11 8l4 4-4 4',wallet:'M3 7h17v12H3zM3 7l13-3v3M16 13h1',market:'M4 5h2l2 10h10l2-7H7M9 20h.1M17 20h.1'};
+document.querySelectorAll('#menu button').forEach(b=>{const k=b.dataset.a||'off',e=b.querySelector('b')||b,x=e.firstChild;if(!IC[k])return;x.textContent=x.textContent.replace(/^[^\u0600-\u06FF]+/,'');e.insertAdjacentHTML('afterbegin',`<svg class="ic" viewBox="0 0 24 24"><path d="${IC[k]}"/></svg>`)});
+const ACT={tour:openTour,clock:startClock,bot:()=>form('🤖 بازی با ربات',[['تعداد ربات','bots',[[1,'۱'],[2,'۲'],[3,'۳']]],R_LV,...R_GAME],startBot),
  friend:()=>form('👥 مسابقه دوستانه',[['تعداد بازیکن','hum',[[2,'۲'],[3,'۳'],[4,'۴']]],...R_GAME],startFriend),
  cup:()=>form('🏆 جام حذفی چهار نفره',[R_LV,...R_GAME],startCup),practice:startPractice,record:startRecord,
  daily:()=>form('📅 چالش روز',[],startDaily,SV.daily===today()?'انجام شده ✓ — دوباره':'قبول می‌کنم'),
