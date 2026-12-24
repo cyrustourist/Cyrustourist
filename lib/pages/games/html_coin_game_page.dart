@@ -172,7 +172,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
   }
 
   /// بیلیارد تمام‌صفحه اجرا می‌شود (بدون نوار عنوان و نوارهای سیستم) تا میز بزرگ‌تر دیده شود.
-  bool get _full => widget.asset.endsWith('/pool.html') || widget.asset.endsWith('/penalty.html') || widget.asset.endsWith('/bowling.html') || widget.asset.endsWith('/archery.html') || widget.asset.endsWith('/darts.html') || widget.asset.endsWith('/traffic.html') || widget.asset.endsWith('/little_world.html') || widget.asset.endsWith('/ludo_boards.html') || widget.asset.endsWith('/shooter.html');
+  bool get _full => widget.asset.endsWith('/pool.html') || widget.asset.endsWith('/penalty.html') || widget.asset.endsWith('/bowling.html') || widget.asset.endsWith('/archery.html') || widget.asset.endsWith('/darts.html') || widget.asset.endsWith('/traffic.html') || widget.asset.endsWith('/little_world.html') || widget.asset.endsWith('/ludo_boards.html');
 
   bool get _isPool => widget.asset.endsWith('/pool.html');
 
