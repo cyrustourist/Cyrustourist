@@ -10,8 +10,10 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#061226;color:#fff;font-family:Vazirmatn,Tahoma,system-ui,sans-serif;touch-action:none}
 #pads{position:fixed;left:8px;right:8px;bottom:calc(38px + env(safe-area-inset-bottom));display:none;direction:ltr;grid-template-columns:1fr 1fr 1fr;gap:6px}
 #pads button{background:#0f1d40d9;border:1px solid #ffffff55;border-radius:14px;padding:9px 2px;font-size:22px;line-height:1.2}#pads small{display:block;font-size:11px}
+#gear{position:fixed;right:8px;top:calc(96px + env(safe-area-inset-top));background:#0009;border-radius:12px;width:40px;height:36px;display:none}
+#rep{z-index:1}
 #cam{position:fixed;left:8px;top:calc(96px + env(safe-area-inset-top));background:#0009;border-radius:12px;padding:7px 11px;font-size:13px;display:none}
-#rep{position:fixed;right:10px;top:calc(100px + env(safe-area-inset-top));font-weight:900;color:#ffd54a;display:none;text-shadow:0 2px 4px #000}
+#rep{position:fixed;right:10px;top:calc(142px + env(safe-area-inset-top));font-weight:900;color:#ffd54a;display:none;text-shadow:0 2px 4px #000}
 #st{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{font:inherit;color:#fff;border:0;cursor:pointer}button:active{transform:scale(.96)}
 #hud{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));display:none;direction:ltr;align-items:flex-start;gap:8px;pointer-events:none}
@@ -47,19 +49,26 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}button:active{transform:s
   <div class="pl" id="p1"><div class="nm"></div><div class="sc">0</div><div class="dots"></div></div>
 </div>
 <div id="pads"><button data-x="-1" data-y="1.85">↖️<small>بالا چپ</small></button><button data-x="0" data-y="2">⬆️<small>بالا</small></button><button data-x="1" data-y="1.85">↗️<small>بالا راست</small></button><button data-x="-1" data-y=".55">⬅️<small>پرش چپ</small></button><button data-x="0" data-y=".9">⏺️<small>وسط</small></button><button data-x="1" data-y=".55">➡️<small>پرش راست</small></button></div>
+<button id="gear">⚙️</button>
 <button id="cam">🎥 دوربین</button><div id="rep">⏺ تکرار آهسته (لمس = رد)</div><div id="banner"></div><div id="tip"></div>
 
 <div class="scr on" id="menu"><div class="card">
   <h1>⚽ پنالتی سایروس</h1>
   <p>شوت: انگشت را به سمت دروازه بکشید. کشیدنِ قوسی = شوت کات‌دار.<br>دروازه‌بانی: روی نقطه‌ای که می‌خواهید شیرجه بزنید لمس کنید.</p>
   <div class="seg" id="sMode"><button class="on" data-v="bot">🤖 با ربات</button><button data-v="two">👥 دو نفره</button></div>
-  <div class="seg" id="sLv"><button data-v="0">آسان</button><button class="on" data-v="1">معمولی</button><button data-v="2">سخت</button></div>
+  <div class="seg" id="sLv"><button data-v="0">ساده</button><button class="on" data-v="1">میانه</button><button data-v="2">سخت</button></div>
   <p>رنگ لباس شما</p><div class="kits" id="kits"></div>
   <button class="go" id="start">شروع مسابقه</button>
+  <button class="go s" id="near">📶 بازی با گوشی اطراف (بدون اینترنت)</button>
   <button class="go s" id="snd">🔊 صدا روشن</button>
   <button class="go s" id="exit">خروج</button>
 </div></div>
 
+<div class="scr" id="set"><div class="card"><h1>⚙️ تنظیمات</h1>
+  <p>سطح ربات</p><div class="seg" id="sLv2"><button data-v="0">ساده</button><button data-v="1">میانه</button><button data-v="2">سخت</button></div>
+  <button class="go s" data-c="follow"></button><button class="go s" data-c="replay"></button><button class="go s" data-c="slow"></button><button class="go s" id="snd2"></button>
+  <button class="go" id="resume">ادامه</button>
+</div></div>
 <div class="scr" id="pass"><div class="card"><h1 id="passT"></h1><p id="passP"></p><button class="go" id="passB">آماده‌ام</button></div></div>
 <div class="scr" id="end"><div class="card"><h1 id="endT"></h1><p id="endP"></p><button class="go" id="again">دوباره</button><button class="go s" id="toMenu">منو</button></div></div>
 
@@ -173,7 +182,7 @@ const cv=$('#st');let C=cv.getContext('2d');
 let W=0,H=0,FL=0;
 const cam={p:[0,8,-14],l:[0,1,7],r:[1,0,0],u:[0,1,0],f:[0,0,1]};
 const CAMS={
-  keeper:{n:'دید دروازه‌بان',p:[0,3.1,16.4],l:[0,.7,6],z:.58},
+  keeper:{n:'دید دروازه‌بان',p:[0,2.15,15.9],l:[0,2.3,6],z:.54},
   back:{n:'پشت بازیکن',p:[-.4,2.4,-6.7],l:[-.1,1.6,6]},
   low:{n:'از نزدیک چمن',p:[.7,1.3,-5.6],l:[-.1,1,6]},
   high:{n:'نمای بالای ورزشگاه',p:[-8,11,-12],l:[0,0,6.5],z:.85},
@@ -209,7 +218,7 @@ function line(a,b,style,lw){
 }
 
 /* ---------- ورزشگاه ---------- */
-const ROWS=16,COLS=['#e8f0ff','#2f6fe0','#d83a4a','#f4c542','#35b86b','#8b97b5','#f08a2a','#1f4fae'];
+const ROWS=24,COLS=['#e8f0ff','#2f6fe0','#d83a4a','#f4c542','#35b86b','#8b97b5','#f08a2a','#1f4fae'];
 /* هر ضلع: a تا b لبه‌ی پایین، o جهت بیرون */
 const SIDES=[{a:[-26,18],b:[26,18],o:[0,1]},{a:[26,18],b:[26,-30],o:[1,0]},{a:[26,-30],b:[-26,-30],o:[0,-1]},{a:[-26,-30],b:[-26,18],o:[-1,0]}];
 for(const s of SIDES){
@@ -546,16 +555,17 @@ function netLines(fn,nu,nv){
   const seg=(a,b)=>{const p=P(a),q=P(b);if(p&&q){C.moveTo(p.x,p.y);C.lineTo(q.x,q.y)}};
   for(let i=0;i<=nu;i++)for(let j=0;j<nv;j++)seg(fn(i/nu,j/nv),fn(i/nu,(j+1)/nv));
   for(let j=0;j<=nv;j++)for(let i=0;i<nu;i++)seg(fn(i/nu,j/nv),fn((i+1)/nu,j/nv));
-  C.strokeStyle='#ffffff70';C.lineWidth=1;C.stroke();
+  C.strokeStyle='#ffffff'+netAlpha;C.lineWidth=1;C.stroke();
 }
 const BZ=GZ+1.7;
+let netAlpha='70';
 const warp=p=>{if(!bulge)return p;const r=Math.hypot(p[0]-bulge.x,p[1]-bulge.y);return[p[0],p[1],p[2]+bulge.a*Math.exp(-r*r*1.4)]};
 function goalItems(){
   const it=[],z=p=>toCam(p)[2];
   it.push([z([0,1.2,BZ]),()=>netLines((u,v)=>warp([-GW+u*2*GW,v*GH,BZ]),24,9)]);
   for(const x of [-GW,GW])it.push([z([x,1.2,GZ+.85]),()=>netLines((u,v)=>[x,v*GH,GZ+u*1.7],6,9)]);
   it.push([z([0,GH,GZ+.85]),()=>netLines((u,v)=>[-GW+u*2*GW,GH,GZ+v*1.7],24,6)]);
-  const post=(a,b)=>{for(let i=0;i<6;i++){const p=mixv(a,b,i/6),q=mixv(a,b,(i+1)/6);it.push([z(mixv(p,q,.5)),()=>limb(p,q,.065,.065,'#f4f6fb')])}};
+  const post=(a,b)=>{for(let i=0;i<6;i++){const p=mixv(a,b,i/6),q=mixv(a,b,(i+1)/6);it.push([z(mixv(p,q,.5)),()=>{const a=netAlpha==='30';C.globalAlpha=a?.3:1;if(a)line(p,q,'#fff',4);else limb(p,q,.065,.065,'#f4f6fb');C.globalAlpha=1}])}};
   post([-GW,0,GZ],[-GW,GH,GZ]);post([GW,0,GZ],[GW,GH,GZ]);post([-GW,GH,GZ],[GW,GH,GZ]);
   return it;
 }
@@ -598,13 +608,10 @@ function drawScene(T,dive,res){
   shadow(sj[HIPS],.42);shadow(kj[HIPS],.5);shadow(b.p,BR*Math.max(.4,1-b.p[1]/5));
   if(K&&K.target&&!res){const p=P([K.target.x,K.target.y,GZ]);if(p){C.strokeStyle='#ffd54a';C.lineWidth=3;for(const r of [.42+Math.sin(now*6)*.05,.18]){C.beginPath();C.arc(p.x,p.y,r*p.s,0,7);C.stroke()}}}
   const z=p=>toCam(p)[2];
-  let items;
-  if(cam.p[2]>GZ+2&&camKey==='keeper'&&!(K&&K.replay)){ // از پشت دروازه‌بان: فقط تیرک‌ها تا دید باز باشد
-    items=[];
-    for(const x of [-GW,GW])items.push([z([x,1.2,GZ]),()=>limb([x,0,GZ],[x,GH,GZ],.065,.065,'#f4f6fb')]);
-  }else items=goalItems();
+  netAlpha=camKey==='keeper'&&!(K&&K.replay)&&cam.p[2]>GZ+2?'30':'70';
   const ink=(shirt==='#f4f4f5'||shirt==='#f6c21c')?'#13224a':'#ffffff';
   const gk=c1==='#10b981'?'#ff7a1a':'#17c3a2';
+  const items=goalItems();
   items.push([z(sj[HIPS]),()=>drawBody(sj,{shirt,short,sock:shirt,boot:'#ff4d2e',num:i?'۷':'۱۰',name:G?G.names[i]:'',ink})]);
   items.push([z(kj[HIPS]),()=>drawBody(kj,{flip:kj.S[0]<0,name:'',shirt:gk,short:'#111827',sock:gk,boot:'#f4d21c',gloves:true,sleeve:true,num:'۱',ink:'#ffffff'})]);
   items.push([z(b.p),()=>{
@@ -617,6 +624,7 @@ function drawScene(T,dive,res){
   items.sort((a,b)=>b[0]-a[0]).forEach(i=>i[1]());
   if(K&&K.mark){const p=P([K.mark.x,K.mark.y,GZ]);if(p){C.font=`${Math.max(22,p.s*.6)}px sans-serif`;C.textAlign='center';C.fillText('🧤',p.x,p.y+8)}}
   for(const q of parts){const p=P(q.p);if(p){C.fillStyle=q.c;C.fillRect(p.x,p.y,p.s*.07*(1+Math.abs(Math.sin(q.a))),p.s*.11*Math.abs(Math.cos(q.a))+1)}}
+  const v=C.createRadialGradient(W/2,H*.55,Math.min(W,H)*.45,W/2,H*.55,Math.max(W,H)*.72);v.addColorStop(0,'#0000');v.addColorStop(1,'#0007');C.fillStyle=v;C.fillRect(0,0,W,H);
   if(trail.length>1){C.strokeStyle='#ffffffaa';C.lineWidth=6;C.lineCap='round';C.beginPath();trail.forEach((p,i)=>i?C.lineTo(p.x,p.y):C.moveTo(p.x,p.y));C.stroke()}
 }
 /* ---------- صدا و لرزش ---------- */
@@ -642,15 +650,40 @@ function vib(n){if(!eco({a:'vib',n}))try{navigator.vibrate&&navigator.vibrate(n*
 window.__ecoRes=()=>{};
 
 
+/* ---------- دوربین سینمایی ---------- */
+/* نگاه دوربین k درصد به سمت توپ می‌چرخد و کمی زوم می‌کند */
+function follow(c,k,zoom){
+  if(!K||!K.go||T<TK)return c;
+  const b=ballAt(T).p,w=sm((T-TK)/.3)*k;
+  return{p:c.p,l:mixv(c.l,b,w),z:(c.z||1)*lerp(1,zoom,sm((T-TK)/.8))};
+}
+function cine(c){
+  if(camKey==='keeper'){
+    if(!K.go)return c;
+    const kx=keeperPose(T,K.dive)[HIPS][0],b=ballAt(T).p;
+    const run=sm((T+.2)/(TK+.2)),fly=sm((T-TK)/.6);
+    // پشت سر دروازه‌بان: در دورخیز آرام جلو می‌رود، بعد دنبال توپ و شیرجه می‌چرخد
+    const x=kx*.86;
+    return{p:[x,c.p[1]-.15*fly,c.p[2]-.8*run],l:[lerp(x,b[0],.12*fly),lerp(c.l[1],b[1]*.4+1.7,fly),lerp(c.l[2],b[2],.35*fly)],z:c.z*(1+.08*run)};
+  }
+  return CFG.follow?follow(c,.45,1.18):c;
+}
+/* ---------- تنظیمات ---------- */
+const CFG={follow:true,replay:true,slow:true};
+try{Object.assign(CFG,JSON.parse(localStorage.getItem('pk_cfg')||'{}'))}catch(e){}
+const saveCfg=()=>{try{localStorage.setItem('pk_cfg',JSON.stringify(Object.assign(CFG,{lv,sound})))}catch(e){}};
+let shake=0,paused=false;
 /* ---------- حلقه‌ی اصلی ---------- */
 let trail=[],last=0;
 function loop(ts){
-  const dt=Math.min(.05,(ts-last)/1000||0);last=ts;now+=dt;
+  const dt=paused?0:Math.min(.05,(ts-last)/1000||0);last=ts;now+=dt;
   if(cheer>0)cheer-=dt;
   if(K&&K.go){
     if(K.replay){T+=dt*.32;if(T>K.res.hit+.7)endReplay()}
     else{
-      T+=dt;
+      // لحظه‌ی رسیدن توپ کمی آهسته می‌شود
+      const near=CFG.slow&&T>TK+K.shot.dur-.22&&T<TK+K.shot.dur+.18;
+      T+=dt*(near?.42:1);
       if(!K.res&&T>=TK&&!K.kicked){K.kicked=true;tone(150,.14,'triangle',.5,60);vib(2)}
       if(!K.res&&T>=TK+K.shot.dur)resolve();
       else if(K.res&&T>=K.res.hit+3)afterKick();
@@ -662,11 +695,10 @@ function loop(ts){
   let c,fast=dt;
   if(!G){const a=Math.sin(now*.22)*1.1;c={p:[Math.sin(a)*17,9,5-Math.cos(a)*17],l:[0,1,7]}}
   else if(K&&K.replay)c=K.n%2?CAMS.side:CAMS.goal;
-  else if(camKey==='keeper'){ // دوربین کمی همراه شیرجه حرکت می‌کند
-    const x=K&&K.go?keeperPose(T,K.dive)[HIPS][0]*.55:0,b=CAMS.keeper;
-    c={p:[x,b.p[1],b.p[2]],l:[x,b.l[1],b.l[2]],z:b.z};
-  }else c=CAMS[camKey];
+  else c=CAMS[camKey];
+  if(G&&K&&!K.replay)c=cine(c);else if(K&&K.replay)c=follow(c,.75,1.25);
   setCam(c,fast);
+  if(shake>0){shake-=dt;const a=shake*.09;cam.p=add(cam.p,[rnd(-a,a),rnd(-a,a),0])}
   render();requestAnimationFrame(loop);
 }
 
@@ -675,7 +707,7 @@ let uid=0,kicks=0;
 function newGame(){
   G={id:++uid,mode,lv,names:mode==='bot'?['شما','ربات']:['بازیکن ۱','بازیکن ۲'],score:[0,0],shots:[[],[]],streak:[0,0],turn:0,phase:''};
   document.querySelectorAll('.scr').forEach(e=>e.classList.remove('on'));
-  $('#hud').style.display='flex';$('#cam').style.display='block';camKey='back';hud();nextKick();
+  $('#hud').style.display='flex';$('#cam').style.display=$('#gear').style.display='block';camKey='back';hud();nextKick();
 }
 function hud(){
   for(let i=0;i<2;i++){
@@ -694,11 +726,72 @@ function ask(title,text,cb){
   $('#passT').textContent=title;$('#passP').textContent=text;$('#pass').classList.add('on');
   $('#passB').onclick=()=>{$('#pass').classList.remove('on');audio();cb()};
 }
-const userShoots=()=>G.mode==='two'||G.turn===0;
+const userShoots=()=>G.mode==='two'||G.turn===(G.mode==='net'?G.me:0);
+
+/* ---------- گوشی اطراف ----------
+   هر دو گوشی انتخاب خود را می‌فرستند (شوت یا شیرجه) و وقتی هر دو رسید، همان ضربه را اجرا می‌کنند.
+   پیام تا رسیدن جواب تکرار می‌شود، چون در شبکه‌ی نزدیک ممکن است گم شود. */
+let NET=null;
+const netSend=m=>{try{window.NetCh&&window.NetCh.postMessage(JSON.stringify(Object.assign({_h:1},m)))}catch(e){}};
+const kickKey=()=>G.gid+':'+(G.shots[0].length+G.shots[1].length);
+function netStart(gid){
+  G={id:++uid,gid,mode:'net',me:NET.me,lv:1,names:NET.names,score:[0,0],shots:[[],[]],streak:[0,0],turn:0,phase:''};
+  document.querySelectorAll('.scr').forEach(e=>e.classList.remove('on'));
+  $('#hud').style.display='flex';$('#cam').style.display=$('#gear').style.display='block';
+  camKey='back';parts=[];hud();nextKick();
+}
+function netChoose(data){
+  const key=kickKey();
+  NET.mine[key]=data;netSend({k:'pk',key,data});
+  G.phase='wait';tip('⏳ منتظر '+G.names[1-G.me]+'…');netTry();
+}
+function netTry(){
+  if(!G||G.mode!=='net'||G.phase!=='wait')return;
+  const key=kickKey(),a=NET.mine[key],b=NET.theirs[key];
+  if(!a||!b)return;
+  const mineShot=G.turn===G.me;
+  K.shot=Object.assign({},mineShot?a:b);const d=mineShot?b:a;K.mark=null;K.dive={x:d.x,y:d.y,at:TK+.04};
+  tip('');run();
+}
+function netAgain(){
+  if(!G||G.phase!=='end')return;
+  if(NET.againMe===G.gid&&NET.againThem===G.gid)netStart(G.gid+1);
+}
+setInterval(()=>{
+  if(!NET||!G||G.mode!=='net')return;
+  if(G.phase==='wait'){const key=kickKey();if(NET.mine[key])netSend({k:'pk',key,data:NET.mine[key]})}
+  if(G.phase==='end'&&NET.againMe===G.gid)netSend({k:'again',gid:G.gid});
+},1500);
+window.__netStart=c=>{
+  if(NET||!c)return;
+  const names=(c.names||[]).slice(0,2);if(names.length<2)return;
+  NET={me:c.me|0,names,mine:{},theirs:{},replied:{}};netStart(0);
+};
+window.__net=m=>{
+  if(!NET||!m)return;
+  if(m.k==='pk'){
+    const d=m.data,num=v=>typeof v==='number'&&isFinite(v);
+    if(!d||!num(d.x)||!num(d.y))return;
+    NET.theirs[m.key]=d;
+    if(G&&m.key!==kickKey()){ // حریف عقب است: انتخاب خودم را دوباره بفرست (حداکثر هر ثانیه یک بار)
+      if(NET.mine[m.key]&&!(Date.now()-NET.replied[m.key]<1000)){NET.replied[m.key]=Date.now();netSend({k:'pk',key:m.key,data:NET.mine[m.key]})}
+    }else netTry();
+  }else if(m.k==='again'){
+    if(G&&m.gid<G.gid)netSend({k:'again',gid:m.gid});
+    else{NET.againThem=m.gid;if(G&&G.phase==='end'&&NET.againMe!==m.gid)$('#endP').textContent=G.names[1-G.me]+' می‌خواهد دوباره بازی کند';netAgain()}
+  }
+};
+window.__netConn=(i,ok)=>{if(NET)tip(ok?'✅ حریف برگشت':'⚠️ ارتباط با حریف قطع شد')};
+window.__netLink=(i,ok)=>{if(NET)tip(ok?'✅ ارتباط برقرار شد':'ارتباط ضعیف است؛ منتظر بمانید…')};
 function nextKick(){
   K={shot:null,dive:null,res:null,go:false,n:++kicks};T=0;bulge=null;trail=[];hud();
   if(camKey==='goal'||camKey==='keeper')camKey='back';
   pads(false);
+  if(G.mode==='net'){
+    if(userShoots()){G.phase='aim';tip('⚽ نوبت شماست: انگشت را به سمت دروازه بکشید')}
+    else{G.phase='pick';camKey='keeper';pads(true);tip('🧤 شما دروازه‌بان هستید: کجا شیرجه می‌زنید؟')}
+    return;
+  }
   if(userShoots()){
     const start=()=>{
       G.phase='aim';
@@ -721,14 +814,15 @@ function botShoot(){
 function run(){
   G.phase='run';T=0;K.go=true;tone(2100,.35,'square',.08);
   if(G.mode==='bot'&&userShoots()){
-    const s=K.shot,read=Math.random()<[.22,.42,.6][G.lv];
-    K.dive={x:clamp(read?s.x+rnd(-.5,.5):rnd(-2.8,2.8),-3.2,3.2),y:clamp(read?s.y+rnd(-.3,.3):rnd(.3,1.8),.25,2.1),at:TK+[.16,.09,.03][G.lv]};
+    const s=K.shot,read=Math.random()<[.18,.5,.73][G.lv],e=[.7,.45,.15][G.lv];
+    // اگر درست بخواند، زمان شیرجه طوری است که دست‌ها هم‌زمان با توپ برسند
+    K.dive={x:clamp(read?s.x+rnd(-e,e):rnd(-2.8,2.8),-3.4,3.4),y:clamp(read?s.y+rnd(-e,e)*.6:rnd(.3,1.8),.25,2.2),at:read&&G.lv===2?TK+s.dur-.43:TK+[.16,.09,.03][G.lv]};
   }
 }
 function segDist(p,a,b){const d=sub(b,a),t=clamp(dot(sub(p,a),d)/(dot(d,d)||1),0,1);return Math.hypot(...sub(p,add(a,mul(d,t))))}
 function judge(){
   const s=K.shot,hit=TK+s.dur,b=[s.x,s.y,GZ-.2],j=keeperPose(hit,K.dive);
-  const extra=G.mode==='two'?.16:userShoots()?[.07,.13,.2][G.lv]:[.34,.26,.18][G.lv];
+  const extra=G.mode!=='bot'?.16:userShoots()?[.05,.13,.32][G.lv]:[.34,.26,.18][G.lv];
   const segs=[[LH,LH,.12],[RH,RH,.12],[LE,LH,.08],[RE,RH,.08],[LS,LE,.09],[RS,RE,.09],[HIPS,NECK,.2],[HEAD,TOP,.14],[LHIP,LK,.11],[RHIP,RK,.11],[LK,LF,.09],[RK,RF,.09]];
   if(segs.some(([a,c,r])=>{const A=j[a],C2=j[c];return segDist([b[0],b[1],0],[A[0],A[1],0],[C2[0],C2[1],0])<r+BR+extra}))return 'save';
   const ax=Math.abs(s.x);
@@ -748,12 +842,13 @@ function resolve(){
   }else if(r==='save'){banner('🧤 مهار شد!','#4de3ff');cheer=1;roar(1.2,.3);vib(2)}
   else if(r==='post'){banner('تیرک!','#fff');tone(900,.5,'triangle',.4,700);roar(.9,.2);vib(3)}
   else{banner('بیرون!','#ff6b6b');tone(220,.4,'sawtooth',.12,110)}
+  if(goal||r==='post')shake=.55;else if(r==='save')shake=.3;
   tip('');hud();
 }
 /* بعد از هر ضربه: برای گل و مهار، یک بار تکرار آهسته از پشت دروازه یا کنار زمین */
 function afterKick(){
   const r=K.res.r;
-  if(!K.replayed&&(r==='goal'||r==='save'||r==='post')){
+  if(CFG.replay&&!K.replayed&&(r==='goal'||r==='save'||r==='post')){
     K.replayed=K.replay=true;T=TK-.35;parts=[];$('#rep').style.display='block';
     setCam(K.n%2?CAMS.side:CAMS.goal);return;
   }
@@ -771,12 +866,12 @@ function endGame(){
   const [a,b]=G.score,w=a>b?0:1;G.phase='end';
   let extra='';
   if(G.mode==='bot'&&w===0){const coins=[20,35,60][G.lv];if(eco({a:'add',id:1,n:coins,w:'penalty'}))extra=' • جایزه: '+fa(coins)+' سکه (تا سقف روزانه)'}
-  $('#endT').textContent=G.mode==='bot'?(w===0?'🏆 بردید!':'ربات برد'):'🏆 '+G.names[w]+' برد!';
+  $('#endT').textContent=G.mode==='net'?(w===G.me?'🏆 بردید!':G.names[w]+' برد'):G.mode==='bot'?(w===0?'🏆 بردید!':'ربات برد'):'🏆 '+G.names[w]+' برد!';
   $('#endP').textContent='نتیجه: '+fa(a)+' - '+fa(b)+extra;
   $('#end').classList.add('on');roar(2.2,.4);
 }
 function toMenu(){
-  pads(false);G=null;K=null;parts=[];trail=[];tip('');$('#hud').style.display=$('#cam').style.display=$('#rep').style.display='none';
+  pads(false);G=null;K=null;parts=[];trail=[];tip('');paused=false;$('#hud').style.display=$('#cam').style.display=$('#gear').style.display=$('#rep').style.display='none';
   document.querySelectorAll('.scr').forEach(e=>e.classList.remove('on'));$('#menu').classList.add('on');
 }
 
@@ -803,6 +898,7 @@ cv.addEventListener('pointerdown',e=>{
 });
 function pick(x,y){
   if(G.phase!=='pick')return;
+  if(G.mode==='net'){K.mark={x,y};pads(false);netChoose({x,y});return}
   const d={x,y,at:TK+.04};K.mark=d;G.phase='wait';tip('');pads(false);
   const id=G.id,k=K;
   setTimeout(()=>{if(!G||G.id!==id||K!==k)return;k.mark=null;k.dive=d;run()},550);
@@ -834,7 +930,8 @@ cv.addEventListener('pointerup',e=>{
   for(const q of pth){const c=((b.x-a.x)*(q.y-a.y)-(b.y-a.y)*(q.x-a.x))/len;if(Math.abs(c)>Math.abs(bend))bend=c}
   const w=toGoal(b.x,b.y),fire=G.streak[G.turn]>=2,err=fire?.04:Math.max(0,power-.55)*.8;
   K.shot={x:clamp(w.x+rnd(-err,err),-6,6),y:clamp(w.y+rnd(-err,err)+Math.max(0,power-.85)*2,BR,4.5),curve:clamp(bend/45,-1.4,1.4),dur:lerp(1,fire?.42:.55,power)};
-  if(G.mode==='two'){
+  if(G.mode==='net')netChoose(K.shot);
+  else if(G.mode==='two'){
     G.phase='wait';tip('');
     ask('🧤 گوشی را به '+G.names[1-G.turn]+' بدهید','دروازه‌بان: یک نقطه از دروازه را برای شیرجه لمس کنید.',()=>{G.phase='pick';camKey='keeper';pads(true);tip('🧤 '+G.names[1-G.turn]+': کجا شیرجه می‌زنی؟')});
   }else{tip('');run()}
@@ -848,17 +945,34 @@ $('#cam').onclick=()=>{
 /* ---------- منو ---------- */
 function seg2(sel,fn){$(sel).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const c of $(sel).children)c.classList.toggle('on',c===b);fn(b.dataset.v)})}
 seg2('#sMode',v=>{mode=v;$('#sLv').style.display=v==='bot'?'flex':'none'});
-seg2('#sLv',v=>lv=+v);
+const CN={follow:'🎥 دوربین دنبال توپ',replay:'⏺ تکرار آهسته',slow:'🐢 لحظه‌ی آهسته'};
+function syncCfg(){
+  for(const id of ['#sLv','#sLv2'])for(const b of $(id).children)b.classList.toggle('on',+b.dataset.v===lv);
+  for(const b of document.querySelectorAll('[data-c]'))b.textContent=CN[b.dataset.c]+': '+(CFG[b.dataset.c]?'روشن':'خاموش');
+  $('#snd').textContent=$('#snd2').textContent=sound?'🔊 صدا روشن':'🔇 صدا خاموش';
+}
+const setLv=v=>{lv=+v;if(G)G.lv=lv;saveCfg();syncCfg()};
+seg2('#sLv',setLv);seg2('#sLv2',setLv);
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{CFG[b.dataset.c]=!CFG[b.dataset.c];saveCfg();syncCfg()});
+$('#gear').onclick=()=>{paused=true;$('#sLv2').style.display=G&&G.mode==='bot'?'flex':'none';syncCfg();$('#set').classList.add('on')};
+$('#resume').onclick=()=>{paused=false;$('#set').classList.remove('on')};
 KITS.forEach((k,i)=>{
   const b=document.createElement('button');b.style.background=`linear-gradient(135deg,${k[0]} 60%,${k[1]} 60%)`;b.className=i?'':'on';b.setAttribute('aria-label','لباس '+(i+1));
   b.onclick=()=>{kit=i;[...$('#kits').children].forEach(c=>c.classList.toggle('on',c===b))};
   $('#kits').appendChild(b);
 });
 $('#start').onclick=()=>{audio();newGame()};
-$('#again').onclick=newGame;
-$('#toMenu').onclick=toMenu;
-$('#quit').onclick=toMenu;
-$('#snd').onclick=()=>{sound=!sound;$('#snd').textContent=sound?'🔊 صدا روشن':'🔇 صدا خاموش'};
+$('#near').onclick=()=>{if(!eco({a:'nearby',w:'penalty'}))$('#near').textContent='📶 فقط داخل برنامه کار می‌کند'};
+$('#again').onclick=()=>{
+  if(G&&G.mode==='net'){NET.againMe=G.gid;netSend({k:'again',gid:G.gid});$('#endP').textContent='منتظر '+G.names[1-G.me]+'…';netAgain()}
+  else newGame();
+};
+/* در بازی دو گوشی، خروج یعنی بستن صفحه (برنامه اتاق را می‌بندد) */
+const leave=()=>{if(NET){eco({a:'exit'})}else toMenu()};
+$('#toMenu').onclick=leave;
+$('#quit').onclick=leave;
+$('#snd').onclick=$('#snd2').onclick=()=>{sound=!sound;saveCfg();syncCfg()};
+if(CFG.lv!==undefined)lv=CFG.lv;if(CFG.sound!==undefined)sound=CFG.sound;syncCfg();
 $('#exit').onclick=()=>{if(!eco({a:'exit'}))history.back()};
 
 function fit(){
