@@ -51,7 +51,8 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
   bool get _tf => widget.game == 'traffic';
   bool get _ar => widget.game == 'archery';
   bool get _dt => widget.game == 'darts';
-  bool get _bl => widget.game == 'billiards' || _rc || _sh || _tf || _ar || _dt;
+  bool get _pk => widget.game == 'penalty';
+  bool get _bl => widget.game == 'billiards' || _rc || _sh || _tf || _ar || _dt || _pk;
 
   @override
   void initState() {
@@ -97,6 +98,20 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
   }
 
   Widget _gamePage(GgConfig cfg, GgNet? net, int me) {
+    if (_pk) {
+      return HtmlCoinGamePage(
+        asset: 'assets/games/penalty.html',
+        titleFa: 'پنالتی سایروس',
+        titleEn: 'Cyrus Penalty',
+        prefKey: 'pk',
+        bg: const Color(0xFF070B1A),
+        barColor: const Color(0xFF12256A),
+        dailyCap: 250,
+        net: net,
+        cfg: cfg,
+        me: me,
+      );
+    }
     if (_dt) {
       return HtmlCoinGamePage(
         asset: 'assets/games/darts.html',
@@ -208,6 +223,10 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
     }
     if (pl.length < 2) {
       gToast(context, 'حداقل دو بازیکن لازم است (یا ربات را روشن کنید)');
+      return;
+    }
+    if (_pk && pl.length != 2) {
+      gToast(context, 'پنالتی فقط دو نفره است');
       return;
     }
     final cfg = GgConfig(game: widget.game, players: pl, level: _level, lives: _lives, holes: _holes);
@@ -381,7 +400,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('۲ تا ۴ نفر با گوشی‌های اطراف (بدون اینترنت)', style: TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 15)),
+                  Text(_pk ? '۲ نفر با گوشی‌های اطراف (بدون اینترنت)' : '۲ تا ۴ نفر با گوشی‌های اطراف (بدون اینترنت)', style: TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 15)),
                   const SizedBox(height: 12),
                   _bigBtn('ساخت اتاق (میزبان)', Icons.wifi_tethering_rounded, _busy ? null : _host, gold: false),
                   const SizedBox(height: 14),
@@ -446,7 +465,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
               if (_bl)
                 Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: Text(_dt ? 'تا ۴ نفر · نوبتی ۳ تیر · میزبان ۳۰۱ یا ۵۰۱ را انتخاب می‌کند' : _ar ? 'تا ۴ نفر · ۵ دور رقابتی هم‌زمان · جدول لیگ، کاپ و سکه · تجهیزات همه یکسان' : _tf ? 'تا ۴ نفر در یک بزرگراه با ترافیک یکسان · نتیجه برای نمایش روی تلویزیون آماده است' : _rc ? 'تا ۴ نفر هم‌زمان در یک مسابقه · میزبان پیست و تعداد دور را انتخاب می‌کند' : _sh ? 'تا ۴ نفر · امتیاز همه هم‌زمان مقایسه می‌شود' : '۲ نفر: تک‌به‌تک · ۳ یا ۴ نفر: دو تیم که یک‌درمیان نوبت می‌زنند', textAlign: TextAlign.center, style: TextStyle(color: gMuted, fontSize: 12, height: 1.7)),
+                  child: Text(_pk ? 'دو نفره · یکی شوت می‌زند، دیگری دروازه‌بان است' : _dt ? 'تا ۴ نفر · نوبتی ۳ تیر · میزبان ۳۰۱ یا ۵۰۱ را انتخاب می‌کند' : _ar ? 'تا ۴ نفر · ۵ دور رقابتی هم‌زمان · جدول لیگ، کاپ و سکه · تجهیزات همه یکسان' : _tf ? 'تا ۴ نفر در یک بزرگراه با ترافیک یکسان · نتیجه برای نمایش روی تلویزیون آماده است' : _rc ? 'تا ۴ نفر هم‌زمان در یک مسابقه · میزبان پیست و تعداد دور را انتخاب می‌کند' : _sh ? 'تا ۴ نفر · امتیاز همه هم‌زمان مقایسه می‌شود' : '۲ نفر: تک‌به‌تک · ۳ یا ۴ نفر: دو تیم که یک‌درمیان نوبت می‌زنند', textAlign: TextAlign.center, style: TextStyle(color: gMuted, fontSize: 12, height: 1.7)),
                 )
               else
                 _options(),
@@ -497,7 +516,7 @@ class _GgLobbyPageState extends State<GgLobbyPage> {
         appBar: AppBar(
           backgroundColor: gBg,
           foregroundColor: Colors.white,
-          title: Text(_hockey ? '🏒 هاکی روی میز' : (_dt ? '🎯 دارت سه‌بعدی' : _ar ? '🏹 لیگ کمان‌اندازی' : _tf ? '🚗 ترافیک بزرگراه' : _rc ? '🏎️ مسابقه ماشین' : _sh ? '🎯 تیراندازی' : _bl ? '🎱 بیلیارد' : '⛳ مینی‌گلف'), style: const TextStyle(fontWeight: FontWeight.w900)),
+          title: Text(_pk ? '⚽ پنالتی سایروس' : _hockey ? '🏒 هاکی روی میز' : (_dt ? '🎯 دارت سه‌بعدی' : _ar ? '🏹 لیگ کمان‌اندازی' : _tf ? '🚗 ترافیک بزرگراه' : _rc ? '🏎️ مسابقه ماشین' : _sh ? '🎯 تیراندازی' : _bl ? '🎱 بیلیارد' : '⛳ مینی‌گلف'), style: const TextStyle(fontWeight: FontWeight.w900)),
           actions: [
             if (!_bl) IconButton(icon: const Icon(Icons.tune_rounded, color: gGold), tooltip: 'تنظیمات و فروشگاه', onPressed: () => showGgSettings(context, widget.game)),
           ],
