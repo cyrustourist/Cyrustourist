@@ -12,7 +12,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#061226;color:#fff;fon
 #pads button{background:#0f1d40d9;border:1px solid #ffffff55;border-radius:14px;padding:9px 2px;font-size:22px;line-height:1.2}#pads small{display:block;font-size:11px}
 #shoot{position:fixed;left:10px;right:10px;bottom:calc(58px + env(safe-area-inset-bottom));display:none;direction:ltr;align-items:flex-end;justify-content:space-between;pointer-events:none}
 #shoot button{pointer-events:auto;touch-action:none}
-#curve{background:#0f1d40d9;border:1px solid #ffffff55;border-radius:14px;padding:11px 12px;font-size:13px;min-width:92px}
+#opts{display:flex;flex-direction:column;gap:8px}
+#feint,#curve{background:#0f1d40d9;border:1px solid #ffffff55;border-radius:14px;padding:11px 12px;font-size:13px;min-width:92px}
 #fire{width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ffc04d,#e0471c);border:3px solid #fff;box-shadow:0 4px 14px #000a;font-size:30px;line-height:1}
 #fire small{display:block;font-size:14px;font-weight:900}
 #pow{position:absolute;right:30px;bottom:94px;width:22px;height:150px;border-radius:12px;background:#0009;border:2px solid #fff8;overflow:hidden;display:none}
@@ -62,7 +63,7 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}button:active{transform:s
   <div class="pl" id="p1"><img class="av" alt=""><div class="in"><div class="nm"></div><div class="sc">0</div><div class="dots"></div></div></div>
 </div>
 <div id="pads"><button data-x="-1" data-y="1.85">↖️<small>بالا چپ</small></button><button data-x="0" data-y="2">⬆️<small>بالا</small></button><button data-x="1" data-y="1.85">↗️<small>بالا راست</small></button><button data-x="-1" data-y=".55">⬅️<small>پرش چپ</small></button><button data-x="0" data-y=".9">⏺️<small>وسط</small></button><button data-x="1" data-y=".55">➡️<small>پرش راست</small></button></div>
-<div id="shoot"><button id="curve">بدون کات</button><div id="pow"><i></i><b></b></div><button id="fire">⚽<small>شوت</small></button></div>
+<div id="shoot"><div id="opts"><button id="feint">🎭 بدون فریب</button><button id="curve">بدون کات</button></div><div id="pow"><i></i><b></b></div><button id="fire">⚽<small>شوت</small></button></div>
 <button id="gear">⚙️</button>
 <button id="cam">🎥 دوربین</button><div id="rep">⏺ تکرار آهسته (لمس = رد)</div><div id="banner"></div><div id="tip"></div>
 
@@ -216,8 +217,29 @@ function runUp(T){
   const run=mixPose(put(standRig(now,yaw)),put(runRig(m*5.2,yaw)),sm(u/.22));
   return mixPose(run,k0,sm((u-.72)/.28));
 }
+/* فریب: ۱ = مکث در دورخیز، ۲ = ضربه‌ی نمایشی (پا تا بالای توپ می‌رود و برمی‌گردد) */
+const FEINT=[0,.45,.7];
+const feintOf=()=>(K&&K.shot&&K.shot.feint)|0;
+/* [زمان بازی، زمان کلیپ ضربه] */
+const FAKE=[[-.7,0],[-.17,.55],[-.04,.645],[.2,.645],[.45,.36],[TK,TK]];
+function fakeClip(T){
+  let i=1;while(i<FAKE.length-1&&T>FAKE[i][0])i++;
+  const [t0,c0]=FAKE[i-1],[t1,c1]=FAKE[i],u=clamp((T-t0)/(t1-t0),0,1);
+  return lerp(c0,c1,i===FAKE.length-1?u*u:sm(u));
+}
 function shooterPose(T,res){
-  if(!res&&T<0)return runUp(T);
+  if(T<TK){
+    const f=feintOf(),F=FEINT[f];
+    let t=T;
+    if(f===1)t=T<-.42-F?T+F:T<-.42?-.42:T;
+    if(f===2){if(T<-F)return runUp(T+F);t=fakeClip(T)}
+    if(t<0){
+      const j=runUp(t);
+      // هنگام مکث بدن کمی روی پا می‌نشیند
+      return f===1&&t===-.42&&T<-.42?shift(j,[0,-.06*Math.sin(Math.PI*clamp((T+.42+F)/F,0,1)),0]):j;
+    }
+    return shootW(pose('kick',t*30));
+  }
   if(!res)return shootW(pose('kick',T*30));
   const k=shootW(pose('kick',T*30));
   const after=T-res.hit;
@@ -1004,16 +1026,20 @@ function nextKick(){
 function botShoot(){
   const L=G.lv;
   const x=(Math.random()<.5?-1:1)*rnd(.3,[2.7,3.1,3.35][L]),y=rnd(.15,[1.6,1.95,2.15][L]);
-  K.shot={x:Math.random()<[.14,.09,.05][L]?x*1.35:x,y,curve:rnd(-1,1)*[0,.5,1][L],dur:[1.05,.88,.74][L]};
+  K.shot={x:Math.random()<[.14,.09,.05][L]?x*1.35:x,y,curve:rnd(-1,1)*[0,.5,1][L],dur:[1.05,.88,.74][L],feint:Math.random()<[.1,.25,.4][L]?(Math.random()<.4?1:2):0};
   run();
-  T=-RUN-.3;pads(true);tip('👀 آماده باشید… ربات دارد می‌آید');
+  T=-RUN-.3-FEINT[K.shot.feint|0];pads(true);tip('👀 آماده باشید… ربات دارد می‌آید');
 }
 function run(){
-  K.sway=sway(now);G.phase='run';T=-RUN;K.go=true;tone(2100,.35,'square',.08);
+  K.sway=sway(now);G.phase='run';T=-RUN-FEINT[K.shot.feint|0];K.go=true;tone(2100,.35,'square',.08);
   if(G.mode==='bot'&&userShoots()){
     const s=K.shot,read=Math.random()<[.18,.5,.73][G.lv],e=[.7,.45,.15][G.lv];
     // اگر درست بخواند، زمان شیرجه طوری است که دست‌ها هم‌زمان با توپ برسند
     K.dive={x:clamp(read?s.x+rnd(-e,e):rnd(-2.8,2.8),-3.4,3.4),y:clamp(read?s.y+rnd(-e,e)*.6:rnd(.3,1.8),.25,2.2),at:read&&G.lv===2?TK+s.dur-.43:TK+[.16,.09,.03][G.lv]};
+    if(s.feint&&Math.random()<[.6,.4,.22][G.lv]){ // زود می‌پرد، بیشتر وقت‌ها به سمت اشتباه
+      const side=Math.abs(s.x)>.4?-Math.sign(s.x):(Math.random()<.5?-1:1);
+      K.dive={x:side*rnd(1.8,2.9),y:rnd(.35,1.5),at:s.feint===2?-.08:-.4};K.fooled=true;
+    }
   }
 }
 function segDist(p,a,b){const d=sub(b,a),t=clamp(dot(sub(p,a),d)/(dot(d,d)||1),0,1);return Math.hypot(...sub(p,add(a,mul(d,t))))}
@@ -1035,7 +1061,7 @@ function resolve(){
   if(goal){
     bulge={x:s.x,y:s.y,a:0};cheer=2.6;roar(2,.5);vib(3);
     for(let n=0;n<(gold?220:120);n++)parts.push({p:[rnd(-6,6),rnd(3,7),rnd(6,14)],v:[rnd(-.6,.6),rnd(-1,1),rnd(-.6,.6)],a:rnd(0,7),c:KITS[(Math.random()*6)|0][0]});
-    banner(gold?'🎯 شاهکار!':G.streak[i]>=3?'🔥 هت‌تریک!':'گل!!!','#ffd54a');
+    banner(K.fooled?'🎭 گول خورد!':gold?'🎯 شاهکار!':G.streak[i]>=3?'🔥 هت‌تریک!':'گل!!!','#ffd54a');
   }else if(r==='save'){banner('🧤 مهار شد!','#4de3ff');cheer=1;roar(1.2,.3);vib(2)}
   else if(r==='post'){banner('تیرک!','#fff');tone(900,.5,'triangle',.4,700);roar(.9,.2);vib(3)}
   else{banner('بیرون!','#ff6b6b');tone(220,.4,'sawtooth',.12,110)}
@@ -1046,7 +1072,7 @@ function resolve(){
 function afterKick(){
   const r=K.res.r;
   if(CFG.replay&&!K.replayed&&(r==='goal'||r==='save'||r==='post')){
-    K.replayed=K.replay=true;T=TK-.6;parts=[];$('#rep').style.display='block';
+    K.replayed=K.replay=true;T=TK-.6-FEINT[K.shot.feint|0];parts=[];$('#rep').style.display='block';
     setCam(K.n%2?CAMS.side:CAMS.goal);return;
   }
   K.go=false;
@@ -1074,11 +1100,11 @@ function toMenu(){
 
 /* ---------- لمس ---------- */
 /* پرتو از دوربین تا صفحه‌ی دروازه */
-let aim={x:2,y:1.2},curveSel=0,hold=0;
+let aim={x:2,y:1.2},curveSel=0,feintSel=0,hold=0;
 const powerNow=()=>{const u=((performance.now()-hold)/1100)%2;return u<1?u:2-u};
 function shoot(wx,wy,power,curve){
-  const fire=G.streak[G.turn]>=2,err=fire?.04:Math.max(0,power-.55)*.8;
-  K.shot={x:clamp(wx+rnd(-err,err),-6,6),y:clamp(wy+rnd(-err,err)+Math.max(0,power-.85)*2,BR,4.5),curve:clamp(curve,-1.4,1.4),dur:lerp(1,fire?.42:.55,power)};
+  const fire=G.streak[G.turn]>=2,err=(fire?.04:Math.max(0,power-.55)*.8)+(feintSel?.12:0);
+  K.shot={x:clamp(wx+rnd(-err,err),-6,6),y:clamp(wy+rnd(-err,err)+Math.max(0,power-.85)*2,BR,4.5),curve:clamp(curve,-1.4,1.4),dur:lerp(1,fire?.42:.55,power)+(feintSel?.05:0),feint:feintSel};
   if(G.mode==='net')netChoose(K.shot);
   else if(G.mode==='two'){
     G.phase='wait';tip('');
@@ -1095,6 +1121,7 @@ function shootUI(){
 $('#fire').addEventListener('pointerdown',e=>{if(!canShoot())return;audio();hold=performance.now();try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}});
 $('#fire').addEventListener('pointerup',()=>{if(!hold||!canShoot())return;const p=powerNow();hold=0;shoot(aim.x,aim.y,p,curveSel*.8*(cam.r[0]<0?-1:1))});
 $('#fire').addEventListener('pointercancel',()=>{hold=0});
+$('#feint').onclick=()=>{feintSel=(feintSel+1)%3;$('#feint').textContent=['🎭 بدون فریب','⏸ مکث','🎭 ضربه‌ی نمایشی'][feintSel];$('#feint').style.borderColor=feintSel?'#ffd54a':''};
 $('#curve').onclick=()=>{curveSel=curveSel===0?1:curveSel===1?-1:0;$('#curve').textContent=['کات چپ ↶','بدون کات','↷ کات راست'][curveSel+1]};
 function toGoal(x,y){
   const d=add(add(cam.f,mul(cam.r,(x-W/2)/FL)),mul(cam.u,(H*.5-y)/FL));
@@ -1125,7 +1152,9 @@ function pick(x,y){
 function humanDive(x,y){
   if(K.dive||T>=TK+K.shot.dur)return;
   // اگر زود بزنید، بدن خم می‌شود و شیرجه درست بعد از ضربه انجام می‌شود
-  K.dive={x,y,lean:true,at:Math.max(T,TK+K.shot.dur-.52,TK-.05)};
+  const bite=K.shot.feint&&T<.3;
+  K.fooled=bite;
+  K.dive={x,y,lean:!bite,at:bite?T:Math.max(T,TK+K.shot.dur-.52,TK-.05)};
   // ربات سخت اگر زود تصمیم بگیرید، جهت شوت را عوض می‌کند
   if(G.lv===2&&T<TK-.25&&Math.random()<.5&&Math.abs(x)>.8)K.shot.x=-Math.sign(x)*Math.abs(K.shot.x);
   pads(false);tip('🧤 پرش!');vib(1);
