@@ -22,7 +22,6 @@ import 'word_trip_page.dart';
 import 'html_coin_game_page.dart';
 import 'beauty_icon.dart';
 import 'shooter_icon.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'word_wheel_icon.dart';
 import 'iran_puzzle_page.dart';
 import 'mines_page.dart';
@@ -859,7 +858,7 @@ class _GamesHubPageState extends State<GamesHubPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AspectRatio(aspectRatio: 16 / 9, child: SvgPicture.asset('assets/images/games/pool_table.svg', fit: BoxFit.cover)),
+                AspectRatio(aspectRatio: 16 / 9, child: Image.asset('assets/images/games/pool_table.webp', fit: BoxFit.cover)),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(GameT.fa ? 'بیلیارد سایروس' : 'Cyrus Pool', textAlign: TextAlign.center, style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 20)),
