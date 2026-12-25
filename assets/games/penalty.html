@@ -59,6 +59,7 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}button:active{transform:s
 <body>
 <canvas id="st"></canvas>
 <style>.bar{position:fixed;left:0;right:0;height:0;background:#000;transition:height .5s;pointer-events:none}#bt{top:0}#bb{bottom:0}.film .bar{height:7vh}
+#spb{background:rgba(19,34,74,.85);color:#ffd54a;border:1px solid #ffd54a;border-radius:14px;padding:8px;font:inherit}
 #l3{position:fixed;left:50%;bottom:12vh;transform:translateX(-50%) translateY(20px);opacity:0;transition:.5s;pointer-events:none;white-space:nowrap;color:#fff;font:900 18px Tahoma;background:linear-gradient(90deg,#c1121f,#13224a);border-bottom:3px solid #ffd54a;border-radius:10px;padding:8px 22px;z-index:4}
 #l3.on{opacity:1;transform:translateX(-50%)}
 .fl{position:fixed;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 14px 6px #fff;opacity:0;pointer-events:none;animation:fl 1.3s 2}@keyframes fl{8%{opacity:.9}20%{opacity:0}}
@@ -455,7 +456,7 @@ function behindGoal(s){
     C.fillStyle='#c98e66';C.beginPath();C.arc(p.x,p.y-k*1.62,k*.17,0,7);C.fill();
   }
   // پارچه‌نوشته‌های آویزان
-  for(const [t0,t1,row,cols,text] of [[.255,.37,12,['#239f40','#ffffff','#da0000'],'CYRUS'],[.63,.76,11,['#1453c4','#ffffff','#1453c4'],'سایروس'],[.45,.555,17,['#f4c542','#d83a4a','#f4c542'],'★ ★ ★']]){
+  for(const [t0,t1,row,cols,text] of [[.255,.37,12,['#239f40','#ffffff','#da0000'],'Cyrustourist'],[.63,.76,11,['#1453c4','#ffffff','#1453c4'],'سایروس'],[.45,.555,17,['#f4c542','#d83a4a','#f4c542'],'★ ★ ★']]){
     if(row>=rows)continue;
     const edge=(j,dy)=>{const t=lerp(t0,t1,j/8),q=slope(t,row,1.5-dy+Math.sin(now*2.5+j*.8)*.07);return[q[0],q[1],q[2]-.4]};
     cols.forEach((col,n)=>poly([...[...Array(9).keys()].map(j=>edge(j,n*.55)),...[...Array(9).keys()].map(j=>edge(8-j,(n+1)*.55))],col));
@@ -593,15 +594,16 @@ function drawStadium(){
       const a=at(s,i/10,-.2,0),b=at(s,(i+1)/10-.004,-.2,0);
       poly([a,b,[b[0],1,b[2]],[a[0],1,a[2]]],['#1453c4','#b3202f','#0f7d55'][i%3]);
       const m=P(mixv(a,b,.5));
-      if(m&&m.s>9){C.fillStyle='#fff';C.font=`900 ${m.s*.5}px sans-serif`;C.textAlign='center';C.fillText(i%2?(city?city.n:'پنالتی'):'CYRUS',m.x,m.y-m.s*.33,m.s*4)}
+      if(m&&m.s>9){C.fillStyle='#fff';C.font=`900 ${m.s*.5}px sans-serif`;C.textAlign='center';C.fillText(i%2?(city?city.n:'پنالتی'):'Cyrustourist',m.x,m.y-m.s*.33,m.s*4)}
     }
     // پرچم‌ها
     for(let i=1;i<8;i+=2){
       const b=at(s,i/8,3,4),w=[];
       for(let j=0;j<=4;j++)w.push([b[0]+(s.o[1]?j*.45:0),b[1]+1.6+Math.sin(now*5+j+i)*.16*j/4,b[2]+(s.o[0]?j*.45:0)]);
       line(b,[b[0],b[1]+1.7,b[2]],'#ddd',2);
-      for(const [dy,col] of [[0,i%4===1?'#239f40':'#f4c542'],[.33,'#fff'],[.66,i%4===1?'#da0000':'#2563eb']])
+      for(const [dy,col] of [[0,'#239f40'],[.33,'#fff'],[.66,'#da0000']])
         poly([...w.map(q=>[q[0],q[1]-dy,q[2]]),...w.slice().reverse().map(q=>[q[0],q[1]-dy-.33,q[2]])],col);
+      const f=P([(b[0]+w[4][0])/2,b[1]+1.2,(b[2]+w[4][2])/2]);if(f){const k=f.s*.8;C.drawImage(sceneArt(SC.i),250,0,300,300,f.x-k/2,f.y-k/2,k,k)}
     }
   }
   // فشفشه و دود
@@ -631,14 +633,49 @@ function drawStadium(){
 /* پس‌زمینه در یک لایه‌ی جدا: وقتی دوربین ثابت است فقط ۱۵ بار در ثانیه دوباره کشیده می‌شود */
 const bgc=document.createElement('canvas'),bgx=bgc.getContext('2d');
 let bgKey='',bgAt=0;
+
+/* ---------- منظره‌های ایران (بعد از هر پنالتی عوض می‌شود) ---------- */
+var SC={i:0,old:0,t:-9},SCA=[];
+function sceneArt(n){
+  if(SCA[n])return SCA[n];
+  const cv=document.createElement('canvas');cv.width=800;cv.height=300;const x=cv.getContext('2d');
+  const R=(c,a,b,w,h)=>{x.fillStyle=c;x.fillRect(a,b,w,h)},Y=(c,...p)=>{x.fillStyle=c;x.beginPath();x.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)x.lineTo(p[i],p[i+1]);x.fill()},
+    O=(c,a,b,r)=>{x.fillStyle=c;x.beginPath();x.arc(a,b,r,0,7);x.fill()},
+    sky=(a,b)=>{const g=x.createLinearGradient(0,0,0,300);g.addColorStop(0,a);g.addColorStop(1,b);R(g,0,0,800,300)},
+    wing=(cx,cy,d,len,c,a)=>{for(let k=0;k<4;k++)Y(k%2?c:'#f7d774',cx,cy+k*11,cx+d*(len-k*18),cy+k*13+a,cx+d*(len-k*18-12),cy+k*13+12+a,cx,cy+k*11+11)},
+    tree=(a,b,h,c)=>{R('#4a3020',a-3,b-h*.3,6,h*.3);Y(c,a-h*.28,b-h*.25,a,b-h,a+h*.28,b-h*.25)};
+  SCN[n][1]({R,Y,O,sky,wing,tree,x});
+  x.fillStyle='rgba(0,0,0,.55)';x.fillRect(250,264,300,36);x.fillStyle='#ffe08a';x.font='900 24px Tahoma';x.textAlign='center';x.direction='rtl';x.fillText(SCN[n][0],400,290,290);
+  return SCA[n]=cv}
+const SCN=[
+['نماد فروهر',g=>{g.sky('#0d1b3d','#31518a');g.wing(360,115,-1,300,'#d9a520',0);g.wing(440,115,1,300,'#d9a520',0);g.x.strokeStyle='#ffd86b';g.x.lineWidth=14;g.x.beginPath();g.x.arc(400,140,48,0,7);g.x.stroke();g.Y('#e0ac2b',382,185,418,185,450,255,350,255);g.Y('#ffd86b',382,128,418,128,412,70,388,70);g.O('#f1c99a',400,62,19);g.R('#ffd86b',380,30,40,18);g.Y('#7a4a12',388,66,414,66,401,104)}],
+['انسان بالدار پاسارگاد',g=>{g.sky('#3a2414','#a8793f');g.R('#c9a46c',220,10,360,280);g.wing(385,105,-1,140,'#8a6534',-34);g.wing(415,105,1,140,'#8a6534',-34);g.wing(385,150,-1,120,'#8a6534',60);g.wing(415,150,1,120,'#8a6534',60);g.Y('#7c5a30',378,95,422,95,434,258,366,258);g.O('#7c5a30',400,75,20);g.Y('#5d421f',380,88,400,115,394,78);g.R('#5d421f',362,42,76,6);for(const a of [378,400,422])g.O('#5d421f',a,30,10)}],
+['آرامگاه کوروش بزرگ',g=>{g.sky('#3f7fc4','#f7d9a0');g.R('#c9a06a',0,240,800,60);for(let k=0;k<6;k++)g.R(k%2?'#e4cc9c':'#d8bd89',230+k*22,224-k*18,340-k*44,18);g.R('#e9d3a5',340,78,120,56);g.Y('#cfb27c',328,80,400,38,472,80);g.R('#5d4424',388,98,24,36)}],
+['زیگورات چغازنبیل',g=>{g.sky('#5a9bd5','#f4d6a6');g.R('#b98a55',0,245,800,55);for(let k=0;k<5;k++){const w=520-k*100;g.R(k%2?'#c2844c':'#ad6f3c',400-w/2,205-k*38,w,40);for(let a=400-w/2+16;a<400+w/2-10;a+=34)g.R('#7e4b24',a,214-k*38,9,24)}g.Y('#e0b078',375,245,425,245,412,90,388,90)}],
+['بادگیرهای یزد',g=>{g.sky('#ff9a56','#ffe0a8');for(const [a,h] of [[90,120],[240,180],[400,210],[560,160],[690,130]]){g.R('#c98d55',a-30,250-h,60,h);g.R('#a86d3c',a-36,240-h,72,12);for(let k=-20;k<=14;k+=12)g.R('#5c3718',a+k,258-h,6,46)}g.R('#d9a066',0,215,800,85);g.O('#d9a066',320,218,44);g.O('#2f8f9a',490,215,36)}],
+['برج آزادی تهران',g=>{g.sky('#14235c','#e86a8a');g.R('#2c5a3a',0,250,800,50);g.Y('#f2efe6',235,262,335,120,352,30,448,30,465,120,565,262,478,262,452,180,400,128,348,180,322,262);g.R('#d8d2c2',345,48,110,8);g.Y('#39b5c9',388,128,400,64,412,128,400,116)}],
+['جنگل‌های هیرکانی گیلان',g=>{g.sky('#9fd4e8','#e8f6ee');g.Y('#6fa58a',0,190,180,70,330,170,520,60,800,180,800,300,0,300);for(let k=0;k<80;k++)g.tree(k*97%800,170+k%4*30,60+k*13%50,['#1f6b3a','#2e8b45','#14532d','#4a9c3f'][k%4]);g.R('rgba(255,255,255,.35)',0,150,800,28);g.Y('#4aa9d9',390,300,405,215,420,215,460,300)}],
+['ماسوله، شهر پلکانی',g=>{g.sky('#bfe3f2','#eef7ee');g.Y('#3c7d47',0,120,250,30,520,80,800,20,800,300,0,300);for(let r=0;r<4;r++)for(let k=0;k<7;k++){const a=110+k*84+r%2*30,b=75+r*52;g.R('#d99a3d',a,b,74,42);g.R('#7a4a22',a-6,b-7,86,9);g.R('#3a5f8a',a+12,b+10,18,20);g.R('#3a5f8a',a+44,b+10,18,20)}}],
+['قلعه رودخان',g=>{g.sky('#8ec5e0','#dff0e0');g.Y('#2e6b3c',0,230,400,80,800,230,800,300,0,300);for(const a of [230,330,470,570]){const b=a<300||a>500?140:95;g.R('#9b8468',a-28,b-40,56,110);for(let k=-28;k<20;k+=19)g.R('#9b8468',a+k,b-54,11,15)}g.R('#85705a',250,150,300,45);for(let k=0;k<60;k++)g.tree(k*131%800,235+k%3*25,55+k%5*9,k%2?'#1c5c32':'#2f7d3e')}],
+['کوه دماوند',g=>{g.sky('#1e63b8','#bfe4ff');g.Y('#54657f',90,270,340,40,385,48,420,35,710,270);g.Y('#fff',266,108,340,40,385,48,420,35,515,111,470,100,445,140,405,98,370,150,340,100);g.O('#fff',405,24,12);g.O('#fff',425,13,9);g.R('#4f9a4a',0,250,800,50);for(let k=0;k<50;k++)g.O(k%2?'#e63946':'#ffd23f',k*89%800,255+k%5*7,4)}],
+['تخت جمشید',g=>{g.sky('#2b4c8c','#ffb869');g.R('#8d6b45',0,245,800,55);g.R('#b9976a',120,225,560,22);for(let k=0;k<8;k++){const a=155+k*70,h=k%3?170:135;g.R('#e3c79a',a,225-h,18,h);g.R('#b9976a',a-9,215-h,36,12);g.O('#e3c79a',a-10,212-h,8);g.O('#e3c79a',a+28,212-h,8)}}],
+['سی‌وسه‌پل اصفهان',g=>{g.sky('#101b4a','#6d4a8f');g.R('#14406b',0,220,800,80);g.R('#d9a15a',0,110,800,120);g.R('#f0c27c',0,100,800,14);for(let a=28;a<800;a+=50){g.O('#5a3217',a,155,17);g.R('#5a3217',a-17,155,34,30);g.O('#ffcf6b',a,215,12);g.R('rgba(255,207,107,.35)',a-6,232,12,50)}g.O('#fff6d0',690,50,22)}]];
+function drawScenery(){
+  const z=GZ+9,a=Math.min(1,(now-SC.t)/1.2);
+  const put=(img,al)=>{C.save();C.globalAlpha=al;
+    for(let k=0;k<10;k++){const x0=-9+k*1.8,x1=x0+1.8,d=cam.r[0]<0?-1:1,p=P([x0*d,9.4,z]),q=P([x1*d,9.4,z]),r=P([x0*d,2.7,z]);
+      if(!p||!q||!r)continue;C.save();C.transform((q.x-p.x)/80,(q.y-p.y)/80,(r.x-p.x)/300,(r.y-p.y)/300,p.x,p.y);C.drawImage(img,k*80,0,80,300,0,0,81,300);C.restore()}
+    C.restore()};
+  if(a<1)put(sceneArt(SC.old),1);put(sceneArt(SC.i),a)}
 function drawBack(){
-  const key=[...cam.p,...cam.l,FL,W,H].map(v=>v.toFixed(2)).join()+(G?G.city:'');
+  const key=[...cam.p,...cam.l,FL,W,H].map(v=>v.toFixed(2)).join()+(G?G.city:'')+'s'+SC.i;
   if(key!==bgKey||Math.abs(now-bgAt)>1/15){
     bgKey=key;bgAt=now;
     if(bgc.width!==cv.width||bgc.height!==cv.height){bgc.width=cv.width;bgc.height=cv.height}
     bgx.setTransform(DPR,0,0,DPR,0,0);const main=C;C=bgx;drawStadium();C=main;
   }
   C.drawImage(bgc,0,0,W,H);
+  drawScenery();
 }
 /* ---------- بازیکن سه‌بعدی (WebGL، بدون کتابخانه) ---------- */
 const glc=document.createElement('canvas');
@@ -1316,6 +1353,7 @@ window.__net=m=>{
 window.__netConn=(i,ok)=>{if(NET)tip(ok?'✅ حریف برگشت':'⚠️ ارتباط با حریف قطع شد')};
 window.__netLink=(i,ok)=>{if(NET)tip(ok?'✅ ارتباط برقرار شد':'ارتباط ضعیف است؛ منتظر بمانید…')};
 function nextKick(){
+  if(kicks){SC.old=SC.i;SC.i=(SC.i+1)%SCN.length;SC.t=now}
   spSel=0;
   K={shot:null,dive:null,res:null,go:false,n:++kicks};T=0;bulge=null;trail=[];hud();K.big=G.mode!=='target'&&decisive();
   if(camKey==='goal'||camKey==='keeper')camKey='back';
