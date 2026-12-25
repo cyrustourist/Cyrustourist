@@ -64,7 +64,7 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}button:active{transform:s
 .fl{position:fixed;width:7px;height:7px;border-radius:50%;background:#fff;box-shadow:0 0 14px 6px #fff;opacity:0;pointer-events:none;animation:fl 1.3s 2}@keyframes fl{8%{opacity:.9}20%{opacity:0}}
 .lift{font-size:110px;animation:lift 1.8s ease-out}@keyframes lift{from{transform:translateY(120px) scale(.4);opacity:0}}
 .cf{position:fixed;top:-30px;font-size:22px;animation:cf 3.5s linear infinite;pointer-events:none}@keyframes cf{to{transform:translateY(110vh) rotate(700deg)}}</style>
-<div class="bar" id="bt"></div><div class="bar" id="bb"></div><div id="l3"></div>
+<div class="bar" id="bt"></div><div class="bar" id="bb"></div><div id="l3"></div><canvas id="fx" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2"></canvas>
 
 <div id="hud">
   <div class="pl" id="p0"><img class="av" alt=""><div class="in"><div class="nm"></div><div class="sc">0</div><div class="dots"></div></div></div>
@@ -72,7 +72,7 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}button:active{transform:s
   <div class="pl" id="p1"><img class="av" alt=""><div class="in"><div class="nm"></div><div class="sc">0</div><div class="dots"></div></div></div>
 </div>
 <div id="pads"><button data-x="-1" data-y="1.85">↖️<small>بالا چپ</small></button><button data-x="0" data-y="2">⬆️<small>بالا</small></button><button data-x="1" data-y="1.85">↗️<small>بالا راست</small></button><button data-x="-1" data-y=".55">⬅️<small>پرش چپ</small></button><button data-x="0" data-y=".9">⏺️<small>وسط</small></button><button data-x="1" data-y=".55">➡️<small>پرش راست</small></button></div>
-<div id="shoot"><div id="opts"><button id="feint">🎭 بدون فریب</button><button id="curve">بدون کات</button></div><div id="pow"><i></i><b></b></div><button id="fire">⚽<small>شوت</small></button></div>
+<div id="shoot"><div id="opts"><button id="feint">🎭 بدون فریب</button><button id="spb">⚡ ۰٪</button><button id="curve">بدون کات</button></div><div id="pow"><i></i><b></b></div><button id="fire">⚽<small>شوت</small></button></div>
 <button id="gear">⚙️</button>
 <button id="cam">🎥 دوربین</button><div id="rep">⏺ تکرار آهسته (لمس = رد)</div><div id="banner"></div><div id="tip"></div>
 
@@ -986,7 +986,8 @@ const kitOf=i=>G&&G.cup?G.kits[i]:i===myTeam()&&DS.on?[DS.c1,DS.c2]:i===myTeam()
 function ballAt(T){
   if(!K||T<TK)return{p:[0,BR,0],spin:0};
   const s=K.shot;
-  const fly=t=>[s.x*t+s.curve*Math.sin(Math.PI*t),Math.max(BR,lerp(BR,s.y,t)+Math.sin(Math.PI*t)*(.2+s.y*.12)),GZ*t];
+  const fly=t=>{const w=s.sp===3?Math.sin(t*Math.PI*6)*.45*Math.sin(Math.PI*t):0,up=s.sp===2?Math.sin(Math.PI*Math.pow(t,.7))*1.9:0;
+    return[s.x*t+s.curve*Math.sin(Math.PI*t)+w,Math.max(BR,lerp(BR,s.y,t)+Math.sin(Math.PI*t)*(.2+s.y*.12)+up+Math.abs(w)*.5),GZ*t]};
   const u=(T-TK)/s.dur;
   if(u<1||!K.res)return{p:fly(Math.min(1,u)),spin:(T-TK)*(14+s.curve*6)};
   const d=T-TK-s.dur,a=fly(1),side=Math.sign(a[0])||1,r=K.res.r;
@@ -1195,14 +1196,14 @@ function loop(ts){
     else{
       // لحظه‌ی رسیدن توپ کمی آهسته می‌شود
       const near=CFG.slow&&T>TK+K.shot.dur-.22&&T<TK+K.shot.dur+.18;
-      T+=dt*(near?.42:1);
+      T+=dt*(near?.42:1)*spHold(dt);
       if(!K.res&&T>=TK&&!K.kicked){K.kicked=true;tone(150,.14,'triangle',.5,60);vib(2);
         for(let n=0;n<18;n++)parts.push({p:[rnd(-.12,.12),.05,rnd(-.15,.1)],v:[rnd(-.8,.8),rnd(.6,2.2),rnd(-.2,1.4)],a:rnd(0,7),c:['#2f8f3a','#57b64c','#7a5a34'][n%3],g:1})}
       if(!K.res&&T>=TK+K.shot.dur)resolve();
       else if(K.res&&T>=K.res.hit+HOLD())afterKick();
     }
   }
-  if(bulge&&K&&K.res){const t=T-K.res.hit;bulge.a=t<0?0:1.05*Math.exp(-t*2.4)*Math.cos(t*12)}
+  if(bulge&&K&&K.res){const t=T-K.res.hit;bulge.a=t<0?0:(K.shot.sp?2:1.05)*Math.exp(-t*2.4)*Math.cos(t*12)}
   for(const p of parts){p.p=add(p.p,mul(p.v,dt));p.v[1]=p.g?p.v[1]-7*dt:Math.max(-1.2,p.v[1]-4*dt);p.a+=6*dt}
   parts=parts.filter(p=>p.p[1]>0);
   let c,fast=dt;
@@ -1315,6 +1316,7 @@ window.__net=m=>{
 window.__netConn=(i,ok)=>{if(NET)tip(ok?'✅ حریف برگشت':'⚠️ ارتباط با حریف قطع شد')};
 window.__netLink=(i,ok)=>{if(NET)tip(ok?'✅ ارتباط برقرار شد':'ارتباط ضعیف است؛ منتظر بمانید…')};
 function nextKick(){
+  spSel=0;
   K={shot:null,dive:null,res:null,go:false,n:++kicks};T=0;bulge=null;trail=[];hud();K.big=G.mode!=='target'&&decisive();
   if(camKey==='goal'||camKey==='keeper')camKey='back';
   pads(false);
@@ -1414,6 +1416,7 @@ function resolve(){
   K.res={r,hit:TK+s.dur};G.phase='over';pads(false);
   const gold=goal&&K.target&&Math.hypot(s.x-K.target.x,s.y-K.target.y)<.55;
   G.shots[i].push(goal);
+  spGain(i,r);
   if(goal){G.score[i]++;G.streak[i]++}else G.streak[i]=0;
   if(goal){
     bulge={x:s.x,y:s.y,a:0};cheer=2.6;roar(2,.5);vib(3);
@@ -1507,6 +1510,7 @@ const powerNow=()=>{const u=((performance.now()-hold)/1100)%2;return u<1?u:2-u};
 function shoot(wx,wy,power,curve){
   const fire=G.streak[G.turn]>=2,err=(fire?.04:Math.max(0,power-.55)*.8)+(feintSel?.12:0);
   K.shot={x:clamp(wx+rnd(-err,err),-6,6),y:clamp(wy+rnd(-err,err)+Math.max(0,power-.85)*2,BR,4.5),curve:clamp(curve,-1.4,1.4),dur:lerp(1,fire?.42:.55,power)+(feintSel?.05:0),feint:feintSel};
+  spShoot();
   if(G.mode==='net')netChoose(K.shot);
   else if(G.mode==='two'){
     G.phase='wait';tip('');
@@ -1733,6 +1737,7 @@ function film(c){
   if(intro){const u=1-(FM.t-now)/4,a=1.6*(1-at(u));l3('🏟 '+G.names[0]+'  ⚔️  '+G.names[1]);
     return{p:[Math.sin(a)*16,lerp(13,c.p[1],at(u)),lerp(-18,c.p[2],at(u))],l:[0,1,lerp(9,c.l[2],at(u))]}}
   const r=K.res,goal=r&&r.r==='goal';
+  if(FZ)return{p:[.55,1.7,1.5],l:[0,1.5,-.2]};
   if(goal&&FM.k!==K.n){FM.k=K.n;flashes()}
   if(goal&&T>r.hit){const i=G.turn;l3('⚽ گل!  '+G.names[i]+' · شماره '+fa(mine(i)?DS.num:i?7:10))}else l3('');
   if(!K.go)return c;
@@ -1744,6 +1749,41 @@ function film(c){
     return{p:[1.5,1.6,-3.8],l:[0,1.25,1]}}
   if(goal&&T>r.hit+.8){const a=(T-r.hit)*.7;return{p:[Math.sin(a)*4.5,1.7,-Math.cos(a)*4.5],l:[0,1.1,0]}}
   return c}
+
+/* ---------- شوت‌های ویژه‌ی سایروس ---------- */
+var spSel=0,FZ=0;
+const SP=[0,{n:'🦁 شوت شیر ایران',e:'🦁',c:'#ff6a1a'},{n:'🦅 شوت سیمرغ',e:'🦅',c:'#ffd54a'},{n:'🌪 شوت گردباد',e:'🌪',c:'#7fe7ff'}];
+const spOK=()=>G&&(G.mode==='bot'||G.mode==='two');
+function spEn(){if(!G.en)G.en=[0,0];return G.en}
+function spGain(i,r){if(!spOK())return;const e=spEn();if(r==='goal')e[i]=Math.min(100,e[i]+50);else if(r==='save')e[1-i]=100}
+$('#spb').onclick=()=>{if(spOK()&&spEn()[G.turn]>=100){spSel=(spSel+1)%4;tone(700,.12,'triangle',.3,1200)}else tip('⚡ با گل و مهار، نوار انرژی پر می‌شود')};
+function spShoot(){const s=K.shot;if(!spOK()||!spSel)return;s.sp=spSel;spEn()[G.turn]=0;spSel=0;
+  if(s.sp===1)s.dur=.36;if(s.sp===3)s.curve=clamp(s.curve||(s.x<0?1:-1),-1.4,1.4)}
+function spHold(dt){const s=K.shot;if(!s.sp||T<TK-.06||K.held>=1.1){FZ=0;return 1}
+  if(!K.held){K.held=0;roar(1.2,.25);tone(120,1,'sawtooth',.2,600)}K.held+=dt;FZ=K.held<1.1?1:0;if(!FZ){shake=.9;vib(3)}return FZ?0:1}
+(function fxLoop(){requestAnimationFrame(fxLoop);
+  const cv=$('#fx'),w=innerWidth,h=innerHeight;if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}
+  const x=cv.getContext('2d');x.clearRect(0,0,w,h);
+  if(!G||!K){FZ=0;return}
+  const b=$('#spb');b.style.display=spOK()?'':'none';
+  if(spOK()){const e=spEn()[G.turn],t=spSel?SP[spSel].n:'⚡ '+(e>=100?'شوت ویژه آماده':fa(e)+'٪');if(b.textContent!==t)b.textContent=t}
+  const s=K.shot;if(!s||!s.sp||!K.go||document.querySelector('.scr.on'))return;
+  const m=SP[s.sp],r=K.res,flying=T>=TK-.06&&T<TK+s.dur+.25;
+  const text=(t,y,sz,c)=>{x.font='900 '+sz+'px Tahoma';x.textAlign='center';x.direction='rtl';x.lineWidth=7;x.strokeStyle='#111';x.strokeText(t,w/2,y,w-20);x.fillStyle=c;x.fillText(t,w/2,y,w-20)};
+  const glow=(q,rad,c)=>{const g=x.createRadialGradient(q.x,q.y,0,q.x,q.y,rad);g.addColorStop(0,c+'cc');g.addColorStop(1,c+'00');x.fillStyle=g;x.beginPath();x.arc(q.x,q.y,rad,0,7);x.fill()};
+  if(flying){
+    const q=P(ballAt(T).p)||{x:w/2,y:h/2};
+    x.strokeStyle='rgba(255,255,255,.65)';
+    for(let n=0;n<46;n++){const a=n/46*6.283+Math.random()*.1,r1=Math.max(w,h),r0=r1*(.22+Math.random()*.25);x.lineWidth=1+Math.random()*3;x.beginPath();x.moveTo(q.x+Math.cos(a)*r0,q.y+Math.sin(a)*r0);x.lineTo(q.x+Math.cos(a)*r1,q.y+Math.sin(a)*r1);x.stroke()}
+    if(FZ){x.globalAlpha=.55;x.font=w*.6+'px serif';x.textAlign='center';x.fillText(m.e,w/2,h*.45);x.globalAlpha=1;glow({x:w/2,y:h*.55},w*.7,m.c);text(m.n,h*.24,34,m.c)}
+    else{for(let k=1;k<12;k++){const t=T-k*.018;if(t<TK)break;const o=P(ballAt(t).p);if(!o)continue;
+        if(s.sp===3){x.strokeStyle=m.c;x.lineWidth=2;x.beginPath();x.ellipse(o.x,o.y,26-k,10-k*.6,k+T*20,0,7);x.stroke()}
+        else if(s.sp===2){x.font=(24-k)+'px serif';x.fillText('🪶',o.x+Math.sin(k*3)*14,o.y+Math.cos(k*2)*12)}
+        else glow(o,30-k*1.6,k<4?'#ffe14a':m.c)}
+      glow(q,34,m.c)}
+  }
+  if(r&&r.r==='save'&&T<r.hit+1.1&&T>r.hit-.1){const q=P(ballAt(r.hit).p);if(q){glow(q,110,'#3aa8ff');text('🧤 مهار افسانه‌ای!',h*.28,32,'#4de3ff')}}
+})();
 </script>
 </body>
 </html>
