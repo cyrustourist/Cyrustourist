@@ -22,7 +22,7 @@ import 'word_trip_page.dart';
 import 'html_coin_game_page.dart';
 import 'beauty_icon.dart';
 import 'shooter_icon.dart';
-import 'pool_icon.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'word_wheel_icon.dart';
 import 'iran_puzzle_page.dart';
 import 'mines_page.dart';
@@ -840,8 +840,8 @@ class _GamesHubPageState extends State<GamesHubPage> {
     );
   }
 
-  /// کلید بزرگ و برجستهٔ ورود به دارت (تصویر کامل، بدون برش).
-  Widget _dartsEntry(VoidCallback onTap) {
+  /// کلید بزرگ و برجستهٔ ورود به بیلیارد (میز اسنوکر SVG، تصویر کامل و بدون برش).
+  Widget _poolEntry(VoidCallback onTap) {
     final r = BorderRadius.circular(22);
     return Container(
       decoration: BoxDecoration(
@@ -859,10 +859,10 @@ class _GamesHubPageState extends State<GamesHubPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Ink.image(image: const AssetImage('assets/images/games/darts_entry.webp'), fit: BoxFit.cover, child: const AspectRatio(aspectRatio: 16 / 9)),
+                AspectRatio(aspectRatio: 16 / 9, child: SvgPicture.asset('assets/images/games/pool_table.svg', fit: BoxFit.cover)),
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  child: Text(GameT.fa ? 'دارت سه‌بعدی' : '3D Darts', textAlign: TextAlign.center, style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 20)),
+                  child: Text(GameT.fa ? 'بیلیارد سایروس' : 'Cyrus Pool', textAlign: TextAlign.center, style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 20)),
                 ),
               ],
             ),
@@ -943,14 +943,15 @@ class _GamesHubPageState extends State<GamesHubPage> {
                 const TradeEntryCards(),
                 _goalsCard(),
                 const SizedBox(height: 12),
-                _dartsEntry(() => _push(const HtmlCoinGamePage(asset: 'assets/games/darts.html', titleFa: 'دارت سه‌بعدی سایروس', titleEn: 'Cyrus 3D Darts', prefKey: 'dt', bg: Color(0xFF070B18), barColor: Color(0xFF12256A), dailyCap: 1500))),
-                const SizedBox(height: 12),
                 const TvCastCard(),
                 const SizedBox(height: 12),
                 const RadioCard(),
                 const SizedBox(height: 18),
                 Text(GameT.t('games'), style: const TextStyle(color: gGold, fontWeight: FontWeight.w900, fontSize: 16)),
                 const SizedBox(height: 10),
+                // کلید بزرگ بیلیارد درست بالای ترافیک و موتورسواری
+                _poolEntry(() => _push(const HtmlCoinGamePage(asset: 'assets/games/pool.html', titleFa: 'بیلیارد سایروس', titleEn: 'Cyrus Pool', prefKey: 'pl', bg: Color(0xFF07101F), barColor: Color(0xFF12256A), dailyCap: 200))),
+                const SizedBox(height: 18),
                 GridView.count(
                   crossAxisCount: 2,
                   shrinkWrap: true,
@@ -962,7 +963,7 @@ class _GamesHubPageState extends State<GamesHubPage> {
                     _gameCard('🚗', GameT.fa ? 'ترافیک سایروس' : 'Cyrus Traffic', () => _push(const HtmlCoinGamePage(asset: 'assets/games/traffic.html', titleFa: 'ترافیک سایروس', titleEn: 'Cyrus Traffic', prefKey: 'tf', bg: Color(0xFF07080C), barColor: Color(0xFF3A2E0A), dailyCap: 0)), icon: const TrafficCarIcon(width: double.infinity, height: 88, zoom: 1.6)),
                     _gameCard('🏍️', GameT.fa ? 'موتورسواری سایروس' : 'Cyrus Moto', () => _push(const HtmlCoinGamePage(asset: 'assets/games/traffic.html', titleFa: 'موتورسواری سایروس', titleEn: 'Cyrus Moto', prefKey: 'tf', bg: Color(0xFF07080C), barColor: Color(0xFF3A2E0A), startJs: 'window.__moto&&window.__moto()', dailyCap: 0)), icon: const MotoBikeIcon(width: 124)),
                     _gameCard('♠️♥️', GameT.t('hokm'), _pickHokmLevel),
-                    _gameCard('🎱', GameT.fa ? 'بیلیارد سایروس' : 'Cyrus Pool', () => _push(const HtmlCoinGamePage(asset: 'assets/games/pool.html', titleFa: 'بیلیارد سایروس', titleEn: 'Cyrus Pool', prefKey: 'pl', bg: Color(0xFF07101F), barColor: Color(0xFF12256A), dailyCap: 200)), icon: const PoolIcon()),
+                    _gameCard('🎯', GameT.fa ? 'دارت سه‌بعدی' : '3D Darts', () => _push(const HtmlCoinGamePage(asset: 'assets/games/darts.html', titleFa: 'دارت سه‌بعدی سایروس', titleEn: 'Cyrus 3D Darts', prefKey: 'dt', bg: Color(0xFF070B18), barColor: Color(0xFF12256A), dailyCap: 1500)), icon: ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.asset('assets/images/games/darts_entry.webp', height: 84, width: double.infinity, fit: BoxFit.cover))),
                     _gameCard('♟️', GameT.t('chess'), _openChessMode),
                     _gameCard('⚪🔴', GameT.t('backgammon'), _openBgMode),
                     _gameCard('🎲', GameT.t('ludo'), () => _openDiceMode(DiceKind.ludo)),
