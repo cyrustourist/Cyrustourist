@@ -52,6 +52,7 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}button:active{transform:s
 .kits button.on{border-color:#fff;box-shadow:0 0 10px #fff}
 .go{display:block;width:100%;border-radius:16px;padding:13px;margin-top:10px;font-size:17px;font-weight:900;background:linear-gradient(135deg,#ffb23a,#e0471c)}
 .go.s{background:#ffffff1f;font-size:14px}
+.sw{display:inline-block;width:16px;height:16px;border-radius:50%;border:2px solid #fff;vertical-align:middle;margin-inline-end:8px}#items .go{margin-top:8px}#sTab button{font-size:13px}
 </style>
 </head>
 <body>
@@ -69,12 +70,14 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}button:active{transform:s
 
 <div class="scr on" id="menu"><div class="card">
   <h1>⚽ پنالتی سایروس</h1>
-  <p>شوت: انگشت را به سمت دروازه بکشید (قوسی = کات‌دار)،<br>یا هدف را لمس کنید و دکمه‌ی «شوت» را نگه دارید و رها کنید.<br>دروازه‌بانی: دکمه‌ی پرش یا لمس دروازه.</p>
+  <p>شوت: انگشت را به سمت دروازه بکشید (قوسی = کات‌دار)،<br>یا هدف را لمس کنید و دکمه‌ی «شوت» را نگه دارید و رها کنید.<br></p>
   <div class="seg" id="sMode"><button class="on" data-v="bot">🤖 با ربات</button><button data-v="two">👥 دو نفره</button></div>
   <div class="seg" id="sLv"><button data-v="0">ساده</button><button class="on" data-v="1">میانه</button><button data-v="2">سخت</button></div>
   <p>چهره‌ی بازیکن شما</p><div class="kits" id="faces"></div>
   <p>رنگ لباس شما</p><div class="kits" id="kits"></div>
   <button class="go" id="start">شروع مسابقه</button>
+  <button class="go s" id="tgt">🎯 مسابقه‌ی هدف‌ها (۶۰ ثانیه)</button>
+  <button class="go s" id="shopBtn">🛒 فروشگاه</button>
   <button class="go s" id="near">📶 بازی با گوشی اطراف (بدون اینترنت)</button>
   <button class="go s" id="snd">🔊 صدا روشن</button>
   <button class="go s" id="exit">خروج</button>
@@ -85,6 +88,7 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}button:active{transform:s
   <button class="go s" data-c="follow"></button><button class="go s" data-c="replay"></button><button class="go s" data-c="slow"></button><button class="go s" data-c="rain"></button><button class="go s" id="snd2"></button>
   <button class="go" id="resume">ادامه</button>
 </div></div>
+<div class="scr" id="shop"><div class="card"><h1>🛒 فروشگاه</h1><p id="coins"></p><div class="seg" id="sTab"></div><div id="items"></div><p id="shopMsg"></p><button class="go" id="shopClose">برگشت</button></div></div>
 <div class="scr" id="pass"><div class="card"><h1 id="passT"></h1><p id="passP"></p><button class="go" id="passB">آماده‌ام</button></div></div>
 <div class="scr" id="end"><div class="card"><h1 id="endT"></h1><p id="endP"></p><button class="go" id="again">دوباره</button><button class="go s" id="toMenu">منو</button></div></div>
 
@@ -187,7 +191,7 @@ function keeperPose(T,dive){
   return mixPose(idle,out,sm(el/.12));
 }
 const RUN=.95;
-const HOLD=()=>K&&K.res&&K.res.r==='goal'?4.3:3;
+const HOLD=()=>G&&G.mode==='target'?.75:K&&K.res&&K.res.r==='goal'?4.3:3;
 function kneelRig(t,yaw){
   const w=Math.sin(t*9)*.12;
   return rig({0:qmul(qa(1,yaw),qa(0,-.14)),[HEAD]:qa(0,-.2),[LHIP]:qmul(qa(2,.27),qa(0,-.2)),[RHIP]:qmul(qa(2,-.27),qa(0,-.2)),
@@ -203,10 +207,23 @@ function celebPath(after){
   const u=clamp(t/1.75,0,1),m=u<.6?u*1.25:.75+.25*(1-Math.pow(1-(u-.6)/.4,2));
   return{x:lerp(e[0],end[0],m),z:lerp(e[2],end[1],m),t,u,m,yaw:Math.atan2(end[0]-e[0],end[1]-e[2])};
 }
+function danceRig(t,yaw){
+  const a=Math.sin(t*8),b=Math.sin(t*4);
+  return rig({0:qmul(qa(1,yaw+b*.35),qa(2,a*.1)),1:qa(2,-a*.18),[HEAD]:qa(2,b*.15),[LHIP]:qa(0,-.35*Math.max(0,a)),[LK]:qa(0,.7*Math.max(0,a)),[RHIP]:qa(0,-.35*Math.max(0,-a)),[RK]:qa(0,.7*Math.max(0,-a)),
+    [LS]:qa(2,a>0?1.25:-.3),[RS]:qa(2,a>0?.3:-1.25),[LE]:qa(2,.7),[RE]:qa(2,-.7)});
+}
+const myCel=()=>G&&G.turn===myTeam()?INV.use.cel:0;
 function celebPose(after){
   const q=celebPath(after),face=-q.yaw*sm(q.t/.3),put=c=>tw(c,-1,1,[q.x,0,q.z]);
-  const run=put(runRig(q.m*11,face));
+  const run=put(runRig(q.m*11,face)),cel=owned('cel',myCel())?myCel():0;
   if(q.u<.55)return run;
+  if(cel){
+    const t=q.t-.95,w=sm((q.u-.55)/.2);
+    if(cel===2)return mixPose(run,put(danceRig(t,face)),w);
+    // پرش با یک دور کامل، بعد دست‌ها بالا
+    const air=clamp((t-.15)/.75,0,1),h=Math.sin(Math.PI*air)*.75,spin=face+sm(air)*Math.PI*2;
+    return mixPose(run,shift(put(cheerRig(t,spin)),[0,h,0]),w);
+  }
   return mixPose(run,put(kneelRig(q.t,face)),sm((q.u-.55)/.16));
 }
 /* دو هم‌تیمی از دو طرف می‌رسند */
@@ -278,9 +295,10 @@ function shooterPose(T,res){
   const k=shootW(pose('kick',T*30));
   const after=T-res.hit;
   if(after<.3)return k;
+  if(G.mode==='target')return k;
   const e=shootW(pose('kick',999))[HIPS];
-  if(res.r==='goal')return mixPose(k,celebPose(after),sm((after-.3)/.25));
-  if(res.r!=='goal'){ // حسرت
+  if(res.r==='goal'&&G.mode!=='target')return mixPose(k,celebPose(after),sm((after-.3)/.25));
+  if(res.r!=='goal'&&G.mode!=='target'){ // حسرت
     const h=CLIPS.sad[0].p[HIPS];
     return mixPose(k,tw(pose('sad',(after-.3)*45),-1,1,[h[0]+e[0],0,e[2]-h[2]]),sm((after-.3)/.35));
   }
@@ -655,6 +673,20 @@ function numTex(num,name,ink){
   x.font='900 170px Tahoma,sans-serif';x.fillText(num,128,222);
   const t=GLX.mkTex();GLX.setTex(t,c);return GLX.nums[key]=t;
 }
+/* کالاها: قیمت ۰ یعنی رایگان */
+const SHOP={
+  ball:{fa:'توپ',list:[{n:'کلاسیک',p:0,a:[30,36,58],b:[246,247,250],c:[214,170,62]},{n:'قرمز آتشین',p:150,a:[190,30,45],b:[250,250,250],c:[20,60,150]},{n:'طلایی',p:300,a:[120,80,10],b:[255,206,70],c:[255,245,190]},{n:'نئون',p:250,a:[25,20,60],b:[120,255,90],c:[255,60,200]}]},
+  kit:{fa:'لباس',list:[{n:'لباس‌های رایگان',p:0},{n:'مشکی و طلایی',p:250,col:['#15161c','#e8b93a']},{n:'صورتی',p:200,col:['#ff4fa3','#23113a']},{n:'طلای ناب',p:500,col:['#e9b824','#ffffff']}]},
+  boot:{fa:'کفش',list:[{n:'قرمز',p:0,col:'#ff4d2e'},{n:'سفید',p:100,col:'#f4f6fa'},{n:'سبز نئون',p:120,col:'#4dff5e'},{n:'طلایی',p:200,col:'#f2c230'}]},
+  cel:{fa:'شادی گل',list:[{n:'سُر خوردن روی زانو',p:0},{n:'پرش و چرخش',p:250},{n:'رقص',p:300}]}
+};
+const INV={own:{},use:{ball:0,kit:0,boot:0,cel:0}};
+try{const v=JSON.parse(localStorage.getItem('pk_inv')||'null');if(v){Object.assign(INV.own,v.own);Object.assign(INV.use,v.use)}}catch(e){}
+const saveInv=()=>{try{localStorage.setItem('pk_inv',JSON.stringify(INV))}catch(e){}};
+const owned=(c,i)=>!SHOP[c].list[i].p||!!INV.own[c+i];
+const item=c=>SHOP[c].list[owned(c,INV.use[c])?INV.use[c]|0:0]||SHOP[c].list[0];
+/* لباسِ خریده‌شده جای رنگ انتخابی منو را می‌گیرد */
+const myTeam=()=>G&&G.mode==='net'?G.me:0;
 const rgb=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255);
 function drawModel(j,o){
   const {gl,u,loc,meshes,texs,partId}=GLX;
@@ -803,6 +835,7 @@ function drawBall(b,spin){
   const p=P(b);if(!p)return;const r=BR*p.s;
   const n=clamp(Math.ceil(r*2*DPR/8)*8,16,112),sp=sphere(n),d=sp.img.data;
   const curve=K&&K.shot?K.shot.curve:0,ax=norm([1,.9*curve,.25]);
+  const look=item('ball');
   const q=qa(0,0);q[0]=ax[0]*Math.sin(-spin/2);q[1]=ax[1]*Math.sin(-spin/2);q[2]=ax[2]*Math.sin(-spin/2);q[3]=Math.cos(-spin/2);
   // پایه‌ی دید → مختصات خود توپ
   const e0=qrot(q,cam.r),e1=qrot(q,cam.u),e2=qrot(q,mul(cam.f,-1)),seam=Math.max(.0035,.5/n*.55);
@@ -811,11 +844,11 @@ function drawBall(b,spin){
     let m1=-9,m2=-9,w=0;
     for(let i=0;i<128;i+=4){const v=x*PX[i]+y*PX[i+1]+z*PX[i+2];if(v>m1){m2=m1;m1=v;w=i}else if(v>m2)m2=v}
     const edge=m1-m2,pent=PX[w+3];
-    let R=pent?30:246,Gr=pent?36:247,Bl=pent?58:250;
+    const base=pent?look.a:look.b;let R=base[0],Gr=base[1],Bl=base[2];
     if(edge<seam){R=Gr=Bl=92}
     else{
       const k=Math.min(1,(edge-seam)/.022),sh=.84+.16*k;R*=sh;Gr*=sh;Bl*=sh;
-      if(!pent&&edge>.03&&edge<.042){R=214;Gr=170;Bl=62}
+      if(!pent&&edge>.03&&edge<.042){R=look.c[0];Gr=look.c[1];Bl=look.c[2]}
     }
     const i=o.i;
     d[i]=R*o.l+o.s;d[i+1]=Gr*o.l+o.s+o.g;d[i+2]=Bl*o.l+o.s;d[i+3]=o.a;
@@ -849,7 +882,7 @@ function goalItems(){
 let G=null,kit=0,mode='bot',lv=1,sound=true;
 let K=null;      // ضربه‌ی جاری: همه‌چیز تابعی از زمان T است، پس تکرار آهسته رایگان است
 let T=0,parts=[];
-const kitOf=i=>KITS[i===0?kit:(kit===1?2:1)];
+const kitOf=i=>i===myTeam()&&item('kit').col?item('kit').col:KITS[i===myTeam()?kit:(kit===1?2:1)];
 function ballAt(T){
   if(!K||T<TK)return{p:[0,BR,0],spin:0};
   const s=K.shot;
@@ -886,18 +919,18 @@ function drawScene(T,dive,res){
     kj=mixPose(kj,shift(d,[kj[HIPS][0]-d.S[0]*h[0],0,0]),sm(t/.6));
   }
   const b=ballAt(T);
-  for(const q of [sj[HIPS],kj[HIPS]])for(const [dx,dz] of [[1,.55],[-1,.55],[.7,-.8],[-.7,-.8]]){
+  for(const q of G&&G.mode==='target'?[sj[HIPS]]:[sj[HIPS],kj[HIPS]])for(const [dx,dz] of [[1,.55],[-1,.55],[.7,-.8],[-.7,-.8]]){
     const nx=-dz*.13,nz=dx*.13;
     poly([[q[0]+nx,.012,q[2]+nz],[q[0]+dx*1.05,.012,q[2]+dz*1.05],[q[0]-nx,.012,q[2]-nz]],'#00000018');
   }
   if(res&&res.r==='goal'&&T>res.hit){ // رد زانو روی چمن
     const q=celebPath(T-res.hit);
-    if(q.u>.62){
+    if(q.u>.62&&!(owned('cel',myCel())&&myCel())){
       const from=celebPath(.35+1.75*.62),dx=q.x-from.x,dz=q.z-from.z,l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l;
       for(const s of [-.17,.17])poly([[from.x+nx*(s-.035),.014,from.z+nz*(s-.035)],[q.x+nx*(s-.07),.014,q.z+nz*(s-.07)],[q.x+nx*(s+.07),.014,q.z+nz*(s+.07)],[from.x+nx*(s+.035),.014,from.z+nz*(s+.035)]],'#14401c88');
     }
   }
-  shadow(sj[HIPS],.42);shadow(kj[HIPS],.5);shadow(b.p,BR*Math.max(.4,1-b.p[1]/5));
+  shadow(sj[HIPS],.42);if(!G||G.mode!=='target')shadow(kj[HIPS],.5);shadow(b.p,BR*Math.max(.4,1-b.p[1]/5));
   if(K&&K.target&&!res){const p=P([K.target.x,K.target.y,GZ]);if(p){C.strokeStyle='#ffd54a';C.lineWidth=3;for(const r of [.42+Math.sin(now*6)*.05,.18]){C.beginPath();C.arc(p.x,p.y,r*p.s,0,7);C.stroke()}}}
   if(G&&K&&G.phase==='aim'){const p=P([aim.x,aim.y,GZ]);if(p){const s=Math.max(9,p.s*.24);C.strokeStyle='#fff';C.lineWidth=2;C.beginPath();C.arc(p.x,p.y,s,0,7);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){C.moveTo(p.x+dx*s*.5,p.y+dy*s*.5);C.lineTo(p.x+dx*s*1.5,p.y+dy*s*1.5)}C.stroke()}}
   const z=p=>toCam(p)[2];
@@ -905,8 +938,8 @@ function drawScene(T,dive,res){
   const ink=(shirt==='#f4f4f5'||shirt==='#f6c21c')?'#13224a':'#ffffff';
   const gk=c1==='#10b981'?'#ff7a1a':'#17c3a2';
   const items=goalItems();
-  items.push([z(sj[HIPS]),()=>drawBody(sj,{shirt,short,sock:shirt,boot:'#ff4d2e',num:i?'۷':'۱۰',name:G?G.names[i]:'',ink,av:AV[i],pat:i+1,trim:short,band:true,shout:!!(res&&res.r==='goal'&&T>res.hit+.3)})]);
-  items.push([z(kj[HIPS]),()=>drawBody(kj,{flip:kj.S[0]<0,name:'',shirt:gk,short:'#111827',sock:gk,boot:'#f4d21c',av:AV[1-i],pat:3,trim:'#0b1220',gloves:true,sleeve:true,num:'۱',ink:'#ffffff'})]);
+  items.push([z(sj[HIPS]),()=>drawBody(sj,{shirt,short,sock:shirt,boot:i===myTeam()?item('boot').col:'#ff4d2e',num:i?'۷':'۱۰',name:G?(G.mode==='target'?'شما':G.names[i]):'',ink,av:AV[i],pat:i+1,trim:short,band:true,shout:!!(res&&res.r==='goal'&&T>res.hit+.3)})]);
+  if(!G||G.mode!=='target')items.push([z(kj[HIPS]),()=>drawBody(kj,{flip:kj.S[0]<0,name:'',shirt:gk,short:'#111827',sock:gk,boot:'#f4d21c',av:AV[1-i],pat:3,trim:'#0b1220',gloves:true,sleeve:true,num:'۱',ink:'#ffffff'})]);
   if(G){
     // داور کنار محوطه
     const R=[-2.95,8],yaw=Math.atan2(-R[0],-R[1]),blow=K&&K.go&&!res&&T<-RUN-FEINT[feintOf()]+.55,point=res&&res.r==='goal'&&T>res.hit+.3;
@@ -935,6 +968,13 @@ function drawScene(T,dive,res){
     }
     drawBall(b.p,b.spin);
   }]);
+  if(G&&G.mode==='target')for(const o of G.rings){
+    items.push([z([o.x,o.y,GZ-.05]),()=>{
+      const pts=[...Array(24).keys()].map(i=>[o.x+o.r*Math.cos(i*Math.PI/12),o.y+o.r*Math.sin(i*Math.PI/12),GZ-.05]);
+      poly(pts,o.c+'40',o.c,4);
+      const m=P([o.x,o.y,GZ-.05]);if(m){C.fillStyle='#fff';C.font=`900 ${Math.max(11,m.s*o.r*.85)}px Tahoma,sans-serif`;C.textAlign='center';C.textBaseline='middle';C.fillText(fa(o.p),m.x,m.y);C.textBaseline='alphabetic'}
+    }]);
+  }
   items.sort((a,b)=>b[0]-a[0]).forEach(i=>i[1]());
   if(K&&K.mark){const p=P([K.mark.x,K.mark.y,GZ]);if(p){C.font=`${Math.max(22,p.s*.6)}px sans-serif`;C.textAlign='center';C.fillText('🧤',p.x,p.y+8)}}
   for(const q of parts){const p=P(q.p);if(p){C.fillStyle=q.c;const m=q.g?.45:1;C.fillRect(p.x,p.y,m*p.s*.07*(1+Math.abs(Math.sin(q.a))),m*p.s*.11*Math.abs(Math.cos(q.a))+1)}}
@@ -994,7 +1034,24 @@ function atmosphere(){
 }
 function eco(m){try{if(window.Eco){window.Eco.postMessage(JSON.stringify(m));return true}}catch(e){}return false}
 function vib(n){if(!eco({a:'vib',n}))try{navigator.vibrate&&navigator.vibrate(n*25)}catch(e){}}
-window.__ecoRes=()=>{};
+/* سکه‌ها کیف خود برنامه‌اند (bal / spend / add)؛ در پیش‌نمایش مرورگر سکه‌ی آزمایشی */
+const pend={};let reqId=10;
+window.__ecoRes=(id,ok,bal,extra)=>{const f=pend[id];if(f){delete pend[id];f({ok,bal,extra})}};
+function wallet(a,n,w){
+  return new Promise(res=>{
+    if(window.Eco){
+      const id=++reqId;pend[id]=res;
+      if(!eco({a,id,n:n||0,w:w||''})){delete pend[id];res({ok:false,bal:0})}
+      // برای خرید مهلت نمی‌گذاریم تا سکه‌ی کم‌شده بی‌جنس نماند
+      if(a!=='spend')setTimeout(()=>{if(pend[id]){delete pend[id];res({ok:false,bal:0})}},5000);
+    }else{
+      let b=1000;try{b=+(localStorage.getItem('pk_coins')??1000)}catch(e){}
+      let ok=true;if(a==='spend'){ok=b>=n;if(ok)b-=n}else if(a==='add')b+=n;
+      try{localStorage.setItem('pk_coins',b)}catch(e){}
+      res({ok,bal:b,extra:n});
+    }
+  });
+}
 
 
 /* ---------- دوربین سینمایی ---------- */
@@ -1009,7 +1066,7 @@ function cine(c){
     const h=runUp(-RUN)[HEAD],u=1-(K.intro-now)/2.4;
     return{p:[h[0]+.75-u*.5,h[1]+.05,h[2]+2.5-u*.8],l:[h[0],h[1]-.12,h[2]],z:1};
   }
-  if(K.res&&K.res.r==='goal'&&camKey!=='keeper'&&T>K.res.hit+.7){ // دنبال شادی گل
+  if(G.mode!=='target'&&K.res&&K.res.r==='goal'&&camKey!=='keeper'&&T>K.res.hit+.7){ // دنبال شادی گل
     const q=celebPath(T-K.res.hit),w=sm((T-K.res.hit-.7)/.9);
     return{p:c.p,l:mixv(c.l,[q.x,1,q.z],w),z:(c.z||1)*lerp(1,1.12,w)};
   }
@@ -1056,6 +1113,11 @@ function loop(ts){
   setCam(c,fast);
   if(shake>0){shake-=dt;const a=shake*.09;cam.p=add(cam.p,[rnd(-a,a),rnd(-a,a),0])}
   if(G&&K&&G.phase==='aim'&&K.big&&!K.introDone){K.introDone=true;K.intro=now+2.4;banner('🔥 ضربه‌ی آخر','#ffd54a')}
+  if(G&&G.mode==='target'&&G.started&&G.phase!=='end'){
+    const was=Math.ceil(G.time);G.time=Math.max(0,G.time-dt);
+    if(Math.ceil(G.time)!==was){hud();if(G.time>0&&G.time<=5)tone(880,.09,'square',.12)}
+    if(G.time<=0&&G.phase==='aim'){path=null;trail=[];whistle();targetEnd()}
+  }
   atmosphere();render();shootUI();requestAnimationFrame(loop);
 }
 
@@ -1067,6 +1129,14 @@ function newGame(){
   $('#hud').style.display='flex';$('#cam').style.display=$('#gear').style.display='block';camKey='back';hud();nextKick();
 }
 function hud(){
+  if(G.mode==='target'){
+    for(const [i,name,val] of [[0,'امتیاز',G.score[0]],[1,'زمان',Math.ceil(G.time)]]){
+      const e=$('#p'+i);e.querySelector('.nm').textContent=name;e.querySelector('.sc').textContent=fa(val);
+      e.querySelector('.av').style.display='none';e.querySelector('.dots').innerHTML='';e.classList.toggle('turn',i===1&&G.time<=10);
+    }
+    return;
+  }
+  for(const e of document.querySelectorAll('.pl .av'))e.style.display='';
   for(let i=0;i<2;i++){
     const e=$('#p'+i),s=G.shots[i];
     e.querySelector('.nm').textContent=G.names[i];
@@ -1085,7 +1155,7 @@ function ask(title,text,cb){
   $('#passT').textContent=title;$('#passP').textContent=text;$('#pass').classList.add('on');
   $('#passB').onclick=()=>{$('#pass').classList.remove('on');audio();cb()};
 }
-const userShoots=()=>G.mode==='two'||G.turn===(G.mode==='net'?G.me:0);
+const userShoots=()=>G.mode==='target'||G.mode==='two'||G.turn===(G.mode==='net'?G.me:0);
 
 /* ---------- گوشی اطراف ----------
    هر دو گوشی انتخاب خود را می‌فرستند (شوت یا شیرجه) و وقتی هر دو رسید، همان ضربه را اجرا می‌کنند.
@@ -1145,7 +1215,7 @@ window.__net=m=>{
 window.__netConn=(i,ok)=>{if(NET)tip(ok?'✅ حریف برگشت':'⚠️ ارتباط با حریف قطع شد')};
 window.__netLink=(i,ok)=>{if(NET)tip(ok?'✅ ارتباط برقرار شد':'ارتباط ضعیف است؛ منتظر بمانید…')};
 function nextKick(){
-  K={shot:null,dive:null,res:null,go:false,n:++kicks};T=0;bulge=null;trail=[];hud();K.big=decisive();
+  K={shot:null,dive:null,res:null,go:false,n:++kicks};T=0;bulge=null;trail=[];hud();K.big=G.mode!=='target'&&decisive();
   if(camKey==='goal'||camKey==='keeper')camKey='back';
   pads(false);
   if(G.mode==='net'){
@@ -1153,6 +1223,7 @@ function nextKick(){
     else{G.phase='pick';camKey='keeper';pads(true);tip('🧤 شما دروازه‌بان هستید: کجا شیرجه می‌زنید؟')}
     return;
   }
+  if(G.mode==='target'){G.phase='aim';tip(G.started?'':'🎯 حلقه‌ها را بزنید؛ زمان با اولین شوت شروع می‌شود');return}
   if(userShoots()){
     const start=()=>{
       G.phase='aim';
@@ -1173,7 +1244,8 @@ function botShoot(){
   T=-RUN-.3-FEINT[K.shot.feint|0];pads(true);tip('👀 آماده باشید… ربات دارد می‌آید');
 }
 function run(){
-  K.sway=sway(now);G.phase='run';T=-RUN-FEINT[K.shot.feint|0];K.go=true;whistle();
+  K.sway=sway(now);G.phase='run';T=-RUN-FEINT[K.shot.feint|0];K.go=true;
+  if(G.mode==='target'){T=.2;G.started=true;tip('')}else whistle();
   if(G.mode==='bot'&&userShoots()){
     const s=K.shot,read=Math.random()<[.18,.5,.73][G.lv],e=[.7,.45,.15][G.lv];
     // اگر درست بخواند، زمان شیرجه طوری است که دست‌ها هم‌زمان با توپ برسند
@@ -1194,7 +1266,50 @@ function judge(){
   if((Math.abs(ax-GW)<.15&&s.y<GH+.15)||(Math.abs(s.y-GH)<.14&&ax<GW+.15))return 'post';
   return ax<GW&&s.y<GH?'goal':'out';
 }
+const RINGS=[{p:50,r:.34,c:'#ff4d4d'},{p:30,r:.46,c:'#ffd54a'},{p:10,r:.62,c:'#4de3ff'}];
+function placeRing(n){
+  const k=RINGS[n];let x,y,tries=0;
+  do{ // حلقه‌ی پرامتیاز نزدیک گوشه‌ها
+    x=(Math.random()<.5?-1:1)*(n===0?rnd(2.6,3.2):n===1?rnd(1.5,2.9):rnd(0,2.4));
+    y=n===0?rnd(1.6,2.05):rnd(k.r,GH-k.r);
+  }while(++tries<40&&G.rings.some((o,i)=>i!==n&&o&&Math.hypot(o.x-x,o.y-y)<o.r+k.r+.1));
+  G.rings[n]={x,y,r:k.r,p:k.p,c:k.c};
+}
+function newTarget(){
+  G={id:++uid,mode:'target',lv,names:['امتیاز','زمان'],av:[myAv,(myAv+3)%6],score:[0,0],shots:[[],[]],streak:[0,0],turn:0,phase:'',time:60,started:false,rings:[],hits:0};
+  for(let n=0;n<3;n++)placeRing(n);
+  document.querySelectorAll('.scr').forEach(e=>e.classList.remove('on'));
+  $('#hud').style.display='flex';$('#cam').style.display=$('#gear').style.display='block';camKey='back';parts=[];nextKick();
+}
+const record=()=>{try{return +localStorage.getItem('pk_rec')||0}catch(e){return 0}};
+function targetResolve(){
+  const s=K.shot,r=judge();
+  K.res={r,hit:TK+s.dur};G.phase='over';
+  const n=r==='goal'?G.rings.findIndex(o=>Math.hypot(s.x-o.x,s.y-o.y)<o.r+.06):-1;
+  if(r==='goal')bulge={x:s.x,y:s.y,a:0};
+  if(n>=0){
+    const combo=++G.streak[0],pts=G.rings[n].p*(combo>=3?2:1);
+    G.score[0]+=pts;G.hits++;placeRing(n);cheer=1.2;roar(.9,.35);vib(2);shake=.25;
+    banner((combo>=3?'🔥 ×۲  ':'')+'+'+fa(pts),'#ffd54a');
+  }else{
+    G.streak[0]=0;
+    if(r==='post'){banner('تیرک!','#fff');tone(900,.4,'triangle',.4,700)}
+    else if(r==='out'){banner('بیرون!','#ff6b6b');tone(220,.3,'sawtooth',.12,110)}
+  }
+  hud();
+}
+function targetEnd(){
+  G.phase='end';K.go=false;
+  const s=G.score[0],old=record(),best=Math.max(s,old),coins=Math.min(60,Math.floor(s/10));
+  try{localStorage.setItem('pk_rec',best)}catch(e){}
+  $('#endT').textContent=s>old&&s>0?'🏆 رکورد تازه!':'⏱ وقت تمام!';
+  const text='امتیاز: '+fa(s)+' • هدف‌ها: '+fa(G.hits)+' • رکورد: '+fa(best);
+  $('#endP').textContent=text;
+  $('#end').classList.add('on');roar(1.6,.35);
+  if(coins>0){const id=G.id;wallet('add',coins,'penalty').then(v=>{if(G&&G.id===id&&v.ok&&v.extra>0)$('#endP').textContent=text+' • جایزه: '+fa(v.extra)+' سکه'})}
+}
 function resolve(){
+  if(G.mode==='target')return targetResolve();
   const s=K.shot,i=G.turn,r=judge(),goal=r==='goal';
   K.res={r,hit:TK+s.dur};G.phase='over';pads(false);
   const gold=goal&&K.target&&Math.hypot(s.x-K.target.x,s.y-K.target.y)<.55;
@@ -1212,6 +1327,7 @@ function resolve(){
 }
 /* بعد از هر ضربه: برای گل و مهار، یک بار تکرار آهسته از پشت دروازه یا کنار زمین */
 function afterKick(){
+  if(G.mode==='target'){K.go=false;if(G.time<=0)return targetEnd();return nextKick()}
   const r=K.res.r;
   if(CFG.replay&&!K.replayed&&(r==='goal'||r==='save'||r==='post')){
     K.replayed=K.replay=true;T=TK-.6-FEINT[K.shot.feint|0];parts=[];$('#rep').style.display='block';
@@ -1370,9 +1486,39 @@ KITS.forEach((k,i)=>{
   $('#kits').appendChild(b);
 });
 $('#start').onclick=()=>{audio();newGame()};
+$('#tgt').onclick=()=>{audio();newTarget()};
+let tab='ball',coins=null,confirmKey='',buying=false;
+function shopDraw(){
+  $('#coins').textContent=coins===null?'🪙 …':'🪙 موجودی: '+fa(coins);
+  const tabs=$('#sTab');tabs.innerHTML='';
+  for(const c in SHOP){const b=document.createElement('button');b.textContent=SHOP[c].fa;b.classList.toggle('on',c===tab);b.onclick=()=>{tab=c;confirmKey='';$('#shopMsg').textContent='';shopDraw()};tabs.appendChild(b)}
+  const box=$('#items');box.innerHTML='';
+  SHOP[tab].list.forEach((it,i)=>{
+    const b=document.createElement('button'),key=tab+i,used=INV.use[tab]===i;
+    b.className='go s';
+    const dot=it.b?`rgb(${it.b})`:Array.isArray(it.col)?it.col[0]:it.col||'';
+    b.innerHTML=(dot?`<i class="sw" style="background:${dot}"></i>`:'')+it.n+' — '+(used?'✅ انتخاب‌شده':owned(tab,i)?'انتخاب':confirmKey===key?'برای خرید دوباره بزنید':'🪙 '+fa(it.p));
+    if(used)b.style.outline='2px solid #2ee66b';
+    b.onclick=async()=>{
+      if(buying)return;
+      if(!owned(tab,i)){
+        if(confirmKey!==key){confirmKey=key;shopDraw();return}
+        buying=true;const c=tab,v=await wallet('spend',it.p,'پنالتی: '+it.n);buying=false;confirmKey='';
+        if(v.bal!==undefined&&v.ok)coins=v.bal;
+        if(!v.ok){$('#shopMsg').textContent='سکه کافی نیست';shopDraw();return}
+        INV.own[c+i]=1;INV.use[c]=i;$('#shopMsg').textContent='🎉 خریدید!';
+      }else INV.use[tab]=i;
+      saveInv();shopDraw();
+    };
+    box.appendChild(b);
+  });
+}
+$('#shopBtn').onclick=()=>{confirmKey='';$('#shopMsg').textContent='';$('#shop').classList.add('on');shopDraw();wallet('bal').then(v=>{if(v.ok){coins=v.bal;shopDraw()}})};
+$('#shopClose').onclick=()=>$('#shop').classList.remove('on');
 $('#near').onclick=()=>{if(!eco({a:'nearby',w:'penalty'}))$('#near').textContent='📶 فقط داخل برنامه کار می‌کند'};
 $('#again').onclick=()=>{
-  if(G&&G.mode==='net'){NET.againMe=G.gid;netSend({k:'again',gid:G.gid});$('#endP').textContent='منتظر '+G.names[1-G.me]+'…';netAgain()}
+  if(G&&G.mode==='target')newTarget();
+  else if(G&&G.mode==='net'){NET.againMe=G.gid;netSend({k:'again',gid:G.gid});$('#endP').textContent='منتظر '+G.names[1-G.me]+'…';netAgain()}
   else newGame();
 };
 /* در بازی دو گوشی، خروج یعنی بستن صفحه (برنامه اتاق را می‌بندد) */
