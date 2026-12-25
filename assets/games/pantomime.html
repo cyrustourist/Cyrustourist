@@ -1,59 +1,21 @@
-<!DOCTYPE html>
-<html lang="fa" dir="rtl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>پانتومیم سایروس</title>
-<style>
-:root{--a:#7fd0ff;--b:#b9e4ff;--c:#ffc6e4;--card:#fffdf8;--ink:#23304a;--mut:#6b7a96;--line:#d6e4f5;--chip:#e9f3ff;--pk:#ff4f9a;--gr:#27c25f;--gd:#ffc928;--rd:#ff4d5a;--bl:#2f8cff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--a:#0b1a33;--b:#12284a;--c:#2a1b46;--card:#18294a;--ink:#f1f4ff;--mut:#9fb0d0;--line:#2b4572;--chip:#1f3760;color-scheme:dark}}
-:root[data-theme="dark"]{--a:#0b1a33;--b:#12284a;--c:#2a1b46;--card:#18294a;--ink:#f1f4ff;--mut:#9fb0d0;--line:#2b4572;--chip:#1f3760;color-scheme:dark}
+<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>CYRUS TOURIST – PANTOMIME PRO</title><style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;min-height:100vh;color:var(--ink);font-family:Tahoma,"Vazirmatn",system-ui,sans-serif;line-height:1.7;background:linear-gradient(180deg,var(--a),var(--b) 55%,var(--c)) fixed}
-main{max-width:520px;margin:0 auto;padding:12px 12px 30px}
-h1{font-size:24px;margin:4px 0;text-align:center;text-shadow:0 3px 0 rgba(0,0,0,.12)}
-h3{margin:12px 0 6px;font-size:14px;color:var(--mut)}
-.mut{color:var(--mut);text-align:center;font-size:13px;margin:4px 0}
-.card{background:var(--card);border-radius:22px;padding:14px;margin:10px 0;box-shadow:0 8px 0 rgba(0,0,0,.08),0 16px 26px -8px rgba(20,40,90,.35);border:1px solid var(--line)}
-.rib{display:block;margin:-26px auto 10px;width:70%;text-align:center;background:linear-gradient(#ff7ab8,var(--pk));color:#fff;font-weight:900;border-radius:20px;padding:5px;box-shadow:0 5px 0 #c42b73,0 10px 14px rgba(0,0,0,.25)}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-.chip{flex:1;min-width:60px;border:0;border-radius:14px;padding:9px 6px;font:inherit;font-weight:800;color:var(--ink);background:var(--chip);box-shadow:0 4px 0 var(--line);cursor:pointer}
-.chip.on{background:linear-gradient(#5aa9ff,var(--bl));color:#fff;box-shadow:0 4px 0 #1a63c4}
-.chip:active,.btn:active,.pt:active{transform:translateY(3px);box-shadow:none}
-input[type=text]{width:100%;font:inherit;padding:9px 12px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);margin:3px 0}
-input[type=range]{width:100%}
-.btn{display:block;width:100%;border:0;border-radius:18px;padding:13px;font:inherit;font-size:18px;font-weight:900;color:#fff;background:linear-gradient(#ff7ab8,var(--pk));box-shadow:0 6px 0 #c42b73,0 12px 16px rgba(0,0,0,.2);cursor:pointer;margin:12px 0}
-.btn.g{background:linear-gradient(#5be08a,var(--gr));box-shadow:0 6px 0 #168a40,0 12px 16px rgba(0,0,0,.2)}
-.btn.r{background:linear-gradient(#ff7a82,var(--rd));box-shadow:0 6px 0 #b82733,0 12px 16px rgba(0,0,0,.2)}
-.btn.gh{background:var(--chip);color:var(--ink);box-shadow:0 6px 0 var(--line)}
-.btn.s{font-size:15px;padding:9px}
-.nv{display:flex;gap:10px}.nv .btn{flex:1}
-.sb{display:flex;gap:7px;overflow-x:auto;padding:4px 2px 10px}
-.t{flex:1;min-width:76px;text-align:center;border-radius:14px;padding:3px 6px;background:var(--card);font-size:12px;box-shadow:0 4px 0 rgba(0,0,0,.1);border:2px solid transparent}
-.t b{display:block;font-size:20px}.t.cur{border-color:var(--pk);transform:translateY(-3px)}.t.out{opacity:.45;text-decoration:line-through}
-.bd{perspective:900px}.bd .card{transform:rotateX(5deg);transform-origin:50% 100%;padding-top:28px}
-.cr{display:flex;align-items:center;gap:6px;margin:8px 0}
-.cn{flex:1;background:var(--chip);border-radius:12px;padding:6px 10px;font-weight:800;font-size:14px;box-shadow:inset 0 2px 4px rgba(0,0,0,.12)}
-.pt{width:46px;height:46px;border-radius:50%;border:3px solid #fff;font:inherit;font-size:20px;font-weight:900;color:#fff;cursor:pointer;background:radial-gradient(circle at 32% 25%,#8af5ae,var(--gr) 70%);box-shadow:0 5px 0 #168a40,0 9px 10px rgba(0,0,0,.3)}
-.pt.gd{background:radial-gradient(circle at 32% 25%,#fff3a0,var(--gd) 70%);box-shadow:0 5px 0 #b98a00,0 9px 10px rgba(0,0,0,.3);color:#6b4a00}
-.pt:disabled{background:#c9d2e2;box-shadow:0 2px 0 #9aa6bd;color:#fff;cursor:default}
-.fl{perspective:900px;height:190px;margin:8px 0}
-.fi{position:relative;height:100%;transition:transform .7s;transform-style:preserve-3d}.fi.on{transform:rotateY(180deg)}
-.fa,.fb{position:absolute;inset:0;border-radius:22px;backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:12px;box-shadow:0 10px 0 rgba(0,0,0,.12),0 18px 26px -8px rgba(0,0,0,.4)}
-.fa{background:linear-gradient(135deg,#6fb8ff,#8c7bff);color:#fff;font-size:60px;font-weight:900}
-.fb{background:linear-gradient(135deg,#fff3a0,var(--gd));color:#4a3200;transform:rotateY(180deg);font-size:30px;font-weight:900;line-height:1.5}
-.tm{font-size:60px;font-weight:900;text-align:center;line-height:1.1}.warn .tm{color:var(--rd);animation:p .5s infinite alternate}
-@keyframes p{to{transform:scale(1.12)}}
-.bar{height:14px;border-radius:9px;background:var(--chip);overflow:hidden;box-shadow:inset 0 2px 4px rgba(0,0,0,.15)}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gd),var(--pk));transition:width .25s linear}
-.big{font-size:26px;font-weight:900;text-align:center;margin:14px 0}
-.st{display:flex;align-items:center;justify-content:space-between;border-radius:12px;padding:8px 12px;margin:6px 0;font-weight:800;background:var(--chip)}
-.st.cur{background:linear-gradient(90deg,#5aa9ff,var(--bl));color:#fff}.st.ok{background:linear-gradient(90deg,#5be08a,var(--gr));color:#fff}.st.x{background:linear-gradient(90deg,#ff7a82,var(--rd));color:#fff}
-.dots{display:flex;gap:6px;justify-content:center;margin:4px 0}.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--pk)}
-table{width:100%;border-collapse:collapse}td{padding:7px;border-bottom:1px solid var(--line)}
-</style>
-</head>
-<body><main id="app"></main>
-<script>
+body{margin:0;min-height:100vh;font-family:Vazirmatn,Tahoma,sans-serif;color:#33415c;background:linear-gradient(#2cc4d8,#2191e8) fixed;line-height:1.7}
+main{max-width:520px;margin:auto;padding:12px 12px 30px;animation:in .25s}@keyframes in{from{opacity:0;transform:translateY(12px)}}
+h1{margin:6px auto 12px;background:linear-gradient(#ff77ad,#e94b8a);color:#fff;border-radius:30px;text-align:center;font-size:21px;padding:8px;box-shadow:0 5px #b93670}
+.card{background:#f4f4fb;border-radius:22px;padding:12px;margin:10px 0;box-shadow:0 6px 14px #0003;text-align:center}
+button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#fff;background:linear-gradient(#ffad2f,#e9477f);border-radius:18px;padding:10px 14px;box-shadow:0 4px #0003}
+button:active{transform:translateY(3px);box-shadow:none}button:disabled{opacity:.35}
+.b{display:block;width:100%;margin:9px 0;font-size:18px}.g{background:linear-gradient(#44d477,#18a052)}.u{background:linear-gradient(#4cc0ff,#1584dc)}.r{background:linear-gradient(#ff7a7a,#d93446)}
+.row{display:flex;gap:7px;align-items:center;justify-content:center;flex-wrap:wrap;margin:6px 0}
+.tp{display:flex;gap:8px;align-items:center;background:#e8e8f3;border-radius:30px;padding:6px 12px;margin:7px 0}.tp span{flex:1;text-align:right;font-weight:800}
+.p{width:48px;height:48px;padding:0;border-radius:50%;border:4px solid #fff;background:radial-gradient(circle at 35% 30%,#5ee08c,#13954a);font-size:19px}
+.au,.p.au{background:radial-gradient(circle at 35% 30%,#ffe27a,#e89a0c);animation:gl 1.2s infinite alternate}@keyframes gl{to{box-shadow:0 0 18px #ffc400}}
+input,select{font:inherit;padding:7px 10px;border-radius:12px;border:2px solid #d4d6e8;background:#fff;color:inherit;min-width:0}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:5px 2px;border-bottom:1px solid #ddd}
+.ring{width:170px;height:170px;border-radius:50%;margin:8px auto;display:grid;place-items:center}.ring b{width:136px;height:136px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:52px}
+.w{font-size:30px;font-weight:900;margin:10px}.cf{position:fixed;top:-20px;animation:fall 3s linear infinite}@keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+</style></head><body><main id="app"></main><script>
 const sp=s=>s.split('،');
 const CT=[['tour','🏛','گردشگری'],['sci','🔬','علمی'],['prov','📜','ضرب‌المثل'],['food','🍲','خوراکی'],['sport','🏅','ورزشی'],['fam','🌟','مشاهیر']];
 const W={tour:[sp('تخت جمشید،برج میلاد،دماوند،برج ایفل،دیوار چین،اهرام مصر،جزیرهٔ کیش،ساحل دریا'),sp('سی‌وسه‌پل،ارگ بم،کویر لوت،تاج محل،پاسارگاد،بازار تبریز،تله‌کابین،آبشار'),sp('بادگیر یزد،غار علیصدر،ماچوپیچو،کلوسئوم،دهکدهٔ ماسوله،چغازنبیل،کاروانسرا،قنات')],
@@ -71,9 +33,22 @@ sport:['پیاده‌روی،کبدی،دوومیدانی،طناب‌کشی،ب
 fam:['نظامی،عطار،بابا طاهر،شاه اسماعیل،کریم‌خان زند،آرش کمانگیر،سیاوش،سهراب،اسفندیار،زال','ملاصدرا،شیخ بهایی،دهخدا،صادق هدایت،سهراب سپهری،فروغ فرخزاد،پروین اعتصامی،نیما یوشیج،جمال‌الدین اسدآبادی،ایرج میرزا','ماری کوری،لئوناردو داوینچی،گالیله،ادیسون،تسلا،داروین،کریستف کلمب،ماژلان،مارکوپولو،پاستور']};
 for(const k in X)X[k].forEach((v,i)=>W[k][i]=W[k][i].concat(sp(v)));
 FIN.splice(0,FIN.length,...new Set([...FIN,...W.prov[2]]));
-const NM=sp('تخت‌جمشید،دماوند،نقش‌جهان،کویر لوت،قشم،سی‌وسه‌پل'),PT=[2,4,6];
-let S={auto:0,st:0,n:2,names:[...NM],len:12,time:45,fin:1,o:{tick:1,al:0,vol:.7,sc:1},sc:[],t:0,used:{},played:0,cur:null,iv:0,alive:[],order:[],pi:0,res:{},pass:0,ph:'main'};
-const $=id=>document.getElementById(id),app=$('app'),R=a=>a[Math.random()*a.length|0];
+
+const TP=[['food','🍲','خوراکی'],['animal','🦁','جانوران'],['job','👷','شغل'],['book','📚','کتاب'],['hist','🏺','تاریخ'],['abs','💭','انتزاعی'],['city','🌍','شهر و کشور'],['music','🎵','موسیقی'],['kids','🧸','کودکان'],['toon','🎨','کارتون'],['prov','📜','ضرب‌المثل'],['obj','🪑','اشیاء'],['gen','🎲','عمومی'],['film','🎬','فیلم و سریال'],['fam','🌟','مشاهیر'],['tour','🏛','اماکن و گردشگری'],['sport','🏅','ورزشی'],['sci','🔬','تکنولوژی و علمی'],['gold','🥇','موضوع طلایی'],['mine','✏️','کلمات من']];
+const add=(k,...a)=>W[k]=a.map(sp);
+add('animal','گربه،سگ،فیل،خرگوش،مار،میمون،اسب،قورباغه','زرافه،پنگوئن،کانگورو،طاووس،خرچنگ،خفاش،جغد،لاک‌پشت','آفتاب‌پرست،دارکوب،هشت‌پا،جوجه‌تیغی،مورچه‌خوار،سنجاب،عروس دریایی،شترمرغ');
+add('job','پزشک،معلم،راننده،نانوا،آرایشگر،پلیس،نقاش،کشاورز','خلبان،آتش‌نشان،دندان‌پزشک،نجار،خیاط،عکاس،قاضی،ماهیگیر','باستان‌شناس،مترجم،فضانورد،غواص،مجسمه‌ساز،حسابدار،راهنمای تور،دامپزشک');
+add('book','شاهنامه،گلستان،بوستان،دیوان حافظ،شازده کوچولو،پینوکیو،هزار و یک شب،کلیله و دمنه','مثنوی معنوی،بینوایان،رباعیات خیام،سووشون،کلیدر،قلعه حیوانات،رابینسون کروزو،دن کیشوت','منطق‌الطیر،بوف کور،صد سال تنهایی،جنگ و صلح،پیرمرد و دریا،سیاست‌نامه،قابوس‌نامه،جنایت و مکافات');
+add('hist','تخت جمشید،کوروش،اهرام مصر،شمشیر،پادشاه،قلعه،کاروان،تاج','جادهٔ ابریشم،انقلاب مشروطه،منشور کوروش،حملهٔ مغول،امیرکبیر،دیوار چین،عصر حجر،صفویان','نبرد چالدران،قرارداد ترکمنچای،رنسانس،انقلاب صنعتی،اشکانیان،کتیبهٔ بیستون،جنگ سرد،فتح هند');
+add('abs','خنده،ترس،خواب،عشق،گرسنگی،سرما،شادی،خشم','آزادی،امید،حسادت،دلتنگی،صبر،غرور،خاطره،خجالت','عدالت،وجدان،سرنوشت،تردید،ایثار،خلاقیت،فراموشی،قناعت');
+add('city','ایران،تهران،مشهد،شیراز،اصفهان،چین،مصر،ژاپن','یزد،رشت،کرمانشاه،برزیل،هند،ایتالیا،استرالیا،روسیه','نیشابور،ایلام،ایسلند،آرژانتین،سوئیس،کنیا،مغولستان،ونیز');
+add('music','پیانو،گیتار،طبل،خواننده،فلوت،ویولن،سوت،کنسرت','سنتور،تار،دف،رهبر ارکستر،لالایی،ساز دهنی،تنبک،سرود ملی','کمانچه،قانون،نی‌انبان،تعزیه،آکاردئون،هم‌خوانی،بداهه‌نوازی،دستگاه شور');
+add('kids','توپ،عروسک،بادکنک،شیر خوردن،تاب،مسواک،بستنی،جوجه','سرسره،الاکلنگ،قایم‌باشک،مدرسه،نقاشی کشیدن،دوچرخه،تولد،آدم‌برفی','لی‌لی،فرفره،شهربازی،خمیربازی،بادبادک،واکسن زدن،دندان لق،پازل');
+add('toon','تام و جری،پلنگ صورتی،پینوکیو،سیندرلا،میکی موس،باب اسفنجی،شیرشاه،سفیدبرفی','شرک،فوتبالیست‌ها،کلاه قرمزی،پت و مت،عصر یخبندان،در جستجوی نمو،پسر شجاع،زورو','بچه‌های کوه آلپ،شکرستان،کارآگاه گجت،لوک خوش‌شانس،راتاتویی،پاندای کونگ‌فوکار،دیو و دلبر،مهاجران');
+add('obj','صندلی،قاشق،ساعت،عینک،کلید،چتر،تلفن،کتاب','جاروبرقی،نردبان،قیچی،ترازو،آبکش،چراغ‌قوه،اتو،پنکه','قطب‌نما،سماور ذغالی،ذره‌بین،منگنه،دماسنج،قرقره،آسیاب دستی،کرسی');
+add('gen','باران،عروسی،خرید،آشپزی،رانندگی،عکس سلفی،ورزش،خمیازه','ترافیک،اسباب‌کشی،امتحان،پیک‌نیک،خواستگاری،آسانسور،نوبت دکتر،خانه‌تکانی','قطع برق،جا ماندن از پرواز،رمز فراموش‌شده،چانه زدن،خروپف،سکسکه،پارک دوبل،مصاحبهٔ کاری');
+add('film','تایتانیک،پایتخت،مختارنامه،یوسف پیامبر،هری پاتر،مرد عنکبوتی،خانه به دوش،زیر آسمان شهر','اخراجی‌ها،شهرزاد،قصه‌های مجید،مارمولک،روزی روزگاری،متهم گریخت،مرد هزارچهره،ارباب حلقه‌ها','جدایی نادر از سیمین،بچه‌های آسمان،هزاردستان،فروشنده،پدرخوانده،خانهٔ دوست کجاست،درباره الی،سربداران');
+const app=document.getElementById('app'),R=a=>a[Math.random()*a.length|0];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fa=n=>String(n).replace(/\d/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]);
 // ---- جلوگیری از تکرار (حتی بین چند بازی، روی خود دستگاه)
@@ -84,46 +59,49 @@ let AC;function ac(){try{AC=AC||new (window.AudioContext||window.webkitAudioCont
 function tone(f,d,at=0,ty='square',v=.2){const a=ac();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+at;o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(v*S.o.vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+d)}
 const AL=[['🚨 آژیر',()=>{for(let i=0;i<8;i++)tone(i%2?660:880,.25,i*.3,'sawtooth',.3)}],['🔔 زنگ',()=>{for(let i=0;i<5;i++){tone(1318,.5,i*.5,'triangle',.3);tone(1976,.4,i*.5,'sine',.15)}}],['🎵 ملودی',()=>[523,659,784,659,523,392,523,784,1047].forEach((f,i)=>tone(f,.25,i*.22,'triangle',.3))]];
 const sfx={tick:()=>S.o.tick&&tone(1000,.06,0,'sine',.15),ok:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.18,i*.12,'triangle',.25)),alarm:()=>{AL[S.o.al][1]();try{navigator.vibrate&&navigator.vibrate([300,100,300])}catch(e){}},clk:()=>tone(700,.05,0,'sine',.12)};
-// ---- نمایش
-const sbar=()=>`<div class="sb">${S.names.slice(0,S.n).map((n,i)=>`<div class="t ${S.cur&&S.cur.team===i?'cur':''} ${S.ph==='gold'&&!S.alive[i]?'out':''}">${esc(n)}<b>${fa(S.sc[i]||0)}</b></div>`).join('')}</div>`;
-const ch=(on,fn,tx)=>`<button class="chip ${on?'on':''}" onclick="${fn}">${tx}</button>`;
-function wz(d){S.st=Math.max(0,Math.min(2,S.st+d));sfx.clk();if(d===1&&S.st>2){}wiz()}
-function wiz(){const s=S.st,o=S.o;let h=`<h1>🎭 پانتومیم سایروس</h1><div class="dots">${[0,1,2].map(i=>`<i class="${i===s?'on':''}"></i>`).join('')}</div><div class="card"><span class="rib">${['گروه‌ها','قوانین بازی','گزینه‌های پیشرفته'][s]}</span>`;
- if(s===0)h+=`<h3>تعداد گروه</h3><div class="row">${[2,4,6].map(n=>ch(S.n===n,`S.n=${n};wiz()`,fa(n)+' گروه')).join('')}</div><h3>نام گروه‌ها</h3>${Array.from({length:S.n},(_,i)=>`<input type="text" value="${esc(S.names[i])}" maxlength="18" oninput="S.names[${i}]=this.value||'گروه ${fa(i+1)}'">`).join('')}`;
- if(s===1)h+=`<h3>تعداد نوبت‌های مرحلهٔ اول (از ۱۸ خانهٔ ۲، ۴ و ۶ امتیازی)</h3><div class="row">${[6,12,18].map(n=>ch(S.len===n,`S.len=${n};wiz()`,fa(n)+' نوبت')).join('')}</div><h3>زمان پایهٔ هر نوبت</h3><div class="row">${[30,45,60,90].map(n=>ch(S.time===n,`S.time=${n};wiz()`,fa(n)+' ث')).join('')}</div><h3>مرحلهٔ طلایی (۳۰ امتیازی، ضرب‌المثل سخت)</h3><div class="row">${ch(S.fin,'S.fin=1;wiz()','✔ حذفی'  )}${ch(!S.fin,'S.fin=0;wiz()','بدون طلایی')}</div><p class="mut">در طلایی هر گروه یک ضرب‌المثل سخت می‌گیرد؛ گروه‌هایی که نتوانند حذف می‌شوند.</p>`;
- if(s===2)h+=`<h3>صدای ثانیه‌شمار (۱۰ ثانیهٔ آخر)</h3><div class="row">${ch(o.tick,'S.o.tick=1;wiz()','🔊 روشن')}${ch(!o.tick,'S.o.tick=0;wiz()','🔇 خاموش')}</div><h3>آهنگ هشدار پایان زمان</h3><div class="row">${AL.map((a,i)=>ch(o.al===i,`S.o.al=${i};wiz();AL[${i}][1]()`,a[0])).join('')}</div><h3>بلندی صدا: ${fa(Math.round(o.vol*100))}٪</h3><input type="range" min="10" max="100" value="${o.vol*100}" oninput="S.o.vol=this.value/100" onchange="sfx.ok()"><h3>زمان بیشتر برای خانه‌های سخت‌تر</h3><div class="row">${ch(o.sc,'S.o.sc=1;wiz()','✔ ۴ امتیازی +۱۵ث · ۶ امتیازی +۳۰ث')}${ch(!o.sc,'S.o.sc=0;wiz()','زمان یکسان')}</div><p class="mut">هر نوبت امکان توقف زمان و +۱۰ ثانیه (با ۱ امتیاز کمتر) دارد.</p>`;
- h+=`</div><div class="nv">${s>0?'<button class="btn gh" onclick="wz(-1)">▶ قبلی</button>':''}${s<2?'<button class="btn" onclick="wz(1)">بعدی ◀</button>':'<button class="btn g" onclick="start()">شروع بازی ▶</button>'}</div>`;app.innerHTML=h}
-function start(){ac();S.names=S.names.map((n,i)=>n||'گروه '+fa(i+1));S.sc=Array(S.n).fill(0);S.t=0;S.used={};S.played=0;S.ph='main';S.cur=null;board()}
-function board(){S.scr='b';const left=S.len-S.played;app.innerHTML=sbar()+`<div class="bd"><div class="card"><span class="rib">انتخاب موضوع</span><p class="mut">نوبت: <b>${esc(S.names[S.t%S.n])}</b> · خانهٔ باقی‌مانده: ${fa(left)}</p>${CT.map((c,ci)=>`<div class="cr"><div class="cn">${c[1]} ${c[2]}</div>${PT.map((p,li)=>`<button class="pt" ${S.used[ci+'.'+li]?'disabled':''} onclick="pc(${ci},${li})">${S.used[ci+'.'+li]?'✓':fa(p)}</button>`).join('')}</div>`).join('')}<div class="cr"><div class="cn">🥇 طلایی (ضرب‌المثل سخت)</div><button class="pt gd" disabled>${fa(30)}</button></div><p class="mut">سؤال‌ها تکراری نمی‌شوند ✔</p></div></div>`}
-function pc(ci,li){sfx.clk();S.used[ci+'.'+li]=1;const t=S.t%S.n,p=PT[li];S.cur={team:t,ci,li,pts:p,gold:0,time:S.time+(S.o.sc?[0,15,30][li]:0)};ready()}
-function sm(v){S.auto=v;[0,1].forEach(i=>{const e=$('m'+i);if(e)e.classList.toggle('on',S.auto===i)})}
-function ready(){const c=S.cur;S.scr='r';app.innerHTML=sbar()+`<div class="card"><p class="mut">${c.gold?'🥇 مرحلهٔ طلایی':CT[c.ci][1]+' '+CT[c.ci][2]} · ${fa(c.pts)} امتیاز · ${fa(c.time)} ثانیه</p><h1>${esc(S.names[c.team])}</h1><div class="fl"><div class="fi" id="fi"><div class="fa">؟</div><div class="fb" id="wd"></div></div></div><div id="md"><h3>شروع تایمر</h3><div class="row"><button class="chip ${S.auto?'':'on'}" id="m0" onclick="sm(0)">👁 ابتدا خودم ببینم</button><button class="chip ${S.auto?'on':''}" id="m1" onclick="sm(1)">⚡ تایمر خودکار</button></div></div><p class="mut">فقط بازیگر کلمه را ببیند · بدون صحبت 🤫</p></div><div id="bt"><button class="btn g" onclick="begin()">آغاز ▶</button>${c.gold?'':'<button class="btn gh s" onclick="back()">◀ بازگشت به انتخاب موضوع</button>'}</div>`}
-function back(){delete S.used[S.cur.ci+'.'+S.cur.li];board()}
-function np(c){return c.gold?pick('gold',FIN):pick(CT[c.ci][0]+c.li,W[CT[c.ci][0]][c.li])}
-function swh(){const c=S.cur;return`<div class="row"><button class="chip ${c.wi?'':'on'}" onclick="sw(0)">▶ کلمه نخست</button><button class="chip ${c.wi?'on':''}" onclick="sw(1)">کلمه دوم ◀</button></div><p class="mut">در هر نوبت دو کلمه؛ آزادانه بین آن‌ها جابه‌جا شوید.</p>`}
-function sw(i){const c=S.cur;if(i===1&&c.words.length<2)c.words.push(np(c));if(!c.words[i])return;c.wi=i;c.word=c.words[i];const a=$('wd'),b=$('bw'),w=$('sw');if(a)a.textContent=c.word;if(b)b.textContent=c.word;if(w)w.innerHTML=swh();sfx.clk()}
-function begin(){ac();const c=S.cur;if(c.words)return;const md=$('md');if(md)md.style.display='none';c.word=np(c);c.words=[c.word];c.wi=0;$('wd').textContent=c.word;$('fi').classList.add('on');
- $('bt').innerHTML=S.auto?'<p class="mut">⏱ تایمر شروع می‌شود…</p>':'<div id="sw">'+swh()+'</div><button class="btn g" onclick="startT()">⏱ شروع تایمر</button>';if(S.auto)setTimeout(()=>{if(S.scr==='r')startT()},1100)}
-function startT(){const c=S.cur;if(S.scr!=='r')return;c.end=Date.now()+c.time*1000;c.total=c.time;c.lt=99;c.pa=0;c.ex=0;play()}
-function play(){S.scr='p';const c=S.cur;app.innerHTML=sbar()+`<div id="pw"><div class="card"><div class="mut">${c.gold?'🥇':CT[c.ci][1]} <b id="pp">${fa(c.pts)}</b> امتیاز</div><div class="big" id="bw">${esc(c.word)}</div><div id="sw">${swh()}</div><div class="tm" id="tm">${fa(c.time)}</div><div class="bar"><i id="br" style="width:100%"></i></div></div></div><div class="nv"><button class="btn gh s" id="pb" onclick="pz()">⏸ توقف</button>${c.gold?'':'<button class="btn gh s" id="ex" onclick="ex()">➕ ۱۰ ثانیه (−۱ امتیاز)</button>'}</div><button class="btn g" onclick="done(1)">✔ درست حدس زدند</button><button class="btn r" onclick="done(0)">✖ تسلیم</button>`;clearInterval(S.iv);S.iv=setInterval(tick,200)}
-function tick(){const c=S.cur,ms=c.end-Date.now(),l=Math.max(0,Math.ceil(ms/1000));const t=$('tm');if(!t)return;t.textContent=fa(l);$('br').style.width=Math.max(0,ms/(c.total*10))+'%';$('pw').className=l<=10?'warn':'';if(l<=10&&l>0&&l!==c.lt)sfx.tick();c.lt=l;if(l<=0)done(0,1)}
-function pz(){const c=S.cur;if(!c.pa){c.pa=Date.now();clearInterval(S.iv);$('pb').textContent='▶ ادامه'}else{c.end+=Date.now()-c.pa;c.pa=0;$('pb').textContent='⏸ توقف';clearInterval(S.iv);S.iv=setInterval(tick,200)}}
-function ex(){const c=S.cur;if(c.ex||c.pts<2)return;c.ex=1;c.end+=10000;c.total+=10;c.pts--;$('pp').textContent=fa(c.pts);$('ex').style.display='none'}
-function done(ok,to){clearInterval(S.iv);const c=S.cur;S.scr='x';if(ok){S.sc[c.team]+=c.pts;sfx.ok()}else if(to)sfx.alarm();
- const m=ok?`🎉 آفرین! ${fa(c.pts)} امتیاز برای ${esc(S.names[c.team])}`:to?'⏰ وقت تمام شد! امتیازی گرفته نشد':'🏳 تسلیم شدید؛ امتیازی گرفته نشد';
- if(c.gold)S.res[c.team]=ok?1:0;else S.played++;
- app.innerHTML=sbar()+`<div class="card"><div class="big" style="color:var(--${ok?'gr':'rd'})">${m}</div><p class="mut">کلمه: ${esc(c.word)}</p></div><button class="btn" onclick="nx()">ادامه ◀</button>`}
-function nx(){if(S.ph==='main'){S.t++;if(S.played<S.len)return board();if(S.fin)return gold();return over()}
- S.pi++;if(S.pi<S.order.length)return gready();
- const w=S.order.filter(i=>S.res[i]===1),l=S.order.filter(i=>S.res[i]===0);if(w.length&&l.length)l.forEach(i=>S.alive[i]=0);
- const left=S.alive.filter(x=>x).length;if(left<=1||S.pass>=4)return over();gpass()}
-function gold(){S.ph='gold';S.alive=Array(S.n).fill(1);S.pass=0;gpass()}
-function gpass(){S.pass++;S.order=S.alive.map((a,i)=>a?i:-1).filter(i=>i>=0);S.pi=0;S.res={};gready()}
-function gready(){S.scr='g';const t=S.order[S.pi];S.cur={team:t,gold:1,pts:30,time:S.time+45,word:''};
- app.innerHTML=sbar()+`<div class="bd"><div class="card"><span class="rib">🥇 دور طلایی · حذفی</span><p class="mut">دور ${fa(S.pass)} · هر ضرب‌المثل ${fa(30)} امتیاز</p>${S.names.slice(0,S.n).map((n,i)=>{const o=!S.alive[i]||S.res[i]===0,k=i===t?'cur':o?'x':S.res[i]===1?'ok':'';return`<div class="st ${k}"><span>${esc(n)}</span><span>${fa(S.sc[i])} ${i===t?'▶':o?'✖':S.res[i]===1?'✔':'○'}</span></div>`}).join('')}</div></div><button class="btn g" onclick="ready()">شروع نوبت ${esc(S.names[t])} ▶</button>`}
-function over(){S.scr='o';S.cur=null;const o=S.names.slice(0,S.n).map((n,i)=>[n,S.sc[i]]).sort((a,b)=>b[1]-a[1]),m=o[0][1],w=o.filter(x=>x[1]===m).map(x=>esc(x[0])).join(' و ');sfx.ok();
- app.innerHTML=`<h1>🏆 پایان بازی</h1><div class="card"><div class="big">${m>0?'برنده: '+w:'مساوی!'}</div><table>${o.map((x,i)=>`<tr><td>${fa(i+1)}</td><td>${esc(x[0])}</td><td><b>${fa(x[1])}</b></td></tr>`).join('')}</table></div><button class="btn g" onclick="start()">بازی دوباره ↻</button><button class="btn gh" onclick="S.st=0;wiz()">تنظیمات</button>`}
-wiz();
-</script>
-</body>
-</html>
+
+const COL=['#e9477f','#1584dc','#18a052','#e89a0c','#8a4fd8','#d93446','#0f9ea8','#7a5a3a','#4553b8','#55606e'],IC=['🦁','🦅','🐬','🦊','🐼','🐯','🦄','🐉','🦉','🐺'];
+const team=i=>({n:'گروه '+fa(i+1),c:COL[i],ic:IC[i]});
+const zero=()=>({base:0,bonus:0,ok:0,bad:0,skip:0,n:0,used:{},mine:[],h:[]});
+let K={teams:[team(0),team(1)],rounds:6,time:45,byL:1,auto:1,bon:1,bp:1,gp:30,fin:1,off:{},res:[],g:null},S={o:{tick:1,al:0,vol:.7,sc:1}},iv,ask;
+try{Object.assign(K,JSON.parse(localStorage.getItem('pm_pro')||'{}'));S.o=K.o||S.o;if(K.g)delete K.g.lock}catch(e){}
+const save=()=>{K.o=S.o;try{localStorage.setItem('pm_pro',JSON.stringify(K))}catch(e){}};
+const btn=(t,f,c='')=>`<button class="${c}" onclick="${f}">${t}</button>`;
+function show(h){clearInterval(iv);ask=null;app.innerHTML=h;scrollTo(0,0);save()}
+const page=(t,h)=>show(`<h1>${t}</h1>${h}${btn('🏠 صفحه اصلی','home()','b u')}`);
+function sure(f){const b=event.currentTarget;if(ask===b)return f();ask=b;b.textContent='⚠️ برای تأیید دوباره بزنید'}
+const G=()=>K.g,tm=i=>K.teams[i],tot=s=>s.base+s.bonus,nm=i=>`<b style="color:${tm(i).c}">${tm(i).ic} ${esc(tm(i).n)}</b>`;
+function home(){show(`<h1>🎭 CYRUS TOURIST<br>PANTOMIME PRO</h1><div class="card">«بخند، اجرا کن، حدس بزن و قهرمان شو!» 🏆</div>`+(G()&&!G().over?btn('🎭 ادامه بازی','turn()','b g'):btn('🎭 شروع بازی','start()','b g'))+btn('👥 مدیریت گروه‌ها','groups()','b')+btn('📚 انتخاب موضوعات','topics()','b u')+btn('🏆 جدول امتیازات','table()','b')+btn('📊 نتایج مسابقات','results()','b u')+btn('⚙️ تنظیمات بازی','settings()','b')+btn('🔄 شروع مسابقه جدید','sure(start)','b r'))}
+function start(){ac();K.g={i:0,s:K.teams.map(zero),cur:null,over:0,fin:0,alive:K.teams.map((_,i)=>i),q:[],out:[]};K.teams.forEach((t,i)=>G().s[i].mine=[...(t.mine||[])]);turn()}
+function groups(){const lock=G()&&!G().over;page('👥 گروه‌ها',(lock?'<div class="card">در میانهٔ مسابقه فقط نام، رنگ و نشان قابل تغییر است.</div>':'')+K.teams.map((t,i)=>`<div class="card row"><select onchange="tm(${i}).ic=this.value;save()">${IC.map(x=>`<option ${x===t.ic?'selected':''}>${x}</option>`).join('')}</select><input style="flex:1" value="${esc(t.n)}" onchange="tm(${i}).n=this.value||'گروه';save()"><input type="color" value="${t.c}" onchange="tm(${i}).c=this.value;save()">${!lock&&K.teams.length>2?btn('✕',`sure(()=>{K.teams.splice(${i},1);groups()})`,'r'):''}${btn('✏️ کلمات من',`words(${i})`,'u')}</div>`).join('')+(!lock&&K.teams.length<10?btn('➕ افزودن گروه','K.teams.push(team(K.teams.length));groups()','b g'):''))}
+function words(i,back){const t=tm(i);t.mine=t.mine||[];const sync=`if(G())G().s[${i}].mine=[...tm(${i}).mine];words(${i},${back?1:0})`;page('✏️ کلمات '+esc(t.n),`<div class="card"><input id="nw" placeholder="یک یا چند کلمه با ویرگول"> ${btn('افزودن',`tm(${i}).mine.push(...nw.value.split(/[،,\\n]/).map(x=>x.trim()).filter(Boolean));${sync}`,'g')}${t.mine.map((w,j)=>`<div class="row"><input value="${esc(w)}" onchange="tm(${i}).mine[${j}]=this.value;save()">${btn('✕',`tm(${i}).mine.splice(${j},1);${sync}`,'r')}</div>`).join('')}</div>${back?btn('◀ بازگشت به انتخاب موضوع','turn()','b g'):''}`)}
+function topics(){page('📚 موضوعات مجاز','<div class="card">'+TP.map(([k,e,n])=>`<label class="tp"><span>${e} ${n}</span><input type="checkbox" ${K.off[k]?'':'checked'} onchange="K.off.${k}=!this.checked;save()"></label>`).join('')+'</div>')}
+function turn(){const g=G();if(!g||g.over)return home();if(g.cur)return ready();const i=g.i,s=g.s[i];page('انتخاب موضوع',`<div class="card">نوبت ${nm(i)}<br>دور ${fa(s.n+1)} از ${fa(K.rounds)}</div><div class="card">${TP.filter(t=>!K.off[t[0]]).map(([k,e,n])=>{const pts=k==='gold'?[K.gp]:k==='prov'?[3,5,7]:[2,4,6];return`<div class="tp"><span>${e} ${n}</span>${k==='mine'&&!s.mine.length?btn('افزودن',`words(${i},1)`,'u'):pts.map((p,l)=>`<button class="p ${k==='gold'?'au':''}" ${s.used[k+l]?'disabled':''} onclick="choose('${k}',${l},${p})">${fa(p)}</button>`).join('')}</div>`}).join('')}</div>${btn('⏭ رد کردن نوبت','sure(()=>finish(2))','b r')}${btn('🏆 جدول','table()','b')}`)}
+function word(k,l){const g=G();if(k==='gold')return pick('gold',FIN);if(k==='mine'){const a=g.s[g.i].mine;g.mu=g.mu||{};let f=a.filter(w=>!g.mu[w]);if(!f.length)f=a;const w=R(f);g.mu[w]=1;return w}return pick(k+l,W[k][l])}
+function choose(k,l,p){sfx.clk();G().s[G().i].used[k+l]=1;G().cur={k,l,p,w:word(k,l),t:K.time+(K.byL?l*15:0),end:0};ready()}
+function ready(){const c=G().cur;if(c.end)return play();const t=TP.find(x=>x[0]===c.k);show(`<h1 class="${c.k==='gold'?'au':''}">${t[1]} ${t[2]}</h1><div class="card">${nm(G().i)} · ${fa(c.p)} امتیاز<p>گوشی را فقط به اجراکننده بدهید 🤫</p><div class="w" id="wd">••••••</div></div>`+btn('👁 نمایش کلمه','reveal()','b u')+btn('⏱ شروع زمان','go()','b g')+(c.fin?'':btn('🔀 کلمهٔ دیگر (فقط یک بار)','other(this)','b')))}
+function reveal(){const c=G().cur;wd.textContent=c.w;c.seen=1;if(K.auto)setTimeout(go,0)}
+function other(b){const c=G().cur;if(!c.sw){c.sw=1;c.w=word(c.k,c.l);if(c.seen)wd.textContent=c.w}b.disabled=true;save()}
+function go(){const c=G().cur;if(!c||c.end)return;ac();c.t0=Date.now();c.total=c.t;c.end=c.t0+c.t*1000;play()}
+function play(){const c=G().cur;c.hide=c.hide??0;show(`<h1>${esc(tm(G().i).n)} · ${fa(c.p)} امتیاز</h1><div class="card"><div class="ring" id="rg"><b id="sec"></b></div><div class="w" id="wd">${c.hide?'••••••':esc(c.w)}</div>${btn('👁 مخفی / نمایش','hide()','u')}</div>`+btn('✅ پاسخ صحیح','finish(1)','b g')+btn('❌ پاسخ اشتباه','finish(0)','b r')+btn('⏭ رد کردن کلمه','finish(2)','b')+`<div class="row">${btn('⏸ توقف / ادامه','pause()','u')}${btn('➕ ۱۰ ثانیه (۱− امتیاز)','more()','u')}</div>`);let last;const f=()=>{const ms=c.end-(c.pa||Date.now()),l=Math.max(0,Math.ceil(ms/1000));sec.textContent=fa(l);rg.style.background=`conic-gradient(${l>10?'#18a052':'#d93446'} ${ms/c.total/10}%,#ddd 0)`;if(l<=10&&l!==last&&l&&!c.pa)sfx.tick();last=l;if(!l){sfx.alarm();finish(0,1)}};f();if(G().cur===c)iv=setInterval(f,200)}
+function hide(){const c=G().cur;c.hide^=1;wd.textContent=c.hide?'••••••':c.w}
+function pause(){const c=G().cur;if(c.pa){const d=Date.now()-c.pa;c.end+=d;c.t0+=d;c.pa=0}else c.pa=Date.now();save()}
+function more(){const c=G().cur;if(c.ex||c.p<2)return;c.ex=1;c.p--;c.end+=10000;c.total+=10;play()}
+// r: 1 صحیح، 0 اشتباه، 2 رد
+function finish(r,late){const g=G(),c=g.cur||{p:0,w:''},i=g.i,s=g.s[i];if(g.over||g.lock)return;g.lock=1;setTimeout(()=>g.lock=0,400);
+const bonus=r===1&&K.bon&&c.t0&&(c.pa||Date.now())-c.t0<5000?K.bp:0;if(r===1){s.base+=c.p;s.bonus+=bonus;s.ok++;sfx.ok()}else r?s.skip++:s.bad++;s.n++;s.h.push([c.w,r===1?c.p+bonus:0]);g.cur=null;next(r);
+show(`<h1>${r===1?'🎉 آفرین!':late?'⏰ وقت تمام شد':r?'⏭ رد شد':'❌ اشتباه'}</h1><div class="card">${nm(i)}<div class="w">${esc(c.w)}</div>${r===1?`امتیاز: ${fa(c.p)} + سرعت ${fa(bonus)} = <b>${fa(c.p+bonus)}</b>`:'بدون امتیاز'}</div>`+(g.over?btn('🏆 اعلام قهرمان','champ()','b g'):btn('◀ نوبت گروه بعدی','turn()','b g'))+btn('📊 جدول امتیازات','table()','b u'))}
+function next(r){const g=G(),n=K.teams.length;if(g.fin){if(r!==1)g.out.push(g.i);if(!g.q.length){const left=g.alive.filter(x=>!g.out.includes(x));if(left.length)g.alive=left;if(g.alive.length<2||g.fin>3)return end();g.fin++;g.q=[...g.alive];g.out=[]}return gold()}
+if(g.s.every(s=>s.n>=K.rounds)){if(!K.fin)return end();g.fin=1;g.q=g.alive.slice(1);g.i=g.alive[0];g.cur={k:'gold',l:0,p:K.gp,w:pick('gold',FIN),t:K.time+45,end:0,fin:1};return}do g.i=(g.i+1)%n;while(g.s[g.i].n>=K.rounds)}
+function gold(){const g=G();g.i=g.q.shift();g.cur={k:'gold',l:0,p:K.gp,w:pick('gold',FIN),t:K.time+45,end:0,fin:1}}
+const rank=(t,s)=>t.map((t,i)=>({t,...s[i],i})).sort((a,b)=>tot(b)-tot(a));
+const tbl=a=>`<div class="card" style="overflow-x:auto"><table><tr><th>رتبه</th><th>گروه</th><th>اصلی</th><th>سرعت</th><th>مجموع</th><th>✅</th><th>❌</th><th>⏭</th><th>مرحله</th></tr>${a.map((x,j)=>`<tr><td>${fa(j+1)}</td><td style="color:${x.t.c}">${x.t.ic} ${esc(x.t.n)}</td>${[x.base,x.bonus,tot(x),x.ok,x.bad,x.skip,x.n].map(v=>`<td>${fa(v)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+const detail=a=>a.map(x=>`<details class="card"><summary>${esc(x.t.n)}</summary>${x.h.map(h=>`<div>${esc(h[0]||'—')}: ${fa(h[1])}</div>`).join('')}</details>`).join('');
+function table(){const g=G();if(!g)return page('🏆 جدول','<div class="card">هنوز مسابقه‌ای شروع نشده.</div>');const a=rank(K.teams.slice(0,g.s.length),g.s);page('🏆 جدول امتیازات',tbl(a)+detail(a)+(g.over?'':btn('◀ ادامه بازی','turn()','b g')))}
+function end(){const g=G();g.over=1;g.cur=null;K.res.unshift({d:new Date().toLocaleDateString('fa-IR'),a:rank(K.teams,g.s).map(x=>({...x,used:0,mine:0})),win:g.fin&&g.alive.length===1?g.alive[0]:null});K.res.length=Math.min(K.res.length,20)}
+function champ(k=0){const m=K.res[Math.max(k,0)];if(!m)return results();const a=[...m.a];if(m.win!=null)a.sort((x,y)=>(y.i===m.win)-(x.i===m.win));page('🎊 قهرمان مسابقه',`${k?'':Array.from({length:30},(_,i)=>`<i class="cf" style="right:${i*37%100}%;animation-delay:${i%10/4}s">${['🎊','⭐','✨'][i%3]}</i>`).join('')}<div class="card"><div style="font-size:110px;filter:drop-shadow(0 10px 6px #c8900088)">🏆</div><div class="w">${a[0].t.ic} ${esc(a[0].t.n)}</div>${a.slice(1,3).map((x,j)=>`<div>${['🥈','🥉'][j]} ${esc(x.t.n)}</div>`).join('')}</div>${tbl(a)}${detail(a)}<div class="card">✔ نتیجه ذخیره شد (${m.d})</div>`)}
+function results(){page('📊 نتایج مسابقات',K.res.map((m,k)=>btn(`${m.d} · قهرمان: ${esc(m.a.find(x=>x.i===m.win)?.t.n||m.a[0].t.n)}`,`champ(${k||-1})`,'b u')).join('')||'<div class="card">نتیجه‌ای ثبت نشده.</div>')}
+function settings(){const n=(k,l,a,b)=>`<div class="tp"><span>${l}</span><input type="number" style="width:80px" min="${a}" max="${b}" value="${K[k]}" onchange="K.${k}=Math.min(${b},Math.max(${a},+this.value||${a}));save()"></div>`,c=(k,l,o='K')=>`<label class="tp"><span>${l}</span><input type="checkbox" ${(o==='K'?K:S.o)[k]?'checked':''} onchange="${o}.${k}=+this.checked;save()"></label>`;
+page('⚙️ تنظیمات',`<div class="card">${n('rounds','تعداد دور',1,30)}${n('time','زمان هر مرحله (ثانیه)',15,300)}${c('byL','زمان بیشتر برای کلمهٔ سخت')}${c('auto','شروع زمان با نمایش کلمه')}${c('bon','امتیاز سرعت (زیر ۵ ثانیه)')}${n('bp','امتیاز تشویقی',1,5)}${n('gp','امتیاز موضوع طلایی',5,100)}${c('fin','دور طلایی حذفی پایانی')}${c('tick','صدای ثانیه‌شمار','S.o')}<div class="tp"><span>آژیر پایان</span><select onchange="S.o.al=+this.value;save();sfx.alarm()">${AL.map((a,i)=>`<option value="${i}" ${i===S.o.al?'selected':''}>${a[0]}</option>`).join('')}</select></div><div class="tp"><span>بلندی صدا</span><input type="range" min="0" max="1" step=".1" value="${S.o.vol}" onchange="S.o.vol=+this.value;save();sfx.ok()"></div></div>`)}
+home();
+</script></body></html>
