@@ -685,7 +685,7 @@ for(const s of[-1,1]){box(D1,s*F[3]*.75,F[1]+.03,F[0]-.02,.3,.18,.12,dc,0);box(D
 box(D2,.1,F[2]-.02,F[0]*.7,F[3]*1.1,.07,.7,[.08,.07,.07],0,.12);box(D2,-.15,F[2]+.02,F[0]*.55,.5,.07,.4,[.1,.1,.1],0,-.2);box(D2,0,F[1]-.02,F[0]+.12,F[3]*1.5,.1,.12,[.05,.05,.05],0,.25);box(D2,F[3]*.4,R[2]-.04,R[0]*.8,.5,.06,.4,[.08,.07,.07],0,.2);
 const m={body:new Mesh(A),wheel:new Mesh(W),bl:new Mesh(BL),d1:new Mesh(D1),d2:new Mesh(D2),K,wr,front:B[1][0],rear:B[nb-2][0],hw:B[4][3]};carCache[ck]=m;return m}
 const SHD=(()=>{const A=[];for(let i=0;i<12;i++){const a=i/12*TAU,b=(i+1)/12*TAU;tri(A,[0,0,0],[cs(a)*1,0,sn(a)*2.4],[cs(b)*1,0,sn(b)*2.4],[0,0,0],0,[0,1,0])}return new Mesh(A)})();
-function drawCar(c,cam,env,night){if(isBike(c.row)){drawBike(c);return}const cz=c.cz||((c.shw||c.isP)?czOf(c.row[0]):null),mod=carModel(c.row,cz),K=mod.K;let M0=trs(c.x,c.y+(c.spH||0),c.z,c.yaw,(c.pit||0)+(c.dive||0),c.rol||0),Mw=trs(c.x,c.y,c.z,c.yaw,c.pit||0,c.rol||0);if(c.flipY){M0=mul(S4(1,-1,1),M0);Mw=mul(S4(1,-1,1),Mw)}gl.useProgram(P1);const dgm=c.dmg||0,pc=cz&&cz.rgb?cz.rgb:PAINT[c.col%PAINT.length];gl.uniform4fv(P1.u.uFin,FIN[cz?cz.fin:1]);gl.uniform3fv(P1.u.uPaint2,cz&&cz.p2?cz.p2:pc);setPaint(dgm>.05?[pc[0]*(1-.35*dgm),pc[1]*(1-.35*dgm),pc[2]*(1-.35*dgm)]:pc);mod.body.draw(M0);if(dgm>.25)mod.d1.draw(M0);if(dgm>.6)mod.d2.draw(M0);{const sid=c.stk!=null?c.stk:(c.shw?stkOf(c.row[0]):0),sm=stkMesh(c.row,sid);if(sm)sm.draw(M0)}
+function drawCar(c,cam,env,night){if(isBike(c.row)){drawBike(c);return}const cz=c.cz||((c.shw||c.isP)?czOf(c.row[0]):null),mod=carModel(c.row,cz),K=mod.K;let M0=trs(c.x,c.y+(c.spH||0),c.z,c.yaw,(c.pit||0)+(c.dive||0),c.rol||0),Mw=trs(c.x,c.y,c.z,c.yaw,c.pit||0,c.rol||0);if(c.flipY){M0=mul(S4(1,-1,1),M0);Mw=mul(S4(1,-1,1),Mw)}gl.useProgram(P1);const dgm=c.dmg||0,pc=cz&&cz.rgb?cz.rgb:PAINT[c.col%PAINT.length];gl.uniform4fv(P1.u.uFin,FIN[cz?cz.fin:1]);gl.uniform3fv(P1.u.uPaint2,cz&&cz.p2?cz.p2:pc);setPaint(dgm>.05?[pc[0]*(1-.35*dgm),pc[1]*(1-.35*dgm),pc[2]*(1-.35*dgm)]:pc);mod.body.draw(M0);if((c.isP||c.shw)&&!MOTO)drawUp(c.row[0],M0);if(dgm>.25)mod.d1.draw(M0);if(dgm>.6)mod.d2.draw(M0);{const sid=c.stk!=null?c.stk:(c.shw?stkOf(c.row[0]):0),sm=stkMesh(c.row,sid);if(sm)sm.draw(M0)}
 if(c.brk>.1||c.tl)mod.bl.draw(M0);
 for(let i=0;i<4;i++){const fx=i<2,sx=i%2?-1:1,wz=(fx?1:-1)*K.wb/2*c.row[14],wx=sx*(K.tk*c.row[15]+.02);let M=mul(Mw,T4(wx,mod.wr,wz));if(fx)M=mul(M,RY((c.str||0)*1.5));M=mul(M,RX(-(c.spin||0)));if(sx<0)M=mul(M,RY(PI));mod.wheel.draw(mul(M,S4(1.4,1,1)))}}
 function drawShadow(x,y,z,yaw,sc){gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);if((sc||1)<.6){for(const k of[1.25,.9,.6]){gl.uniform1f(P1.u.uAlpha,.2);SHD.draw(mul(trs(x,y+.05,z,yaw),S4(.62*k,1,.42*k)))}}else{gl.uniform1f(P1.u.uAlpha,.5);SHD.draw(mul(trs(x,y+.05,z,yaw),S4(sc||1,1,sc||1)))}gl.depthMask(true);gl.uniform1f(P1.u.uAlpha,1);gl.disable(gl.BLEND)}
@@ -1163,6 +1163,8 @@ function drawGlb(v){const g=GLB[v.deco],m=GLBM[v.deco]||(GLBM[v.deco]={b:glbMesh
  gl.useProgram(P1);gl.uniform4fv(P1.u.uFin,FIN[1]);setPaint(pc);gl.uniform3fv(P1.u.uPaint2,pc);m.b.draw(M);
  for(const q of g.p){let w=mul(mul(M,T4(q[0],q[1],q[2])),RX(-v.s*.7));if((q[0]>0?1:-1)!=g.l)w=mul(w,RY(PI));m.w.draw(mul(w,S4(1.3,1,1)))}}
 function drawTraf(eye,env){const pl=G.pl,fx=sn(pl.yaw),fz=cs(pl.yaw),far=G.far*G.far;for(const v of G.traf){if(!v.vis)continue;const dx=v.x-eye[0],dz=v.z-eye[2],dd=dx*dx+dz*dz;if(dd>far)continue;if((v.x-pl.x)*fx+(v.z-pl.z)*fz<-30)continue;
+/* خودرویی که بین دوربین و بازیکن قرار گرفته رسم نمی‌شود تا دید را نگیرد */
+const cx=eye[0]-pl.x,cz=eye[2]-pl.z,L=cx*cx+cz*cz;if(L>9){const rx=v.x-pl.x,rz=v.z-pl.z,t=(rx*cx+rz*cz)/L;if(t>.35&&t<1.6&&Math.abs(rx*cz-rz*cx)/Math.sqrt(L)<2.6)continue}
 if(v.deco=='ford')drawFord(v);else if(GLB[v.deco])drawGlb(v);else drawCar({row:v.row,col:v.col,x:v.x,y:v.y,z:v.z,yaw:v.yaw,spin:v.s*.7,str:0,brk:v.brk?1:0,tl:0},eye,env);drawDeco(v);drawSig(v);if(dd<22500)drawShadow(v.x,v.y,v.z,v.yaw,v.row[14])}}
 
 /* ---------- پلیس راه + دوربین ثبت تخلف: استفاده از شانهٔ کنار جاده (کنار خاکی) ممنوع است ---------- */
@@ -1388,14 +1390,14 @@ if(vn<0){const im=-vn;vx-=nx*vn*1.08;vz-=nz*vn*1.08;const tx=-nz,tz=nx,vt=vx*tx+
 if(r.wc>0)r.wc-=dt;
 if(Math.abs(r.vl)>9.5&&sp>10&&r.flipT<=0)r.roll+=(Math.abs(r.vl)-9.5)*dt*.22*st.cg*(r.off?1.5:1);else r.roll=mx(0,r.roll-dt*.9);if(r.roll>1&&r.flipT<=0&&r.inv<=0&&ok){r.roll=0;doFlip(r)}
 /* y/pitch */pj=T.proj(r.x,r.z,r.hint);const at=T.at(pj.s),a2=T.at(pj.s+4),a0=T.at(pj.s-4);r.y=at.y;r.pit=lerp(r.pit,-Math.atan2(a2.y-a0.y,8),.2);r.s=pj.s;
-r.rol=cl(r.w*r.vf*.0032*(r.row[0]=='cyrus'?1.3:1),-.13,.13)+cl(r.roll,0,1)*.2*sgn(r.vl);r.str=-str*.42;r.spin+=r.vf/carModel(r.row).wr*dt;
+r.rol=cl(r.w*r.vf*.0042*(r.row[0]=='cyrus'?1.3:1),-.16,.16)+cl(r.roll,0,1)*.2*sgn(r.vl);r.str=-str*.42;r.spin+=r.vf/carModel(r.row).wr*dt;
 /* کمک‌فنر: فنر و دمپر برای سر/ته (پیچ) و بالا-پایین (heave)؛ ترمز = نوک‌زدن، گاز = نشستن عقب، دست‌انداز = تکان */
 {const ax0=(r.vf-(r.pvf==null?r.vf:r.pvf))/dt;r.pvf=r.vf;r.ax=lerp(r.ax||0,ax0,mn(1,dt*5));
 const bk=isBike(r.row),SS=[0,.55,1][SV.susp==null?2:SV.susp],lim=bk?.12:(r.row[0]=='cyrus'?.088:.065),tp=cl(-r.ax*(bk?.006:.0038),-lim,lim);
 const SFT=r.row[0]=='cyrus';r.spv=(r.spv||0)+((tp-(r.sp||0))*(bk?85:SFT?46:70)-(r.spv||0)*(bk?7.5:SFT?6.2:7))*dt;r.sp=cl((r.sp||0)+r.spv*dt,-lim*1.6,lim*1.6);
 r.hv=(r.hv||0)+(-(r.hh||0)*(SFT?62:95)-(r.hv||0)*(SFT?7.5:9))*dt;
 if(ok&&sp>3){const rough=(r.off?1:.08)*cl(sp/25,0,1)*(SFT?.55:1);r.hv+=(Math.random()-.5)*rough*dt*70;r.spv+=(Math.random()-.5)*rough*dt*(bk?7:3.5)}
-r.hh=cl((r.hh||0)+r.hv*dt,-.1,.1);r.dive=r.flipT>0?0:r.sp*SS;r.spH=r.flipT>0?0:r.hh*SS}
+r.hh=cl((r.hh||0)+r.hv*dt,-.1,.1);r.dive=r.flipT>0?0:r.sp*SS*(isBike(r.row)?1:1.5);r.spH=r.flipT>0?0:r.hh*SS}
 if(isBike(r.row))bikeP(r,dt,ok,str,thr,brk,sp);
 if(r.flipT>0){r.flipT-=dt;const L=r.flipL||1.9,u=1-r.flipT/L,e=u*u*(3-2*u);r.rol=r.flipBk?r.flipD*1.42*cl(u*4,0,1):r.flipD*TAU*e;r.y+=Math.sin(u*PI)*(r.flipBk?.25:2.4);if(r.flipBk&&Math.abs(r.vf)>4){spark(r,2);r.sclT=(r.sclT||0)-dt;if(r.sclT<=0){r.sclT=.14;vibr(1)}}if(r.flipT<=0){r.rol=0;r.fall=null;r.wh=0;r.whv=0;r.ln=0;r.flipBk=0;respawn(r)}}
 if(r.fall)stepFall(r,dt);
@@ -1530,7 +1532,7 @@ const sh=G.shake*.18+(sf>.7?(sf-.7)*.06:0);eye[0]+=rb(-sh,sh);eye[1]+=rb(-sh,sh)
 function drawHL(){const p=G.pl,s=sn(p.yaw),c=cs(p.yaw);gl.uniform3f(P1.u.uHL,p.x+s*1.5,p.y+.9,p.z+c*1.5);gl.uniform3fv(P1.u.uHD,nrm([s,-.1,c]));gl.uniform1f(P1.u.uHLon,G.night?1:0)}
 function renderRace(frozen,dt){const T=G.T,env=T.env,p=G.pl,c=G.cam;if(!frozen||!c.eye){camUpdate(dt||1/60);camFx(dt||0)}
 const orb=G.crash>0,cam0=[c.eye,c.tg];if(!orb&&SV.cam<2&&!frozen){const want=G.t-G.lastNm<1.1?1:inp.brkV>.3&&p.vf>8?.8:Math.abs(inp.steer)>.45&&p.vf>12?.6:0;G.zm=(G.zm||0)+(want-(G.zm||0))*mn(1,(dt||.016)*(want>(G.zm||0)?2.2:1.2))}
-if(!orb&&SV.cam<2&&G.zm>.01){const k=.18*G.zm;c.eye=[c.eye[0]+(p.x-c.eye[0])*k,c.eye[1],c.eye[2]+(p.z-c.eye[2])*k]}if(orb){const a=p.yaw+2.3+(1.6-G.crash)*1.1;c.eye=[p.x+sn(a)*7.5,p.y+2.3,p.z+cs(a)*7.5];c.tg=[p.x,p.y+.7,p.z]}const asp=W/H,fov=(c.fov||1)*(G.cfg.mode=='hwy'?1+.1*Math.pow(mn(1,Math.abs(p.vf)/p.st.vmax),2):1),P=persp(fov,asp,.3,2600),V=lookAt(c.eye,c.tg,c.up),VP=mul(P,V);
+if(!orb&&SV.cam<2&&G.zm>.01){const k=.18*G.zm;c.eye=[c.eye[0]+(p.x-c.eye[0])*k,c.eye[1],c.eye[2]+(p.z-c.eye[2])*k]}if(orb){const a=p.yaw+2.3+(1.6-G.crash)*1.1;c.eye=[p.x+sn(a)*7.5,p.y+2.3,p.z+cs(a)*7.5];c.tg=[p.x,p.y+.7,p.z]}const asp=W/H,fov=(c.fov||1)*(1+.08*(p.nf||0))*(G.cfg.mode=='hwy'?1+.1*Math.pow(mn(1,Math.abs(p.vf)/p.st.vmax),2):1),P=persp(fov,asp,.3,2600),V=lookAt(c.eye,c.tg,c.up),VP=mul(P,V);
 FX.begin(dt||.016);gl.viewport(0,0,cv.width,cv.height);gl.clearColor(env.hor[0],env.hor[1],env.hor[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
 const F=nrm([c.tg[0]-c.eye[0],c.tg[1]-c.eye[1],c.tg[2]-c.eye[2]]),Rr=nrm(crs(F,c.up)),U=crs(Rr,F);drawSky(env,F,Rr,U,asp,Math.tan(fov/2),simT);
 setEnv(env,c.eye);gl.uniformMatrix4fv(P1.u.uVP,false,VP);drawHL();T.mesh.draw();
@@ -1603,7 +1605,14 @@ function proWheel(c,cx,cy,R,ang,st){const AC1=['#d4af37','#e63946','#2fe3ff','#d
  for(let i=0;i<9;i++){const a=-PI/2+(i-4)*.13;c.fillStyle=k*9>i+.5?(i<4?'#4dff9b':i<7?'#ffd23f':'#ff4d6d'):'#ffffff22';c.beginPath();c.arc(cs(a)*R*1.06,sn(a)*R*1.06,R*.028,0,TAU);c.fill()}
  c.restore()}
 /* صحنه آهسته: سبقت مماس (زنجیره‌ای) و تصادف. زمان‌ها به ثانیهٔ واقعی؛ در چندنفره خاموش */
-function cineStep(dt){if(G.net||G.cfg.mode!='hwy')return 1;const p=G.pl;G.cdn=Math.max(0,(G.cdn||0)-dt);G.slow=Math.max(0,(G.slow||0)-dt);G.crash=Math.max(0,(G.crash||0)-dt);
+/* ۱ تا ۴: حس سرعت، شعلهٔ نیترو، جرقهٔ زانو، دود پیچ */
+function proFx(p){if(G.paused||p.flipT>0||p.dead)return;const sp=Math.abs(p.vf),k=Math.min(1,sp/p.st.vmax),bike=isBike(p.row),f=sn(p.yaw),g=cs(p.yaw),
+ add=(side,back,y,o)=>PTL.push(Object.assign({x:p.x-f*back+g*side,y:p.y+y,z:p.z-g*back-f*side,vx:rb(-.5,.5),vy:rb(0,.8),vz:rb(-.5,.5),t:0},o));
+ if(p.nitOn)for(const side of bike?[.18]:[-.45,.45])for(let i=0;i<2;i++)add(side,(bike?1.1:2.4)+i*.3,bike?.55:.38,{vx:f*(sp-8),vz:g*(sp-8),r:i?1:.3,g:i?.5:.7,b:i?.1:1,al:.9,s:rb(9,15),T:rb(.06,.14),gr:.4,add:1});
+ if(bike&&Math.abs(p.ln||0)>.4&&sp>18&&rr()<.6)add((p.ln>0?1:-1)*.75,.2,.08,{vx:rb(-2,2)+f*sp*.6,vy:rb(1,3),vz:rb(-2,2)+g*sp*.6,r:1,g:.75,b:.2,al:1,s:rb(5,9),T:rb(.15,.35),gr:.2,add:1,grav:9});
+ if(!bike&&Math.abs(inp.steer)>.7&&sp>25&&rr()<.5)add(rr()<.5?.85:-.85,1.4,.2,{r:.8,g:.8,b:.83,al:.3,s:rb(12,20),T:rb(.4,.8),gr:1.6});
+ const sh=p.nitOn?.1:k>.8?.05:0;if(sh)G.shake=Math.max(G.shake||0,sh)}
+function cineStep(dt){proFx(G.pl);if(G.nm>(G._nm||0)){tone(210,.22,'sawtooth',.07);tone(120,.3,'sine',.1,.04);vibr(2)}const p=G.pl;if(G.net||G.cfg.mode!='hwy'){G._nm=G.nm;return 1}G.cdn=Math.max(0,(G.cdn||0)-dt);G.slow=Math.max(0,(G.slow||0)-dt);G.crash=Math.max(0,(G.crash||0)-dt);
  if(G.nm>(G._nm||0)&&G.combo>=2&&!G.cdn){G.slow=.8;G.cdn=5}
  if(G.lives<G._lv){G.crash=1.6;G.slow=0;spark(p,36)}
  G._nm=G.nm;G._lv=G.lives;return G.crash?.28:G.slow?.4:1}
@@ -1611,17 +1620,27 @@ function cineFrame(c){if(!G||!G.pl||G.cfg.mode!='hwy')return;const p=G.pl,k=Math
  let g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'rgba(0,70,110,.16)');g.addColorStop(.45,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(120,55,0,.14)');c.fillStyle=g;c.fillRect(0,0,W,H);
  g=c.createRadialGradient(W/2,H/2,Math.min(W,H)*.45,W/2,H/2,Math.hypot(W,H)*.55);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,'+(.35+.3*k)+')');c.fillStyle=g;c.fillRect(0,0,W,H);
  const b=H*(.018+.022*k);c.fillStyle='#000';c.fillRect(0,0,W,b);c.fillRect(0,H-b,W,b);
+ if(!G.paused&&(k>.55||p.nitOn)){const R0=Math.hypot(W,H)*.5;c.strokeStyle=p.nitOn?'rgba(140,190,255,.45)':'rgba(255,255,255,'+(.3*(k-.55)/.45)+')';c.lineWidth=2;c.beginPath();for(let i=0;i<(p.nitOn?22:12);i++){const a=Math.random()*TAU,r=R0*(.62+Math.random()*.2),x=cs(a),y=sn(a);c.moveTo(W/2+x*r,H/2+y*r);c.lineTo(W/2+x*r*1.16,H/2+y*r*1.16)}c.stroke()}
  if(G.slow||G.crash){const bb=H*.07;c.fillRect(0,0,W,bb);c.fillRect(0,H-bb,W,bb);c.textAlign='center';c.textBaseline='middle';c.font='900 '+Math.round(H*.045)+'px '+FONT;c.fillStyle=G.crash?'#ff4d6d':'#f1d77a';c.fillText(G.crash?F2g('تصادف!','CRASH!'):F2g('سبقت مماس ×','CLOSE CALL ×')+G.combo,W/2,H-bb/2)}}
 /* جزئیات بدنهٔ همهٔ خودروها */
 const ROOF={};
 function detail(row,A,Bs,Cs){const at=(z,m)=>stAt(Bs,z,m),F=Bs[0][0],R=Bs[Bs.length-1][0],blk=[.02,.02,.025],ch=[.75,.77,.82];
- let top=Cs[0];for(const q of Cs)if(q[2]>top[2])top=q;ROOF[row[0]]={y:top[2],z:top[0],w:top[3]};
+ let top=Cs[0];for(const q of Cs)if(q[2]>top[2])top=q;ROOF[row[0]]={y:top[2],z:top[0],w:top[3],r:R,ry:at(R*.9,2),rw:at(R*.9,3),f:F,fy:at(F*.5,2)};
  for(const s of[-1,1]){for(let z=F*.55;z>R*.6;z-=.16){const y0=at(z,1),h=at(z,2)-y0,w=at(z,3);box(A,s*w*.98,y0+h*.12,z,.05,.07,.17,blk,0);box(A,s*w*.995,y0+h*.7,z,.015,.018,.17,ch,0)}
   for(const z of[F*.12,R*.3]){const y0=at(z,1);box(A,s*at(z,3),y0+(at(z,2)-y0)*.6,z,.04,.035,.17,ch,0)}
   box(A,s*at(R*.96,3)*.55,at(R*.96,1)+.07,R-.02,.13,.08,.1,ch,0)}
  box(A,0,top[2]+.05,top[0]-.35,.035,.09,.2,blk,0);
  for(const z of[F+.012,R-.012]){const y=at(z*.98,1)+.17;box(A,0,y,z,.46,.13,.02,[.95,.95,.95],0);box(A,-.19,y,z,.07,.13,.026,[.1,.3,.8],0)}}
-const DECO={};
+const DECO={},UPM={};
+function drawUp(id,M){const q=ROOF[id];if(!q)return;const u=upOf(id),key=id+u.join('');let m=UPM[key];
+ if(m===undefined){const A=[],k=[.04,.04,.05],red=[.85,.1,.12],w=q.rw;
+  if(u[0]>=2){box(A,0,q.fy-.02,q.f*.5,.5,.1,.55,k,0);box(A,0,q.fy+.03,q.f*.5+.28,.4,.04,.02,red,3)}
+  if(u[1]>=2)for(const s of[-1,1])box(A,s*w*1.01,.2,0,.07,.07,1.9,red,0);
+  if(u[3]>=1)for(const s of[-1,1])box(A,s*.45,.3,q.r-.04,.2,.14,.16,[.8,.82,.88],0);
+  if(u[4]>=2)box(A,0,.14,q.f-.02,w*1.7,.05,.28,k,0);
+  if(u[0]+u[3]>=3){for(const s of[-1,1])box(A,s*w*.6,q.ry-.02,q.r+.22,.07,.26,.12,k,0);box(A,0,q.ry+.24,q.r+.18,w*1.9,.05,.34,k,0)}
+  m=UPM[key]=A.length?new Mesh(A):null}
+ if(m)m.draw(M)}
 function drawDeco(v){const d=v.deco,q=ROOF[v.row[0]];if(!['taxi','rack','bar'].includes(d)||!q)return;const key=v.row[0]+d;let m=DECO[key];
  if(!m){const A=[],y=q.y,z=q.z,w=q.w,k=[.03,.03,.04];
   if(d=='taxi'){box(A,0,y+.11,z,.55,.17,.24,[1,.82,.1],3);box(A,0,y+.11,z,.57,.05,.26,k,0)}
