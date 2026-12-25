@@ -21,18 +21,23 @@ class _PantomimePageState extends State<PantomimePage> {
 
   static const int _comebackCost = 100; // سکهٔ CYR برای برگشت به بازی ۳۰ امتیازی
 
-  /// پیام‌های بازی: back = پرداخت برای برگشت، exit = بستن بازی
+  static const int _myWordsCost = 25; // ذخیرهٔ «کلمهٔ من»
+
+  /// پیام‌های بازی: mine = پرداخت ذخیرهٔ کلمه‌ها، back = پرداخت برای برگشت، exit = بستن بازی
   Future<void> _fromWeb(String raw) async {
     try {
       final m = jsonDecode(raw) as Map<String, dynamic>;
       switch ('${m['a']}') {
+        case 'mine':
         case 'back':
           final id = (m['id'] as num).toInt();
           var ok = false;
           try {
-            ok = await GameEconomy.pay(context, _comebackCost, 'برگشت به بازی');
+            ok = m['a'] == 'mine'
+                ? await GameEconomy.pay(context, _myWordsCost, 'ذخیرهٔ کلمهٔ من')
+                : await GameEconomy.pay(context, _comebackCost, 'برگشت به بازی');
           } finally {
-            await _c.runJavaScript('window.__backRes($id,$ok)');
+            await _c.runJavaScript('window.__payRes($id,$ok)');
           }
           break;
         case 'exit':
