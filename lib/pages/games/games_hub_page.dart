@@ -968,7 +968,7 @@ class _GamesHubPageState extends State<GamesHubPage> {
                     _gameCard('🎲', GameT.t('ludo'), () => _openDiceMode(DiceKind.ludo)),
                     _gameCard('🔤', GameT.fa ? 'کلمه‌گردی' : 'Word Trip', () => _push(const WordTripPage()), icon: const WordWheelIcon(size: 86)),
                     _gameCard('✍️', GameT.fa ? 'اسم و فامیل' : 'Name · Family', _openEsmMode),
-                    _gameCard('🎭', GameT.fa ? 'ادابازی' : 'Pantomime', () => _push(const PantomimePage())),
+                    _gameCard('🎭', GameT.fa ? 'ادابازی' : 'Pantomime', () => _push(const PantomimePage()), icon: const SizedBox(height: 84, child: FittedBox(child: Text('🎭')))),
                     _gameCard('🐍', GameT.t('snakes'), () => _openDiceMode(DiceKind.snakes)),
                     _gameCard('🔷', GameT.fa ? 'نقطه‌بازی' : 'Dots & Boxes', _openDotsMode),
                     _gameCard('🍓🍊', GameT.t('fruit'), () => _push(const FruitPage())),
