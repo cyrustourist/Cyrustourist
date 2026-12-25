@@ -79,6 +79,8 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}button:active{transform:s
   <button class="go" id="start">شروع مسابقه</button>
   <button class="go s" id="tourBtn">🗺 تور پنالتی ایران</button>
   <button class="go s" id="tgt">🎯 مسابقه‌ی هدف‌ها (۶۰ ثانیه)</button>
+  <button class="go s" id="cupBtn">🏆 جام سایروس</button>
+  <button class="go s" id="dsBtn">👕 طراحی لباس من</button>
   <button class="go s" id="shopBtn">🛒 فروشگاه</button>
   <button class="go s" id="near">📶 بازی با گوشی اطراف (بدون اینترنت)</button>
   <button class="go s" id="snd">🔊 صدا روشن</button>
@@ -92,6 +94,12 @@ button{font:inherit;color:#fff;border:0;cursor:pointer}button:active{transform:s
 </div></div>
 <div class="scr" id="tour"><div class="card"><h1>🗺 تور ایران</h1><p id="tourP"></p><div id="stamps"></div><button class="go" id="tourClose">برگشت</button></div></div>
 <div class="scr" id="shop"><div class="card"><h1>🛒 فروشگاه</h1><p id="coins"></p><div class="seg" id="sTab"></div><div id="items"></div><p id="shopMsg"></p><button class="go" id="shopClose">برگشت</button></div></div>
+<div class="scr" id="cup"><div class="card" id="cupC"></div></div>
+<div class="scr" id="ds"><div class="card"><h1>👕 طراحی لباس</h1><canvas id="dsP" width="240" height="230" style="max-width:100%"></canvas>
+<p>رنگ لباس <input type="color" id="dc1"> رنگ طرح و شورت <input type="color" id="dc2"></p>
+<p>طرح <select id="dpat"></select></p><p>فونت شماره <select id="df"></select></p>
+<p>شماره <input type="number" id="dnum" min="1" max="99" style="width:70px"> نام <input id="dname" maxlength="12" style="width:110px"></p>
+<button class="go" id="dsOk">ذخیره</button><button class="go s" id="dsOff">لباس‌های قبلی</button></div></div>
 <div class="scr" id="pass"><div class="card"><h1 id="passT"></h1><p id="passP"></p><button class="go" id="passB">آماده‌ام</button></div></div>
 <div class="scr" id="end"><div class="card"><h1 id="endT"></h1><p id="endP"></p><button class="go" id="again">دوباره</button><button class="go s" id="toMenu">منو</button></div></div>
 
@@ -669,7 +677,11 @@ void main(){
     bool plate=vBn.z<-0.25&&abs(vB.x)<0.12&&vB.y>1.13&&vB.y<1.53;
     if(uPat>0.5&&uPat<1.5&&!plate&&abs(vB.x)<0.19&&fract(vB.x*13.0+0.16)<0.3) kc=mix(uKit,uTrim,0.8);
     if(uPat>1.5&&uPat<2.5&&!plate&&abs(vB.y-1.29-vB.x*0.9)<0.045) kc=uTrim;
-    if(uPat>2.5&&abs(vBn.x)>0.75&&abs(vB.x)<0.21) kc=uTrim;
+    if(uPat>3.5&&uPat<4.5&&!plate&&fract(vB.y*9.0)<0.45) kc=uTrim;
+    if(uPat>4.5&&uPat<5.5&&!plate&&mod(floor(vB.x*14.0)+floor(vB.y*14.0),2.0)<0.5) kc=uTrim;
+    if(uPat>5.5&&uPat<6.5&&!plate&&vB.x>0.0) kc=uTrim;
+    if(uPat>6.5&&!plate) kc=mix(uKit,uTrim,clamp((1.45-vB.y)*2.6,0.0,1.0));
+    if(uPat>2.5&&uPat<3.5&&abs(vBn.x)>0.75&&abs(vB.x)<0.21) kc=uTrim;
     if(uPat>0.5&&abs(vB.x)>0.305&&abs(vB.x)<0.34) kc=uTrim;
     if(uPat>0.5&&vB.y>1.5&&abs(vB.x)<0.1) kc=uTrim;
     if(uBand>0.5&&vB.x>0.25&&vB.x<0.29) kc=vec3(1.0,0.85,0.1);
@@ -743,12 +755,12 @@ void main(){
 glc.addEventListener('webglcontextlost',e=>{e.preventDefault();glOK=false});
 glc.addEventListener('webglcontextrestored',()=>initGL());
 function numTex(num,name,ink){
-  const key=num+'|'+name+'|'+ink;
+  const key=num+'|'+name+'|'+ink+'|'+DS.f;
   if(GLX.nums[key])return GLX.nums[key];
   const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
   x.fillStyle=ink;x.textAlign='center';x.direction='rtl';
   x.font='900 44px Tahoma,sans-serif';x.fillText(name,128,52,240);
-  x.font='900 170px Tahoma,sans-serif';x.fillText(num,128,222);
+  drawNum(x,num,128,222,170,ink);
   const t=GLX.mkTex();GLX.setTex(t,c);return GLX.nums[key]=t;
 }
 /* کالاها: قیمت ۰ یعنی رایگان */
@@ -814,6 +826,9 @@ function portrait(av,kitC){
   C=old.C;FL=old.FL;Object.assign(cam,{p:old.p,l:old.l,r:old.r,u:old.u,f:old.f});
   return PICS[key]=out.toDataURL();
 }
+var DS={on:0,c1:'#c1121f',c2:'#ffd166',pat:4,f:0,num:10,name:''},CUP=null,CUPM=null;
+try{Object.assign(DS,JSON.parse(localStorage.getItem('pk_ds')||'{}'));CUP=JSON.parse(localStorage.getItem('pk_cup')||'null')}catch(e){}
+function lum(h){return .3*parseInt(h.substr(1,2),16)+.59*parseInt(h.substr(3,2),16)+.11*parseInt(h.substr(5,2),16)}
 const KITS=[['#f6c21c','#1d3f91'],['#e53946','#ffffff'],['#2563eb','#ffffff'],['#10b981','#0b3b2e'],['#8b5cf6','#1b1035'],['#f4f4f5','#111827']];
 const shadeC=(h,k)=>'#'+[1,3,5].map(i=>clamp(Math.round(parseInt(h.substr(i,2),16)*k),0,255).toString(16).padStart(2,'0')).join('');
 /* استوانه‌ی مخروطی بین دو مفصل با سایه */
@@ -960,7 +975,7 @@ function goalItems(){
 let G=null,kit=0,mode='bot',lv=1,sound=true;
 let K=null;      // ضربه‌ی جاری: همه‌چیز تابعی از زمان T است، پس تکرار آهسته رایگان است
 let T=0,parts=[];
-const kitOf=i=>i===myTeam()&&item('kit').col?item('kit').col:KITS[i===myTeam()?kit:(kit===1?2:1)];
+const kitOf=i=>G&&G.cup?G.kits[i]:i===myTeam()&&DS.on?[DS.c1,DS.c2]:i===myTeam()&&item('kit').col?item('kit').col:KITS[i===myTeam()?kit:(kit===1?2:1)];
 function ballAt(T){
   if(!K||T<TK)return{p:[0,BR,0],spin:0};
   const s=K.shot;
@@ -1013,10 +1028,10 @@ function drawScene(T,dive,res){
   if(G&&K&&G.phase==='aim'){const p=P([aim.x,aim.y,GZ]);if(p){const s=Math.max(9,p.s*.24);C.strokeStyle='#fff';C.lineWidth=2;C.beginPath();C.arc(p.x,p.y,s,0,7);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){C.moveTo(p.x+dx*s*.5,p.y+dy*s*.5);C.lineTo(p.x+dx*s*1.5,p.y+dy*s*1.5)}C.stroke()}}
   const z=p=>toCam(p)[2];
   netAlpha=camKey==='keeper'&&!(K&&K.replay)&&cam.p[2]>GZ+2?'30':'70';
-  const ink=(shirt==='#f4f4f5'||shirt==='#f6c21c')?'#13224a':'#ffffff';
+  const ink=lum(shirt)>150?'#13224a':'#ffffff';
   const gk=c1==='#10b981'?'#ff7a1a':'#17c3a2';
   const items=goalItems();
-  items.push([z(sj[HIPS]),()=>drawBody(sj,{shirt,short,sock:shirt,boot:i===myTeam()?item('boot').col:'#ff4d2e',num:i?'۷':'۱۰',name:G?(G.mode==='target'?'شما':G.names[i]):'',ink,av:AV[i],pat:i+1,trim:short,band:true,shout:!!(res&&res.r==='goal'&&T>res.hit+.3)})]);
+  items.push([z(sj[HIPS]),()=>drawBody(sj,{shirt,short,sock:shirt,boot:i===myTeam()?item('boot').col:'#ff4d2e',num:mine(i)?fa(DS.num):i?'۷':'۱۰',name:mine(i)&&DS.name?DS.name:G?(G.mode==='target'?'شما':G.names[i]):'',ink,av:AV[i],pat:mine(i)?DS.pat:i+1,trim:short,band:true,shout:!!(res&&res.r==='goal'&&T>res.hit+.3)})]);
   if(!G||G.mode!=='target')items.push([z(kj[HIPS]),()=>drawBody(kj,{flip:kj.S[0]<0,name:'',shirt:gk,short:'#111827',sock:gk,boot:'#f4d21c',av:AV[1-i],pat:3,trim:'#0b1220',gloves:true,sleeve:true,num:'۱',ink:'#ffffff'})]);
   if(G){
     // داور کنار محوطه
@@ -1037,7 +1052,7 @@ function drawScene(T,dive,res){
   }
   if(res&&res.r==='goal'&&T>res.hit)mates(T-res.hit).forEach((m,n)=>{
     shadow(m[HIPS],.4);
-    items.push([z(m[HIPS]),()=>drawBody(m,{shirt,short,sock:shirt,boot:'#ffffff',num:n?'۹':'۸',name:'',ink,av:(AV[i]+n+1)%6,pat:i+1,trim:short,shout:true})]);
+    items.push([z(m[HIPS]),()=>drawBody(m,{shirt,short,sock:shirt,boot:'#ffffff',num:n?'۹':'۸',name:'',ink,av:(AV[i]+n+1)%6,pat:mine(i)?DS.pat:i+1,trim:short,shout:true})]);
   });
   items.push([z(b.p),()=>{
     if(K&&K.go&&T>TK&&!res||K&&res&&T<res.hit&&T>TK){
@@ -1202,7 +1217,7 @@ function loop(ts){
 /* ---------- جریان بازی ---------- */
 let uid=0,kicks=0;
 function newGame(){
-  G={id:++uid,mode,lv,names:mode==='bot'?['شما','ربات']:['بازیکن ۱','بازیکن ۲'],av:[myAv,(myAv+3)%6],score:[0,0],shots:[[],[]],streak:[0,0],turn:0,phase:''};
+  G={id:++uid,mode,lv,names:CUPM?CUPM.slice():mode==='bot'?['شما','ربات']:['بازیکن ۱','بازیکن ۲'],av:[myAv,(myAv+3)%6],score:[0,0],shots:[[],[]],streak:[0,0],turn:0,phase:''};
   document.querySelectorAll('.scr').forEach(e=>e.classList.remove('on'));
   $('#hud').style.display='flex';$('#cam').style.display=$('#gear').style.display='block';camKey='back';hud();nextKick();
 }
@@ -1470,6 +1485,7 @@ function endGame(){
   $('#endT').textContent=G.mode==='net'?(w===G.me?'🏆 بردید!':G.names[w]+' برد'):G.mode==='bot'?(w===0?'🏆 بردید!':'ربات برد'):'🏆 '+G.names[w]+' برد!';
   $('#endP').textContent='نتیجه: '+fa(a)+' - '+fa(b)+extra;
   if(G.city!=null)tourEnd(w===0);
+  if(G.cup)cupWin(w);
   $('#end').classList.add('on');roar(2.2,.4);
 }
 function toMenu(){
@@ -1630,6 +1646,7 @@ $('#shopBtn').onclick=()=>{confirmKey='';$('#shopMsg').textContent='';$('#shop')
 $('#shopClose').onclick=()=>$('#shop').classList.remove('on');
 $('#near').onclick=()=>{if(!eco({a:'nearby',w:'penalty'}))$('#near').textContent='📶 فقط داخل برنامه کار می‌کند'};
 $('#again').onclick=()=>{
+  if(G&&G.cup){toMenu();cupDraw();return}
   if(G&&G.mode==='target')newTarget();
   else if(G&&G.city!=null)newTour(G.score[0]>G.score[1]&&G.city<CITIES.length-1?G.city+1:G.city);
   else if(G&&G.mode==='net'){NET.againMe=G.gid;netSend({k:'again',gid:G.gid});$('#endP').textContent='منتظر '+G.names[1-G.me]+'…';netAgain()}
@@ -1651,6 +1668,48 @@ function fit(){
 addEventListener('resize',fit);
 if(!window.Eco)$('#exit').style.display='none';
 initGL();fit();setCam({p:[0,9,-12],l:[0,1,7]});requestAnimationFrame(loop);
+
+/* ---------- طراحی لباس و جام سایروس ---------- */
+const mine=i=>!!(DS.on&&G&&!G.cup&&i===myTeam());
+function drawNum(x,n,cx,cy,sz,ink){const f=+DS.f,alt=lum(ink)>150?'#13224a':'#ffffff';x.save();x.translate(cx,cy);
+  if(f===4)x.transform(1,0,-.25,1,0,0);x.font=(f===1?'700 ':'900 ')+sz+'px '+(f===1?'serif':'Tahoma,sans-serif');
+  if(f===2){x.lineWidth=sz*.09;x.strokeStyle=alt;x.strokeText(n,0,0)}
+  if(f===3){x.fillStyle='rgba(0,0,0,.55)';x.fillText(n,sz*.06,sz*.05)}
+  x.fillStyle=ink;x.fillText(n,0,0);x.restore()}
+function dsDraw(){const x=$('#dsP').getContext('2d'),p=+DS.pat,a=DS.c1,b=DS.c2,ink=lum(a)>150?'#13224a':'#ffffff';
+  x.clearRect(0,0,240,230);x.save();x.beginPath();'70,20 100,12 120,28 140,12 170,20 225,65 198,100 175,85 175,220 65,220 65,85 42,100 15,65'.split(' ').forEach((q,i)=>{const [u,v]=q.split(',');i?x.lineTo(u,v):x.moveTo(u,v)});x.closePath();x.clip();
+  x.fillStyle=a;x.fillRect(0,0,240,230);x.fillStyle=b;
+  if(p===1)for(let u=72;u<175;u+=26)x.fillRect(u,0,10,230);
+  if(p===2){x.lineWidth=24;x.strokeStyle=b;x.beginPath();x.moveTo(50,200);x.lineTo(190,40);x.stroke()}
+  if(p===3){x.fillRect(65,85,14,135);x.fillRect(161,85,14,135)}
+  if(p===4)for(let v=40;v<220;v+=34)x.fillRect(0,v,240,15);
+  if(p===5)for(let u=0;u<240;u+=22)for(let v=0;v<230;v+=22)if((u+v)/22%2)x.fillRect(u,v,22,22);
+  if(p===6)x.fillRect(120,0,120,230);
+  if(p===7){const g=x.createLinearGradient(0,60,0,220);g.addColorStop(0,a);g.addColorStop(1,b);x.fillStyle=g;x.fillRect(0,0,240,230)}
+  x.restore();x.textAlign='center';x.direction='rtl';x.font='900 22px Tahoma,sans-serif';x.fillStyle=ink;x.fillText(DS.name,120,75,100);drawNum(x,fa(DS.num),120,165,80,ink)}
+['راه‌راه','نوار مورب','کناره‌دار','حلقه‌ای','شطرنجی','دونیمه','طیفی'].forEach((n,i)=>$('#dpat').add(new Option(n,i+1)));
+['درشت','کلاسیک','دورخط','سایه‌دار','کج ورزشی'].forEach((n,i)=>$('#df').add(new Option(n,i)));
+const DF={c1:'dc1',c2:'dc2',pat:'dpat',f:'df',num:'dnum',name:'dname'};
+for(const k in DF)$('#'+DF[k]).oninput=e=>{const v=e.target.value;DS[k]=k==='num'?Math.min(99,Math.max(1,+v||1)):v;dsDraw()};
+const dsSave=on=>{DS.on=on;try{localStorage.setItem('pk_ds',JSON.stringify(DS))}catch(e){}$('#ds').classList.remove('on')};
+$('#dsBtn').onclick=()=>{for(const k in DF)$('#'+DF[k]).value=DS[k];dsDraw();$('#ds').classList.add('on')};
+$('#dsOk').onclick=()=>dsSave(1);$('#dsOff').onclick=()=>dsSave(0);
+const cupSave=()=>{try{localStorage.setItem('pk_cup',JSON.stringify(CUP))}catch(e){}};
+const esc2=t=>String(t).replace(/[&<>"]/g,'');
+function cupSetup(n){$('#cupC').innerHTML='<h1>🏆 جام سایروس</h1><p>حذفی، روی یک گوشی</p><div class="seg">'+[4,8].map(k=>`<button class="${k===n?'on':''}" onclick="cupSetup(${k})">${fa(k)} تیم</button>`).join('')+'</div>'+Array.from({length:n},(_,i)=>`<p><span style="color:${KITS[i%6][0]}">⬤</span> <input class="cn" placeholder="تیم ${fa(i+1)}"></p>`).join('')+'<button class="go" onclick="cupStart()">قرعه‌کشی و شروع</button><button class="go s" onclick="cupClose()">برگشت</button>'}
+function cupStart(){const t=[...document.querySelectorAll('.cn')].map((e,i)=>({n:esc2(e.value.trim())||'تیم '+fa(i+1),k:i%6}));t.sort(()=>Math.random()-.5);CUP={rounds:[t],m:0,w:[]};cupSave();cupDraw()}
+function cupClose(){$('#cup').classList.remove('on')}
+function cupDraw(){$('#cup').classList.add('on');if(!CUP)return cupSetup(4);
+  const r=CUP.rounds[CUP.rounds.length-1],champ=r.length===1;
+  const tables=CUP.rounds.filter(t=>t.length>1).map((t,ri)=>`<p><b>${t.length===2?'فینال':t.length===4?'نیمه‌نهایی':'یک‌چهارم نهایی'}</b><br>${Array.from({length:t.length/2},(_,i)=>t[2*i].n+' ⚔️ '+t[2*i+1].n).join('<br>')}</p>`).join('');
+  $('#cupC').innerHTML=(champ?`<h1 style="font-size:80px">🏆</h1><h1>🎉 ${r[0].n} قهرمان شد! 🎊</h1>`:`<h1>🏆 جام سایروس</h1><h1>${r[2*CUP.m].n} ⚔️ ${r[2*CUP.m+1].n}</h1>`)+tables+(champ?'':'<button class="go" onclick="cupPlay()">شروع این بازی</button>')+'<button class="go s" onclick="CUP=null;cupSave();cupSetup(4)">جام تازه</button><button class="go s" onclick="cupClose()">برگشت</button>'}
+function cupPlay(){audio();const r=CUP.rounds[CUP.rounds.length-1],a=r[2*CUP.m],b=r[2*CUP.m+1],old=mode;cupClose();
+  CUPM=[a.n,b.n];mode='two';newGame();mode=old;CUPM=null;
+  G.cup=true;G.kits=[KITS[a.k],KITS[b.k===a.k?(a.k+1)%6:b.k]];hud()}
+function cupWin(w){const r=CUP.rounds[CUP.rounds.length-1];CUP.w.push(r[2*CUP.m+w]);CUP.m++;
+  if(CUP.m>=r.length/2){CUP.rounds.push(CUP.w);CUP.w=[];CUP.m=0}cupSave();
+  $('#endT').textContent='🏆 '+G.names[w]+' برد!';$('#again').textContent='ادامه‌ی جام ▶'}
+$('#cupBtn').onclick=()=>cupDraw();
 </script>
 </body>
 </html>
