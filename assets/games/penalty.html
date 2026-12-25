@@ -190,8 +190,8 @@ const RUN=.95;
 const HOLD=()=>K&&K.res&&K.res.r==='goal'?4.3:3;
 function kneelRig(t,yaw){
   const w=Math.sin(t*9)*.12;
-  return rig({0:qmul(qa(1,yaw),qa(0,-.24)),[HEAD]:qa(0,-.22),[LHIP]:qmul(qa(2,.14),qa(0,.06)),[RHIP]:qmul(qa(2,-.14),qa(0,.06)),
-    [LK]:qa(0,2.05),[RK]:qa(0,2.05),[LS]:qa(2,.62+w),[RS]:qa(2,-.62-w),[LE]:qa(2,.45),[RE]:qa(2,-.45)});
+  return rig({0:qmul(qa(1,yaw),qa(0,-.14)),[HEAD]:qa(0,-.2),[LHIP]:qmul(qa(2,.27),qa(0,-.2)),[RHIP]:qmul(qa(2,-.27),qa(0,-.2)),
+    [LK]:qmul(qa(1,-.95),qa(0,2.0)),[RK]:qmul(qa(1,.95),qa(0,2.0)),[LS]:qa(2,.62+w),[RS]:qa(2,-.62-w),[LE]:qa(2,.45),[RE]:qa(2,-.45)});
 }
 function cheerRig(t,yaw){
   const w=Math.sin(t*10)*.2;
@@ -357,10 +357,14 @@ const FANS=COLS.map(col=>[0,1].map(up=>['#e8b994','#c98e66','#a56b45','#f1c9a5']
   x.fillStyle='#00000030';x.fillRect(12,17,6,15);
   x.fillStyle=skin;x.beginPath();x.arc(12,10,4.8,0,7);x.fill();
   x.fillStyle=['#1d130c','#4a2d18','#111','#8a5a2b'][v];x.beginPath();x.arc(12,8.6,4.9,Math.PI,0);x.fill();
+  if(v===2){ // شال دو رنگ؛ هنگام شادی بالای سر
+    const y=up?3:17;for(let k=0;k<6;k++){x.fillStyle=k%2?'#fff':col==='#e8f0ff'?'#d83a4a':col;x.fillRect(3+k*3,y,3,3.4)}
+  }
+  if(v===3){x.fillStyle=col;x.fillRect(7,4,10,3.4);x.fillRect(12,6,8,1.8)}
   if(v===1){x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.moveTo(7,17);x.lineTo(17,17);x.stroke()}
   return c;
 })));
-const TUFTS=[...Array(1400)].map(()=>[rnd(-14,14),rnd(-9,13),Math.random()]);
+const TUFTS=[...Array(2800)].map(()=>[rnd(-14,14),rnd(-9,13),Math.random()]);
 const at=(s,t,r,y)=>[lerp(s.a[0],s.b[0],t)+s.o[0]*r,y,lerp(s.a[1],s.b[1],t)+s.o[1]*r];
 let now=0,cheer=0;
 /* طبقه‌ی دوم، سقف و ردیف نورافکن */
@@ -442,9 +446,9 @@ function drawStadium(){
   for(const [x,z,v] of TUFTS){
     const c=toCam([x,0,z]);if(c[2]<1||c[2]>22)continue;
     const p=scr(c);if(p.x<0||p.x>W||p.y<0||p.y>H)continue;
-    C.fillStyle=v<.5?'#1f6b2a66':'#8fe07055';C.fillRect(p.x,p.y,Math.max(1,p.s*.014),Math.max(1,p.s*(.02+v*.02)));
+    C.fillStyle=v<.5?'#1f6b2a66':'#8fe07055';const tw_=Math.max(1,p.s*.012),th=Math.max(1,p.s*(.025+v*.03));C.beginPath();C.moveTo(p.x-tw_,p.y);C.lineTo(p.x+(v-.5)*th*.8,p.y-th);C.lineTo(p.x+tw_,p.y);C.fill();
   }
-  const L=(q)=>{for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i];line([a[0],.01,a[1]],[b[0],.01,b[1]],'#eef8ee',2)}};
+  const L=(q)=>{for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i];const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/l*.06,nz=(b[0]-a[0])/l*.06;line([a[0],.01,a[1]],[b[0],.01,b[1]],'#eef8ee',1);poly([[a[0]+nx,.01,a[1]+nz],[b[0]+nx,.01,b[1]+nz],[b[0]-nx,.01,b[1]-nz],[a[0]-nx,.01,a[1]-nz]],'#eef8eee0')}};
   L([[-20,GZ],[20,GZ]]);L([[-9.16,GZ],[-9.16,GZ-5.5],[9.16,GZ],[9.16,GZ-5.5]].slice(0,2));L([[-9.16,GZ-5.5],[9.16,GZ-5.5],[9.16,GZ]]);
   L([[-20,GZ],[-20,GZ-16.5],[20,GZ-16.5],[20,GZ]]);
   const arc=[];for(let i=0;i<=16;i++){const a=Math.PI*(1.205+i/16*.59);arc.push([9.15*Math.cos(a),9.15*Math.sin(a)])}L(arc);
@@ -458,8 +462,16 @@ function drawStadium(){
       const c=toCam([f[0],f[1]+jump,f[2]]);if(c[2]<1)continue;
       const k=FL/c[2],x=W/2+c[0]*k,y=H*.5-c[1]*k;
       if(x<-8||x>W+8||y<-12||y>H+8)continue;
-      const sp=FANS[f[3]][cheer>0?1:0][(f[3]+row.length+(f[0]*7|0)&3)];
-      C.drawImage(sp,x-k*.32,y-k*.42,k*.64,k*.86);
+      // موج مکزیکی هر چند ثانیه یک بار
+      const phase=(now*11)%75-f[4],wave=phase>0&&phase<2.2?Math.sin(phase/2.2*Math.PI):0;
+      const h=(f[0]*13.7+f[2]*7.3)&7,size=.9+h*.03;
+      const sp=FANS[f[3]][cheer>0||wave>.35?1:0][(f[3]+row.length+(f[0]*7|0)&3)];
+      C.drawImage(sp,x-k*.32*size,y-k*(.42*size+wave*.55),k*.64*size,k*.86*size);
+      if(h===3&&(f[4]*10|0)%5===0){ // پرچم دستی
+        const sw=Math.sin(now*6+f[4]*9)*k*.14,px=x+k*.2,py=y-k*(.55+wave*.5);
+        C.fillStyle='#dfe6f5';C.fillRect(px,py-k*.38,Math.max(1,k*.04),k*.6);
+        C.fillStyle=COLS[(f[3]+2)%8];C.beginPath();C.moveTo(px,py-k*.38);C.lineTo(px+k*.5,py-k*.33+sw);C.lineTo(px+k*.48,py-k*.06+sw);C.lineTo(px,py-k*.1);C.fill();
+      }
     }
     for(const r of [5,11])line(at(s,0,r*.75,1.25+r*.55),at(s,1,r*.75,1.25+r*.55),'#9fb4dd66',2);
     line(at(s,0,R,top+.2),at(s,1,R,top+.2),'#dce8ff',3);
@@ -548,7 +560,8 @@ void main(){
     gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`
 precision mediump float;
 uniform sampler2D uTex,uNum;uniform int uPart;uniform float uAvg,uKnee,uWrist,uGlove,uFlip;
-uniform vec3 uKit,uShort,uSock,uBoot,uSkin,uHairT;
+uniform vec3 uKit,uShort,uSock,uBoot,uSkin,uHairT,uTrim;
+uniform float uPat,uBand,uShout;
 varying vec2 vU;varying vec3 vN,vB,vBn;
 void main(){
   vec4 t=texture2D(uTex,vU);
@@ -556,18 +569,37 @@ void main(){
   float f=clamp(0.45+0.55*l/uAvg,0.5,1.3);
   vec3 c=t.rgb;
   if(uPart==1){
-    c=uKit*f;
+    vec3 kc=uKit;
+    bool plate=vBn.z<-0.25&&abs(vB.x)<0.12&&vB.y>1.13&&vB.y<1.53;
+    if(uPat>0.5&&uPat<1.5&&!plate&&abs(vB.x)<0.19&&fract(vB.x*13.0+0.16)<0.3) kc=mix(uKit,uTrim,0.8);
+    if(uPat>1.5&&uPat<2.5&&!plate&&abs(vB.y-1.29-vB.x*0.9)<0.045) kc=uTrim;
+    if(uPat>2.5&&abs(vBn.x)>0.75&&abs(vB.x)<0.21) kc=uTrim;
+    if(uPat>0.5&&abs(vB.x)>0.305&&abs(vB.x)<0.34) kc=uTrim;
+    if(uPat>0.5&&vB.y>1.5&&abs(vB.x)<0.1) kc=uTrim;
+    if(uBand>0.5&&vB.x>0.25&&vB.x<0.29) kc=vec3(1.0,0.85,0.1);
+    float bd=length(vec2(vB.x-0.075,vB.y-1.4));
+    if(uPat>0.5&&vBn.z>0.4&&bd<0.032) kc=bd>0.022?vec3(1.0,0.82,0.25):uTrim;
+    c=kc*f;
     bool back=vBn.z<-0.25,front=vBn.z>0.45&&uGlove>0.5;
     if((back||front)&&abs(vB.x)<0.17&&vB.y>1.13&&vB.y<1.53){
       float u=0.5+vB.x/0.34*(back?-1.0:1.0)*uFlip;
       vec4 m=texture2D(uNum,vec2(u,(vB.y-1.13)/0.40));
       c=mix(c,m.rgb*(0.7+0.3*f),m.a);
     }
-  }else if(uPart==2){ c=(vB.y>uKnee?uShort:uSock)*f; if(abs(vB.y-uKnee-0.03)<0.012) c=uKit; }
+  }else if(uPart==2){ c=(vB.y>uKnee?uShort:uSock)*f; if(abs(vB.y-uKnee-0.03)<0.012) c=uKit; if(vB.y>uKnee+0.04&&abs(vBn.x)>0.88) c=uKit*f; if(vB.y<uKnee&&abs(vB.y-uKnee+0.1)<0.016) c=uTrim*f; }
   else if(uPart==3){ c=uBoot*f; }
   else if(uPart==4){ if(l<0.02&&t.a<0.5) discard; c=t.rgb*0.9*uHairT; }
   else if(uPart==0){
     c*=uSkin;
+    if(uPart==0){
+      vec3 hair=vec3(0.2,0.145,0.1)*uHairT;
+      // پوست سر زیر مو
+      if(vB.y>1.748||(vB.z<0.03&&vB.y>1.722)||(vB.z<-0.035&&vB.y>1.665)) c=hair;
+      float ax=abs(vB.x);
+      if(vB.z>0.075&&ax>0.011&&ax<0.053&&abs(vB.y-1.727+ax*0.06)<0.0055) c=mix(c,hair*0.8,0.75);
+      vec2 m=vec2(vB.x/0.022,(vB.y-1.621)/0.013);
+      if(uShout>0.5&&vB.z>0.085&&dot(m,m)<1.0) c=vec3(0.22,0.06,0.05);
+    }
     if(uGlove>0.5&&abs(vB.x)>uWrist) c=abs(vB.x)<uWrist+0.035?vec3(1.0,0.45,0.1):vec3(0.95);
   }
   vec3 n=normalize(vN);
@@ -603,7 +635,7 @@ void main(){
     }
     const loc={P:A('aP'),N:A('aN'),U:A('aU'),I:A('aI'),W:A('aW')};for(const k in loc)gl.enableVertexAttribArray(loc[k]);
     /* aP با مقیاس ۱۰۰۰۰ و aU با ۳۰۰۰۰ ذخیره شده؛ در شیدر نرمال می‌شوند */
-    const u={};['uQ','uT','uB','uS','uCp','uCr','uCu','uCf','uK','uTex','uNum','uPart','uAvg','uKnee','uWrist','uGlove','uFlip','uKit','uShort','uSock','uBoot','uSkin','uHairT'].forEach(n=>u[n]=U(n));
+    const u={};['uQ','uT','uB','uS','uCp','uCr','uCu','uCf','uK','uTex','uNum','uPart','uAvg','uKnee','uWrist','uGlove','uFlip','uKit','uShort','uSock','uBoot','uSkin','uHairT','uTrim','uPat','uBand','uShout'].forEach(n=>u[n]=U(n));
     gl.uniform1i(u.uTex,0);gl.uniform1i(u.uNum,1);
     gl.uniform3fv(u.uB,new Float32Array(ASSETS.bind.flat()));
     gl.uniform1f(u.uKnee,(ASSETS.bind[15][1]+ASSETS.bind[19][1])/2);
@@ -640,7 +672,7 @@ function drawModel(j,o){
   gl.uniform2f(u.uK,2*FL/W,2*FL/H);
   gl.uniform1f(u.uGlove,o.gloves?1:0);gl.uniform1f(u.uFlip,o.flip?-1:1);
   gl.uniform3fv(u.uKit,rgb(o.shirt));gl.uniform3fv(u.uShort,rgb(o.short));gl.uniform3fv(u.uSock,rgb(o.sock));gl.uniform3fv(u.uBoot,rgb(o.boot));
-  const look=LOOKS[o.av||0];gl.uniform3fv(u.uSkin,look.skin);gl.uniform3fv(u.uHairT,look.hair);
+  const look=LOOKS[o.av||0];gl.uniform3fv(u.uTrim,rgb(o.trim||o.short));gl.uniform1f(u.uPat,o.pat||0);gl.uniform1f(u.uBand,o.band?1:0);gl.uniform1f(u.uShout,o.shout?1:0);gl.uniform3fv(u.uSkin,look.skin);gl.uniform3fv(u.uHairT,look.hair);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,numTex(o.num,o.name||'',o.ink));gl.activeTexture(gl.TEXTURE0);
   for(const m of meshes){
     const tx=texs[m.name==='Eyes'?'Body':m.name];
@@ -663,7 +695,7 @@ function portrait(av,kitC){
   full.width=W;full.height=H;C=full.getContext('2d');
   const j=tw(standRig(0,.18),1,1,[0,0,0]),h=add(j[HEAD],[0,.05,0]);
   setCam({p:add(h,[0,.02,2]),l:h});FL=S*2/.43;
-  drawModel(j,{shirt:kitC[0],short:kitC[1],sock:kitC[0],boot:'#222222',num:'',ink:'#ffffff',av});
+  drawModel(j,{shirt:kitC[0],short:kitC[1],sock:kitC[0],boot:'#222222',num:'',ink:'#ffffff',av,pat:1,trim:kitC[1]});
   const out=document.createElement('canvas');out.width=out.height=S;const x=out.getContext('2d');
   const gr=x.createLinearGradient(0,0,0,S);gr.addColorStop(0,'#dbe9ff');gr.addColorStop(1,'#5b7fc4');x.fillStyle=gr;x.fillRect(0,0,S,S);
   // پشتِ درزهای مو هم‌رنگ مو پر شود
@@ -798,14 +830,14 @@ function netLines(fn,nu,nv){
   const seg=(a,b)=>{const p=P(a),q=P(b);if(p&&q){C.moveTo(p.x,p.y);C.lineTo(q.x,q.y)}};
   for(let i=0;i<=nu;i++)for(let j=0;j<nv;j++)seg(fn(i/nu,j/nv),fn(i/nu,(j+1)/nv));
   for(let j=0;j<=nv;j++)for(let i=0;i<nu;i++)seg(fn(i/nu,j/nv),fn((i+1)/nu,j/nv));
-  C.strokeStyle='#ffffff'+netAlpha;C.lineWidth=1;C.stroke();
+  const thin=netAlpha==='30';if(!thin){C.strokeStyle='#0a163055';C.lineWidth=2.6;C.stroke()}C.strokeStyle='#ffffff'+(thin?netAlpha:'a8');C.lineWidth=thin?1:1.1;C.stroke();
 }
 const BZ=GZ+1.7;
 let netAlpha='70';
-const warp=p=>{if(!bulge)return p;const r=Math.hypot(p[0]-bulge.x,p[1]-bulge.y);return[p[0],p[1],p[2]+bulge.a*Math.exp(-r*r*1.4)]};
+const warp=p=>{if(!bulge)return p;const r=Math.hypot(p[0]-bulge.x,p[1]-bulge.y);return[p[0],p[1],p[2]+bulge.a*Math.exp(-r*r*.9)]};
 function goalItems(){
   const it=[],z=p=>toCam(p)[2];
-  it.push([z([0,1.2,BZ]),()=>netLines((u,v)=>warp([-GW+u*2*GW,v*GH,BZ]),24,9)]);
+  it.push([z([0,1.2,BZ]),()=>netLines((u,v)=>warp([-GW+u*2*GW,v*GH,BZ]),34,12)]);
   for(const x of [-GW,GW])it.push([z([x,1.2,GZ+.85]),()=>netLines((u,v)=>[x,v*GH,GZ+u*1.7],6,9)]);
   it.push([z([0,GH,GZ+.85]),()=>netLines((u,v)=>[-GW+u*2*GW,GH,GZ+v*1.7],24,6)]);
   const post=(a,b)=>{for(let i=0;i<6;i++){const p=mixv(a,b,i/6),q=mixv(a,b,(i+1)/6);it.push([z(mixv(p,q,.5)),()=>{const a=netAlpha==='30';C.globalAlpha=a?.3:1;if(a)line(p,q,'#fff',4);else limb(p,q,.065,.065,'#f4f6fb');C.globalAlpha=1}])}};
@@ -858,6 +890,13 @@ function drawScene(T,dive,res){
     const nx=-dz*.13,nz=dx*.13;
     poly([[q[0]+nx,.012,q[2]+nz],[q[0]+dx*1.05,.012,q[2]+dz*1.05],[q[0]-nx,.012,q[2]-nz]],'#00000018');
   }
+  if(res&&res.r==='goal'&&T>res.hit){ // رد زانو روی چمن
+    const q=celebPath(T-res.hit);
+    if(q.u>.62){
+      const from=celebPath(.35+1.75*.62),dx=q.x-from.x,dz=q.z-from.z,l=Math.hypot(dx,dz)||1,nx=-dz/l,nz=dx/l;
+      for(const s of [-.17,.17])poly([[from.x+nx*(s-.035),.014,from.z+nz*(s-.035)],[q.x+nx*(s-.07),.014,q.z+nz*(s-.07)],[q.x+nx*(s+.07),.014,q.z+nz*(s+.07)],[from.x+nx*(s+.035),.014,from.z+nz*(s+.035)]],'#14401c88');
+    }
+  }
   shadow(sj[HIPS],.42);shadow(kj[HIPS],.5);shadow(b.p,BR*Math.max(.4,1-b.p[1]/5));
   if(K&&K.target&&!res){const p=P([K.target.x,K.target.y,GZ]);if(p){C.strokeStyle='#ffd54a';C.lineWidth=3;for(const r of [.42+Math.sin(now*6)*.05,.18]){C.beginPath();C.arc(p.x,p.y,r*p.s,0,7);C.stroke()}}}
   if(G&&K&&G.phase==='aim'){const p=P([aim.x,aim.y,GZ]);if(p){const s=Math.max(9,p.s*.24);C.strokeStyle='#fff';C.lineWidth=2;C.beginPath();C.arc(p.x,p.y,s,0,7);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){C.moveTo(p.x+dx*s*.5,p.y+dy*s*.5);C.lineTo(p.x+dx*s*1.5,p.y+dy*s*1.5)}C.stroke()}}
@@ -866,8 +905,8 @@ function drawScene(T,dive,res){
   const ink=(shirt==='#f4f4f5'||shirt==='#f6c21c')?'#13224a':'#ffffff';
   const gk=c1==='#10b981'?'#ff7a1a':'#17c3a2';
   const items=goalItems();
-  items.push([z(sj[HIPS]),()=>drawBody(sj,{shirt,short,sock:shirt,boot:'#ff4d2e',num:i?'۷':'۱۰',name:G?G.names[i]:'',ink,av:AV[i]})]);
-  items.push([z(kj[HIPS]),()=>drawBody(kj,{flip:kj.S[0]<0,name:'',shirt:gk,short:'#111827',sock:gk,boot:'#f4d21c',av:AV[1-i],gloves:true,sleeve:true,num:'۱',ink:'#ffffff'})]);
+  items.push([z(sj[HIPS]),()=>drawBody(sj,{shirt,short,sock:shirt,boot:'#ff4d2e',num:i?'۷':'۱۰',name:G?G.names[i]:'',ink,av:AV[i],pat:i+1,trim:short,band:true,shout:!!(res&&res.r==='goal'&&T>res.hit+.3)})]);
+  items.push([z(kj[HIPS]),()=>drawBody(kj,{flip:kj.S[0]<0,name:'',shirt:gk,short:'#111827',sock:gk,boot:'#f4d21c',av:AV[1-i],pat:3,trim:'#0b1220',gloves:true,sleeve:true,num:'۱',ink:'#ffffff'})]);
   if(G){
     // داور کنار محوطه
     const R=[-2.95,8],yaw=Math.atan2(-R[0],-R[1]),blow=K&&K.go&&!res&&T<-RUN-FEINT[feintOf()]+.55,point=res&&res.r==='goal'&&T>res.hit+.3;
@@ -887,7 +926,7 @@ function drawScene(T,dive,res){
   }
   if(res&&res.r==='goal'&&T>res.hit)mates(T-res.hit).forEach((m,n)=>{
     shadow(m[HIPS],.4);
-    items.push([z(m[HIPS]),()=>drawBody(m,{shirt,short,sock:shirt,boot:'#ffffff',num:n?'۹':'۸',name:'',ink,av:(AV[i]+n+1)%6})]);
+    items.push([z(m[HIPS]),()=>drawBody(m,{shirt,short,sock:shirt,boot:'#ffffff',num:n?'۹':'۸',name:'',ink,av:(AV[i]+n+1)%6,pat:i+1,trim:short,shout:true})]);
   });
   items.push([z(b.p),()=>{
     if(K&&K.go&&T>TK&&!res||K&&res&&T<res.hit&&T>TK){
@@ -1006,7 +1045,7 @@ function loop(ts){
       else if(K.res&&T>=K.res.hit+HOLD())afterKick();
     }
   }
-  if(bulge&&K&&K.res){const t=T-K.res.hit;bulge.a=t<0?0:.75*Math.exp(-t*3)*Math.cos(t*13)}
+  if(bulge&&K&&K.res){const t=T-K.res.hit;bulge.a=t<0?0:1.05*Math.exp(-t*2.4)*Math.cos(t*12)}
   for(const p of parts){p.p=add(p.p,mul(p.v,dt));p.v[1]=p.g?p.v[1]-7*dt:Math.max(-1.2,p.v[1]-4*dt);p.a+=6*dt}
   parts=parts.filter(p=>p.p[1]>0);
   let c,fast=dt;
