@@ -180,7 +180,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
 
   /// صفحه روشن می‌ماند تا گوشی مهمان در نوبت حریف قفل نشود و از بازی دونفره بیرون نیفتد.
   void _keepAwake(bool on) {
-    if (!_isPool && !widget.asset.endsWith('/darts.html') && !widget.asset.endsWith('/penalty.html')) return;
+    if (!_isPool && !widget.asset.endsWith('/darts.html') && !widget.asset.endsWith('/penalty.html') && !widget.asset.endsWith('/shooter.html')) return;
     try {
       _screenCh.invokeMethod<dynamic>('screen', <String, dynamic>{'on': on});
     } catch (_) {}
@@ -752,7 +752,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
           }
           break;
         case 'nearby':
-          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => GgLobbyPage(moto: what == 'moto', game: what == 'penalty' ? 'penalty' : what == 'traffic' || what == 'moto' ? 'traffic' : (what == 'racing' ? 'racing' : (what == 'shooting' ? 'shooting' : (what == 'archery' ? 'archery' : (what == 'darts' ? 'darts' : 'billiards')))))));
+          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => GgLobbyPage(moto: what == 'moto', game: what == 'shooter' ? 'shooter' : what == 'penalty' ? 'penalty' : what == 'traffic' || what == 'moto' ? 'traffic' : (what == 'racing' ? 'racing' : (what == 'shooting' ? 'shooting' : (what == 'archery' ? 'archery' : (what == 'darts' ? 'darts' : 'billiards')))))));
           break;
       }
     } catch (_) {}
