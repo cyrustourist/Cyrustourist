@@ -165,6 +165,12 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
     if (state == AppLifecycleState.resumed) {
       _keepAwake(true);
       widget.net?.kick();
+      if (widget.asset.endsWith('/penalty.html')) {
+        _c.runJavaScript("try{if(AC&&sound)AC.resume()}catch(e){}");
+      }
+    } else if (widget.asset.endsWith('/penalty.html')) {
+      // رفتن به پس‌زمینه: صدای ورزشگاه متوقف می‌شود
+      _c.runJavaScript('try{AC&&AC.suspend()}catch(e){}');
     } else if (widget.asset.endsWith('/traffic.html')) {
       // رفتن به پس‌زمینه: مسابقه خودکار متوقف می‌شود
       _c.runJavaScript('window.__bg&&window.__bg()');
@@ -223,6 +229,7 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
         _netStarted = false;
         _c.loadFlutterAsset(widget.asset);
       }, onPageFinished: (_) {
+        if (!mounted) return; // صفحهٔ خالیِ هنگام خروج
         // باید پیش از شروع بازی نزدیک اجرا شود
         final js = widget.startJs;
         if (js != null) _c.runJavaScript(js);
@@ -267,6 +274,8 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
     widget.online?.close();
     TvCastServer.instance.stop();
     _presStop();
+    // وب‌ویو پس از بسته‌شدن صفحه زنده می‌ماند؛ با بارگذاری صفحهٔ خالی همهٔ صداها قطع می‌شود
+    _c.loadRequest(Uri.parse('about:blank'));
     super.dispose();
   }
 
