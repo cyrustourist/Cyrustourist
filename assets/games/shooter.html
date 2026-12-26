@@ -504,7 +504,7 @@ const stick={id:null,x:0,y:0},look={id:null},keys={};let firing=false;
 function update(dt){T+=dt;left-=dt;if(left<=0&&!guest()){end();return}if(NET){netTick(dt);checkEnd()}
  if(me.hp<=0){me.dead+=dt;if(me.dead>3.5){const k=me.nades;spawn(me,0);me.sweep=me.spot=null;me.struck=0;me.slide=0;me.scout=0;me.guard=2;me.jy=me.vy=me.toss=0;me.ch=1.62;leaveCover();stance(0);me.zoom=0;me.nades=Math.max(k,2);me.ammo=me.ammo.map((_,i)=>stat(WEAPONS[i][0])[2]);me.rel=0}}
  else{let f=-stick.y+(keys.w?1:0)-(keys.s?1:0),r=stick.x+(keys.d?1:0)-(keys.a?1:0);
-  if(me.scout>0){const s=Math.sin(me.yaw),c=Math.cos(me.yaw);me.sx=clamp(me.sx+(s*f-c*r)*14*dt,-35,35);me.sz=clamp(me.sz+(c*f+s*r)*14*dt,-35,35);f=r=0;me.scout-=dt;me.moving=false;
+  if(me.scout>0){const s=Math.sin(me.yaw),c=Math.cos(me.yaw);{const X=me.x+me.sx+(s*f-c*r)*14*dt,Z=me.z+me.sz+(c*f+s*r)*14*dt;me.sx=clamp(X,-44,44)-me.x;me.sz=clamp(Z,-44,44)-me.z;if((Math.abs(X)>44||Math.abs(Z)>44)&&!(T-(me.edge||-9)<3)){me.edge=T;note('⚠ لبهٔ نقشه')}}f=r=0;me.scout-=dt;me.moving=false;
    const E=scoutCam(),d=dirOf(me.yaw,-.85);for(const b of bots)if(b.team&&b.hp>0&&!b.tag){const v=[b.x-E[0],b.y+1-E[1],b.z-E[2]],l=Math.hypot(...v)||1;if((v[0]*d[0]+v[1]*d[1]+v[2]*d[2])/l>.86){b.tag=1;click(0,3000)}}}if(me.sweep){if(Math.hypot(stick.x,stick.y)>.2||keys.w||keys.s){me.sweep=null;note('کنترل دست شماست')}else if(me.scout<=0)f=sweepDrive(dt)}
   const l=Math.hypot(f,r);me.moving=l>.15;
   me.run=me.moving&&me.knee==0&&!me.zoom&&!firing&&me.rel<=0&&f>.85;$('joy').classList.toggle('run',me.run);
@@ -1026,6 +1026,26 @@ const draw3=extraDraw;extraDraw=function(V,sun){draw3(V,sun);for(const b of barr
 const hud3=hud;hud=function(){hud3();$('stars').textContent=free()&&stars?'★'.repeat(stars)+'☆'.repeat(5-stars):'';$('molo').innerHTML='🔥<br>مولوتف '+fa(molos);$('gps').innerHTML='📡<br>GPS '+(gcd>0&&gpsN?fa(Math.ceil(gcd)):fa(gpsN));$('mtype').innerHTML='نوع موشک<br>'+TYPES[mtype]};
 // جعبهٔ مهمات، مولوتف هم می‌دهد
 const note1=note;note=function(t){if(t.startsWith('📦 مهمات پر شد'))molos++;note1(t)};}
+
+// drone view: radar around the drone, red enemies with a pulsing ring, tap the radar to turn to the nearest one
+{const flying=()=>run&&!cine&&me.uav&&me.scout>0;
+const nearest=()=>{const x=me.x+me.sx,z=me.z+me.sz;let t=null,d=1e9;for(const q of enemies()){const k=Math.hypot(q.x-x,q.z-z);if(k<d){d=k;t=q}}return{t,d,x,z}};
+const hud9=hud;hud=function(){hud9();const on=flying();$('radar').style.pointerEvents=on?'auto':'none';if(!on){me.auto=null;return}
+ const{t,d,x,z}=nearest(),s=Math.sin(me.yaw),c=Math.cos(me.yaw),w=T*3%TAU;rad.clearRect(0,0,110,110);
+ rad.strokeStyle='#7ed95766';rad.lineWidth=1;for(const k of[18,34,50]){rad.beginPath();rad.arc(55,55,k,0,TAU);rad.stroke()}
+ for(let i=0;i<10;i++){rad.fillStyle='rgba(126,217,87,'+(.22-i*.022)+')';rad.beginPath();rad.moveTo(55,55);rad.arc(55,55,50,w-i*.09-.09,w-i*.09);rad.fill()}
+ for(const q of enemies()){const dx=q.x-x,dz=q.z-z,f=dx*s+dz*c,r=-dx*c+dz*s,L=Math.hypot(dx,dz)||1,k=Math.min(L*.8,48)/L,px=55+r*k,py=55-f*k,p=(T*1.6)%1;
+  rad.fillStyle=rad.strokeStyle='#ff3b2f';rad.shadowColor='#ff3b2f';rad.shadowBlur=6+6*Math.sin(T*8);
+  if(L>60){const g=Math.atan2(py-55,px-55);rad.save();rad.translate(px,py);rad.rotate(g);rad.beginPath();rad.moveTo(6,0);rad.lineTo(-4,-5);rad.lineTo(-4,5);rad.fill();rad.restore()}
+  else{rad.beginPath();rad.arc(px,py,q===t?5:3.5,0,TAU);rad.fill();rad.lineWidth=1.5;rad.globalAlpha=1-p;rad.beginPath();rad.arc(px,py,4+p*9,0,TAU);rad.stroke();rad.globalAlpha=1}rad.shadowBlur=0}
+ rad.fillStyle='#fff';rad.beginPath();rad.moveTo(55,49);rad.lineTo(59,60);rad.lineTo(51,60);rad.fill();
+ if(t){rad.font='bold 13px Tahoma';rad.textAlign='center';rad.fillText(fa(Math.round(d))+' م',55,96)}};
+$('radar').addEventListener('pointerdown',e=>{if(!flying()||document.body.classList.contains('edit'))return;e.preventDefault();e.stopPropagation();const{t,x,z}=nearest();if(!t)return;me.auto=Math.atan2(t.x-x,t.z-z);click(0,3000)});
+const up9=update;update=function(dt){up9(dt);if(me.auto==null)return;if(!flying()||stick.x||stick.y){me.auto=null;return}
+ const e=Math.atan2(Math.sin(me.auto-me.yaw),Math.cos(me.auto-me.yaw));me.yaw+=e*Math.min(1,dt*6);if(Math.abs(e)<.01)me.auto=null};
+let RED=null,RR=null;const draw9=extraDraw;extraDraw=function(V,sun){draw9(V,sun);if(!flying())return;
+ if(!RED){RED=mesh_(m=>soldier(m,0,0,0,[4,.12,.08],'stand',0,0));RR=mesh_(m=>{for(let i=0;i<32;i++){const a=i/32*TAU,b=(i+1)/32*TAU,p=(g,r)=>[Math.cos(g)*r,0,Math.sin(g)*r];quad(m,p(a,.82),p(b,.82),p(b,1),p(a,1),[1,.12,.08])}})}
+ gl.uniform1f(U('em'),1);const p=(T*1.4)%1;for(const q of enemies()){put(V,RED,q.x,q.y,q.z,q.yaw,0,sun,1.06);put(V,RR,q.x,q.y+.15,q.z,0,0,sun,1.3+.2*Math.sin(T*7));put(V,RR,q.x,q.y+.12,q.z,0,0,sun,1.4+p*2)}gl.uniform1f(U('em'),0)};}
 </script>
 <style>
 /* چیدمان بدون تداخل دکمه‌ها */
