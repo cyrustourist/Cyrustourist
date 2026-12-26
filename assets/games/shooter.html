@@ -418,7 +418,7 @@ function start(){clearTimeout(endT);seed=7+cfg.map;cols=[];buildWorld(cfg.map);i
  bots=[];if(cfg.team){for(let i=0;i<2;i++)bots.push(spawn({},0))}for(let i=0;i<(cfg.team?3:4);i++)bots.push(spawn({},1));
  if(cfg.team)bots.filter(b=>!b.team).forEach((b,i)=>{b.x=i?2.2:-2.2;b.z=-2;b.y=gy(b.x,b.z)});
  nades=[];fx=[];parts=[];shells=[];traces=[];score=[0,0];left=240;alarm=0;run=true;over=false;cine=null;strikes=[];beams=[];look.id=null;drop();firing=false;$('menu').style.display='none';document.body.classList.add('play');leaveCover();stance(0);weapon(0);marks.forEach(e=>e.style.display='none');$('sil').classList.remove('on');if(NET)netBegin();if(!cfg.direct)note('🤫 دشمن بی‌خبر است')}
-function end(){clearTimeout(endT);if(NET&&!guest()&&run&&NET.live)netSend({k:'end',m:NET.match,sc:score});if(NET&&NET.keep!==undefined){cfg.direct=NET.keep;NET.keep=undefined}run=false;over=true;cine=null;strikes=[];firing=false;$('menu').style.display='flex';document.body.classList.remove('play','scoped');
+function end(){clearTimeout(endT);if(NET&&!guest()&&run&&NET.live){const e={k:'end',m:NET.match,sc:score.slice()};[0,500,1500,3000].forEach(d=>setTimeout(()=>netSend(e),d))}if(NET&&NET.keep!==undefined){cfg.direct=NET.keep;NET.keep=undefined}run=false;over=true;cine=null;strikes=[];firing=false;$('menu').style.display='flex';document.body.classList.remove('play','scoped');
  const a=score[0],b=score[1];$('res').textContent=(a>b?'🏆 بردید':a<b?'باختید':'مساوی')+' — شما '+a.toLocaleString('fa')+' ، حریف '+b.toLocaleString('fa');$('go').textContent='بازی دوباره';if(NET)netMenu()}
 
 function hurt(v,dmg,by){if(v.hp<=0||(v===me&&(me.guard>0||me.uav||cine)))return;
@@ -674,13 +674,13 @@ function netBegin(){setTimeout(()=>note(coop()?'🤝 هم‌تیمی مقابل 
  if(coop()&&guest())bots.forEach(b=>{if(!b.remote)b.mirror=true});
  bots.forEach(b=>{if(!b.remote){b.life=0;b.tx=b.x;b.tz=b.z;b.ty=b.y}})}
 const f2=v=>+v.toFixed(2);
-function netState(){const o={k:'s',m:NET.match,x:f2(me.x),y:f2(me.y+me.jy),z:f2(me.z),w:f2(me.yaw),st:me.knee,mv:me.moving?1:0,hp:Math.ceil(me.hp),sh:me.shots,sl:me.sil,d:me.deaths,hd:me.uav||cine?1:0,wl:isLz(me.wp)?1:0};
+function netState(){const o={k:'s',sid:NET.sid,m:NET.match,x:f2(me.x),y:f2(me.y+me.jy),z:f2(me.z),w:f2(me.yaw),st:me.knee,mv:me.moving?1:0,hp:Math.ceil(me.hp),sh:me.shots,sl:me.sil,d:me.deaths,hd:me.uav||cine?1:0,wl:isLz(me.wp)?1:0};
  if(guest()){const h=NET.peers[0];o.dm=h?Math.round(h.dealt):0}
  else{o.sc=score;o.lf=Math.round(left*10)/10;
   o.pl=peers().map(P=>({f:P.idx,x:f2(P.tx),y:f2(P.ty),z:f2(P.tz),w:f2((P.tyaw||0)-Math.PI),st:P.knee,mv:P.netMv?1:0,hp:Math.ceil(P.hp),sh:P.sh,sl:P.sil,d:P.d,hd:P.hid?1:0,wl:P.wl?1:0,dm:Math.round(P.dealt)}));
   if(coop()){o.al=alarm>0?1:0;o.b=bots.filter(b=>!b.remote).map(b=>[f2(b.x),f2(b.y),f2(b.z),f2(b.yaw),b.knee,b.moving?1:0,Math.ceil(b.hp),b.shots||0,b.life||0])}}
  netSend(o)}
-function setPeer(P,m){P.heard=T;P.tx=m.x;P.ty=m.y;P.tz=m.z;P.tyaw=m.w+Math.PI;P.knee=m.st|0;P.netMv=m.mv;P.sil=m.sl;P.d=m.d;
+function setPeer(P,m){if(m.sid!==undefined&&P.sid!==m.sid){if(P.sid!==undefined){P.dealt=0;P.gd=0;P.sh=m.sh;P.d=m.d}P.sid=m.sid}P.heard=T;P.tx=m.x;P.ty=m.y;P.tz=m.z;P.tyaw=m.w+Math.PI;P.knee=m.st|0;P.netMv=m.mv;P.sil=m.sl;P.d=m.d;
  if(m.hp>0&&P.hp<=0){P.x=m.x;P.y=m.y;P.z=m.z;P.dead=0;P.tag=0}
  if(m.hp<=0&&P.hp>0)P.dead=.001;
  P.hp=m.hp;P.hid=!!m.hd;P.wl=!!m.wl;
@@ -705,7 +705,7 @@ function netRecv(m){if(!NET||!m||m.f===NET.me)return;
  else if(m.k==='lzr'){newBeam(m.a,m.b);if(!guest())netSend(m)}
  else if(m.k==='nade'){nades.push({p:m.p,v:m.v,t:2.2,ghost:true});if(!guest())netSend(m)}
  else if(m.k==='bh'){const b=bots.filter(x=>!x.remote)[m.i];if(!b||guest()||b.life!==m.l||b.hp<=0)return;const sneak=calm();hurt(b,sneak&&m.h?999:m.d,0);if(m.q==2){}else if(m.q){if(sneak&&b.hp>0)raise()}else raise()}
- else if(m.k==='end'){score=coop()?m.sc:[m.sc[1],m.sc[0]];end()}
+ else if(m.k==='end'){if(NET.ended!==m.m){NET.ended=m.m;score=coop()?m.sc:[m.sc[1],m.sc[0]];end()}}
  else if(m.k==='quit'){if(NET.n==2){note('حریف از بازی خارج شد');netLost()}else{note('🚪 '+P.name+' از بازی خارج شد');gone(P)}}}
 function netLost(){NET.live=false;end();$('res').textContent='بازیکن دیگر از بازی خارج شد'}
 // smooth the other phone's movement between messages
@@ -721,10 +721,11 @@ function netMenu(){document.body.classList.add('net');document.body.classList.to
  $('go').disabled=guest();$('go').textContent=guest()?'منتظر میزبان…':'شروع بازی گروهی'}
 function netStart_(){start()}
 function hostGo(){NET.match=(NET.match||0)+1;cfg.team=0;NET.acked=false;NET.acks=new Set();if(NET.n>2)cfg.duo=1;const go={k:'go',m:NET.match,map:cfg.map,diff:cfg.diff,direct:cfg.duo==1?cfg.direct:1,duo:cfg.duo};if(cfg.duo!=1){NET.keep=cfg.direct;cfg.direct=1}start();
- clearInterval(NET.timer);const id=NET.match;NET.timer=setInterval(()=>{if(NET.acked||NET.match!==id){clearInterval(NET.timer);return}netSend(go)},700);netSend(go)}
-window.__netStart=c=>{if(NET||!c)return;const names=(c.names||[]).slice(0,4);if(names.length<2)return;NET={me:c.me|0,names,n:names.length,match:0,acks:new Set()};try{const v=localStorage.getItem('cs_duo');if(v!==null)cfg.duo=+v}catch(e){}cfg.duo=NET.n>2?1:cfg.duo||0;duoRow();netMenu()};
+ NET.go=go;clearInterval(NET.timer);const id=NET.match;NET.timer=setInterval(()=>{if(NET.acked||NET.match!==id){clearInterval(NET.timer);return}netSend(go)},700);netSend(go)}
+window.__netStart=c=>{if(NET||!c)return;const names=(c.names||[]).slice(0,4);if(names.length<2)return;NET={me:c.me|0,names,n:names.length,match:0,acks:new Set(),sid:Math.random()};try{const v=localStorage.getItem('cs_duo');if(v!==null)cfg.duo=+v}catch(e){}cfg.duo=NET.n>2?1:cfg.duo||0;duoRow();netMenu()};
 window.__net=netRecv;
-window.__netConn=(i,ok)=>{if(NET&&NET.n>2&&NET.peers&&NET.peers[i]){if(ok)NET.peers[i].heard=T;else gone(NET.peers[i])}if(NET)note(ok?'✅ بازیکن برگشت':'⚠️ ارتباط قطع شد')};
+function resume(i){const P=NET.peers[i],old=P.sid,id=NET.match;let n=0;clearInterval(P.again);P.again=setInterval(()=>{if(++n>30||!run||NET.match!==id||P.sid!==old)clearInterval(P.again);else netSend(NET.go)},1000)}
+window.__netConn=(i,ok)=>{if(ok&&NET&&!guest()&&run&&NET.live&&NET.go&&NET.peers&&NET.peers[i])resume(i);if(NET&&NET.n>2&&NET.peers&&NET.peers[i]){if(ok)NET.peers[i].heard=T;else gone(NET.peers[i])}if(NET)note(ok?'✅ بازیکن برگشت':'⚠️ ارتباط قطع شد')};
 window.__netLink=(i,ok)=>{if(NET)note(ok?'✅ ارتباط برقرار شد':'ارتباط ضعیف است')};
 const duoRow=()=>[...document.querySelector('[data-k=duo]').children].forEach((b,i)=>b.className=i==cfg.duo?'on':'');
 function openRoom(mode){cfg.duo=mode;duoRow();try{localStorage.setItem('cs_duo',mode)}catch(e){}$('pick').style.display='none';try{window.Eco.postMessage(JSON.stringify({id:0,a:'nearby',w:'shooter'}))}catch(e){$('res').textContent='بازی دونفره داخل برنامهٔ سایروس توریست کار می‌کند'}}
