@@ -1027,4 +1027,14 @@ const hud3=hud;hud=function(){hud3();$('stars').textContent=free()&&stars?'★'.
 // جعبهٔ مهمات، مولوتف هم می‌دهد
 const note1=note;note=function(t){if(t.startsWith('📦 مهمات پر شد'))molos++;note1(t)};}
 </script>
+<style>
+/* چیدمان بدون تداخل دکمه‌ها */
+@media (orientation:portrait){#gps{right:58px;top:112px}#wcard{left:70px}}
+@media (orientation:portrait) and (max-width:379px){
+.act:not(#fire){scale:calc(var(--bs,1)*.8)}#joy{scale:.85}#cov,#prone,#molo{right:165px}
+#radar{width:76px;height:76px}#score{font-size:13px;padding:4px 8px}#time{margin:0 6px}}
+@media (orientation:landscape) and (max-height:460px){
+#air{left:112px!important;top:8px!important}#gs{left:112px!important;top:56px!important}#gg{left:168px!important;top:56px!important}
+#gps{right:178px;top:56px}#molo{right:248px;bottom:36px}#drone{right:248px;top:auto;bottom:104px}#view{right:312px;top:auto;bottom:36px}#stars{top:72px}#wcard{left:180px;top:110px}}
+</style>
 </body></html>
