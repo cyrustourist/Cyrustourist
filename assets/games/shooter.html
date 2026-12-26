@@ -64,7 +64,20 @@ button.on{background:#d4af37;color:#1a1405}
 #menu p{margin:0;font-size:11px;opacity:.75;text-align:center;line-height:1.8}
 @media (max-height:460px){#menu{gap:5px;justify-content:flex-start}#menu h1{font-size:18px}.opt button{padding:7px 4px}#menu p{display:none}#swap{right:176px;bottom:36px}}
 </style></head>
-<body><canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div><div id="scope"></div><div id="touch"></div><div id="plus"><i class="h"></i><i class="h2"></i><i class="v"></i><i class="v2"></i><i class="d"></i></div><div id="joy"><b class="u">▲</b><b class="dn">▼</b><b class="lf">◀</b><b class="rt">▶</b><span>دویدن</span><div id="knob"></div></div>
+<body><div id="boot"><style>
+#boot{position:fixed;inset:0;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:radial-gradient(ellipse at 50% 35%,#24402c,#0b1210 60%,#05070c);color:#f1d77a;font-family:Tahoma,sans-serif;transition:opacity .35s}
+#boot.done{opacity:0;pointer-events:none}
+#boot .r{position:relative;width:96px;height:96px;border:2px solid #d4af37;border-radius:50%;box-shadow:0 0 24px #d4af3766;animation:br 2.4s linear infinite}
+#boot .r:before,#boot .r:after{content:"";position:absolute;background:#f1d77a}#boot .r:before{left:47px;top:-12px;width:2px;height:120px}#boot .r:after{top:47px;left:-12px;height:2px;width:120px}
+#boot h1{margin:0;font-size:26px;letter-spacing:4px;direction:ltr}
+#boot .b{width:min(260px,70vw);height:6px;border-radius:4px;background:#fff2;overflow:hidden;direction:ltr}
+#boot .b i{display:block;height:100%;background:linear-gradient(90deg,#c79a25,#fff0b0);transform-origin:left;animation:bf 12s cubic-bezier(.1,.7,.3,1) forwards}
+#boot small{font-size:12px;color:#fff;opacity:.75}
+@keyframes br{to{transform:rotate(360deg)}}@keyframes bf{from{transform:scaleX(.03)}to{transform:scaleX(.96)}}
+@media (max-height:420px){#boot{gap:12px}#boot .r{zoom:.7}}
+</style><div class="r"></div><h1>CYRUS SHOOTER</h1><div class="b"><i></i></div><small>در حال آماده‌سازی میدان نبرد…</small></div>
+<script>addEventListener('load',()=>requestAnimationFrame(()=>{const b=document.getElementById('boot');b.classList.add('done');setTimeout(()=>b.remove(),400)}));</script>
+<canvas id="c"></canvas><div id="vig"></div><div id="hurt"></div><div id="scope"></div><div id="touch"></div><div id="plus"><i class="h"></i><i class="h2"></i><i class="v"></i><i class="v2"></i><i class="d"></i></div><div id="joy"><b class="u">▲</b><b class="dn">▼</b><b class="lf">◀</b><b class="rt">▶</b><span>دویدن</span><div id="knob"></div></div>
 <canvas id="radar" class="hud" width="110" height="110"></canvas>
 <div id="score" class="hud">شما <span id="s0"></span><span id="time"></span><span id="s1"></span> حریف</div>
 <div id="cross" class="hud"></div><div id="hit" class="hud">✕</div><div id="arrow" class="hud"></div><div id="msg" class="hud"></div><div id="note" class="hud"></div><div id="state" class="hud"></div>
@@ -209,7 +222,9 @@ edges=m=>{const E=new Map,K=i=>[0,1,2].map(k=>Math.round(m[i+k]*500)).join();for
   const side=n[0]*(m[c2]-m[a])+n[1]*(m[c2+1]-m[a+1])+n[2]*(m[c2+2]-m[a+2]),k=side<0?1.55:.4,col=m.slice(a+6,a+9).map(v=>Math.min(1,v*k+(side<0?.04:0))),nn=nz([n[0]+n2[0],n[1]+n2[1],n[2]+n2[2]]);
   for(const i of[a,b])out.push(m[i]+nn[0]*.0015,m[i+1]+nn[1]*.0015,m[i+2]+nn[2]*.0015,...nn,...col)}return out},
 make=(w,bare)=>{BARE=bare;const m=[],d=[];PART=0;w[1](m);if(PACK.some(p=>p.n==w[0])){PART=1;w[1](d);PART=0}BARE=0;return{m,d}},
-guns=WEAPONS.map(w=>{const{m,d}=make(w,w[0]=='نارنجک'?0:1),M=shift(m);return[buf(shift(ao(m).concat(d))),buf(edges(M))]});
+guns=WEAPONS.map(w=>{let v;const bake=()=>{if(!v){const{m,d}=make(w,w[0]=='نارنجک'?0:1),M=shift(m);v=[buf(shift(ao(m).concat(d))),buf(edges(M))]}return v};return{bake,get 0(){return bake()[0]},get 1(){return bake()[1]}}});
+// the other weapons are built one by one after the menu is up
+addEventListener('load',()=>{let i=0;const next=()=>{if(i<guns.length){guns[i++].bake();setTimeout(next,120)}};setTimeout(next,500)});
 // ====== game ======
 const $=i=>document.getElementById(i),TAU=6.2832,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 // per weapon: damage, seconds per shot, magazine, auto, spread, pellets, zoom fov, reload, scope
@@ -1117,5 +1132,9 @@ body #fire{right:8px;bottom:8px;width:78px;height:78px}
 #sil{right:116px!important}#view{right:166px!important}#drone{right:216px!important}#turn{right:266px!important}#filmB{right:316px!important}
 #radar{width:88px;height:88px}
 }
+</style>
+<style>
+#menu{background:radial-gradient(ellipse at 50% 25%,#24402cee,#0b1210f2 60%,#05070cf5)}
+#menu h1{letter-spacing:4px;text-shadow:0 0 18px #d4af3788}
 </style>
 </body></html>
