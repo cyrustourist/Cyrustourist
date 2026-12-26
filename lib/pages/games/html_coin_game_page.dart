@@ -450,6 +450,8 @@ class _HtmlCoinGamePageState extends State<HtmlCoinGamePage> with WidgetsBinding
         : (fa ? 'برون رفت از بازی؟' : 'Leave the game?');
     final msg = online
         ? (fa ? 'با برون رفت، بازی را باخته‌اید.' : 'If you leave, you lose the game.')
+        : twoPhones && (widget.cfg?.players.length ?? 2) > 2
+            ? (fa ? 'از بازی گروهی برون می‌روید. اگر میزبان باشید، بازی برای همه بسته می‌شود.' : 'You leave the group game. If you are the host, it ends for everyone.')
         : twoPhones
             ? (fa ? 'با برون رفت شما بازی دو نفره برای حریف هم بسته می‌شود.' : 'Leaving ends the match for your opponent too.')
             : (fa ? 'بازی جاری از بین می‌رود.' : 'The current game will be lost.');
