@@ -28,7 +28,7 @@ canvas#c,#touch,#hurt{position:fixed;inset:0;width:100%;height:100%}
 #vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,#0007 100%)}
 #hurt{pointer-events:none;opacity:0;background:radial-gradient(ellipse,transparent 35%,#900d 100%)}
 .hud{display:none;position:fixed;text-shadow:0 1px 4px #000}.play .hud{display:block}
-#score{top:8px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#0d111bbb;border-radius:12px;padding:5px 14px;font:700 15px Tahoma}#s0{color:#6db9ff}#s1{color:#ff6b5a}#time{margin:0 12px;color:#f1d77a}
+#score{top:8px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#0d111bbb;border-radius:12px;padding:5px 14px;font:700 15px Tahoma}#s0,#s1,#time{unicode-bidi:isolate}#s0{color:#6db9ff}#s1{color:#ff6b5a}#time{margin:0 12px;color:#f1d77a}
 #radar{top:8px;left:8px;width:96px;height:96px;border-radius:50%;background:#0a120ecc;border:2px solid #d4af3788}
 #quit{top:8px;right:8px}
 #life{bottom:8px;left:10px;width:150px;text-align:center;font:700 13px Tahoma}
@@ -450,7 +450,7 @@ function shoot(){if(cine)return;if(me.uav&&me.scout>0){launchMissile();return}if
  for(let p=0;p<st[5];p++){const d=dirOf(ay+(Math.random()-.5)*sp*2,ap+(Math.random()-.5)*sp*2),r=ray(o,d),[wall_,kind]=reach(o,d);let len=wall_;
   if(r.best){len=r.t;const at=[0,1,2].map(k=>o[k]+d[k]*r.t);puff(at,'spark',7,3);r.best.flinch=.18;const before=r.best.hp,V=r.best;hurt(V,sneak&&r.head?999:st[0]*(r.head?2.2:1)*(quiet?.9:1),0);
    if(quiet&&sneak&&before>0){if(V.hp>0)raise();else if(bots.some(b=>b.team&&b.hp>0&&Math.hypot(b.x-V.x,b.z-V.z)<10&&!blocked([b.x,b.y+1.5,b.z],[V.x,V.y+1,V.z])))raise()}me.hit=r.best.hp>0?.15:.45;click(.02,r.head?3400:1900);
-   if(before>0&&r.best.hp<=0){note(r.head?'🎯 هدشات':'✔ حذف شد');buzz(60)}}
+   if(before>0&&r.best.hp<=0){note(r.head?'🎯 هدشات':'✔ حذف شد');buzz(60);if(r.head&&window.onHead)onHead()}}
   else if(kind){const at=[0,1,2].map(k=>o[k]+d[k]*(wall_-.1));puff(at,kind,6,2.4);for(const b of bots)if(b.team&&Math.hypot(b.x-at[0],b.z-at[2])<3)b.sus=(b.sus||0)+.5}
   if(lz)zapBeam(from,[0,1,2].map(k=>o[k]+d[k]*len));else if(p<3){const v=[0,1,2].map(k=>o[k]+d[k]*len-from[k]),l=Math.hypot(...v)||1;traces.push({o:from,d:v.map(q=>q/l),len:l,t:0})}}
  const m=MUZ[i];if(!lz)shells.push({p:[m[0]*.55+.1,m[1]-.02,.62],v:[-.9-Math.random()*.5,1.1+Math.random()*.4,-.1],t:.5,a:Math.random()*TAU});
@@ -868,5 +868,33 @@ function vmShells(at,use,dt,on){
   for(const s of VM.shell){s.t-=dt;s.v[1]-=4*dt;for(let k=0;k<3;k++)s.p[k]+=s.v[k]*dt;use(at(...s.p));draw(VM.brass)}
   VM.shell=VM.shell.filter(s=>s.t>0);
 }
+</script>
+<style>
+#streak{position:fixed;left:0;right:0;top:26%;z-index:8;text-align:center;font:800 24px Tahoma;color:#ffd45a;text-shadow:0 2px 8px #000,0 0 14px #b3261e;pointer-events:none;opacity:0}
+#streak.show{animation:stk 1.8s ease-out}@keyframes stk{0%{opacity:0;transform:scale(1.8)}12%,75%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-14px)}}
+.cine #streak,.film #streak{display:none}
+</style>
+<div id="streak"></div><div id="daily" class="pn"></div>
+<script>
+/* ---------- کشتن پشت‌سرهم و مأموریت روزانه ---------- */
+{const POOL={kill:{t:'۱۵ دشمن را از پا درآورید',n:15,c:20},head:{t:'۵ هدشات بزنید',n:5,c:25},triple:{t:'یک بار «تریپل» (۳ حذف پشت‌سرهم) بزنید',n:1,c:25},win:{t:'یک دست را ببرید',n:1,c:30}};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+let DY=null;
+// هر روز سه مأموریت از چهار تا، به نوبت
+const daily=()=>{const k=today();if(!DY||DY.day!==k){DY=load('cs_daily',{});if(DY.day!==k){const all=Object.keys(POOL),d=new Date(),i=Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)%all.length;DY={day:k,ids:[0,1,2].map(j=>all[(i+j)%all.length]),p:{}};keep('cs_daily',DY)}}return DY};
+let queue=Promise.resolve();
+const banner=t=>{queue=queue.then(()=>new Promise(r=>{const e=$('streak');e.textContent=t;e.classList.remove('show');e.offsetWidth;e.classList.add('show');setTimeout(r,900)}))};
+function progress(id){const D=daily(),m=POOL[id];if(!D.ids.includes(id))return;const v=D.p[id]||0;if(v>=m.n)return;D.p[id]=v+1;keep('cs_daily',D);if(v+1===m.n){reward(m.c);banner('✅ مأموریت روزانه: +'+fa(m.c)+' سکه')}}
+let streak=0,last=-99,inBot=false;
+const bot1=bot;bot=function(b,dt){inBot=true;try{bot1(b,dt)}finally{inBot=false}};
+const hurt1=hurt;hurt=function(v,d,by){const alive=v!==me&&v.team!==me.team&&v.hp>0;hurt1(v,d,by);if(!run||inBot||!alive||v.hp>0)return;
+ streak=T-last<=5?streak+1:1;last=T;progress('kill');
+ if(streak>=2){banner(streak==2?'🔥 دوبل!':streak==3?'⚡ تریپل!':streak==4?'💥 چهارتایی!':'👑 توقف‌ناپذیر! ×'+fa(streak));try{audio();for(let i=0;i<Math.min(streak,5);i++)click(.08*i,1400+i*400)}catch(e){}}
+ if(streak===3)progress('triple')};
+window.onHead=()=>progress('head');
+const up1=update;update=function(dt){up1(dt);if(run&&me.hp<=0)streak=0};
+const start1=start;start=function(){streak=0;last=-99;start1()};
+const end1=end;end=function(){const was=run,lim=NET&&!coop()?10:20,win=was&&(stage?won:score[0]>score[1]&&(score[0]>=lim||left<=0));end1();if(win)progress('win')};
+mbtn('🎯 مأموریت روزانه',()=>{const D=daily(),e=$('daily');e.style.display='flex';e.innerHTML='<b>🎯 مأموریت‌های امروز</b>'+D.ids.map(id=>{const m=POOL[id],v=D.p[id]||0;return `<label><span>${v>=m.n?'✅ ':''}${m.t}<br><small>${fa(v)} از ${fa(m.n)}</small></span><span style="color:#f1d77a;white-space:nowrap">${fa(m.c)} سکه</span></label>`}).join('')+'<button>بستن</button>';e.querySelector('button').onclick=()=>e.style.display='none'});}
 </script>
 </body></html>
