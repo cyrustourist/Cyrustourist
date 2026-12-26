@@ -729,7 +729,7 @@ function sets(){const e=$('sets');e.style.display='flex';const R=(k,t,a,b,st)=>`
  e.querySelectorAll('input').forEach(i=>i.oninput=()=>{CS[i.dataset.s]=i.type=='checkbox'?+i.checked:+i.value;keep('cs_set',CS)});e.querySelector('button').onclick=()=>e.style.display='none';e.querySelectorAll('button')[1].onclick=()=>{e.style.display='none';hudEdit(true)}}
 const vib0=navigator.vibrate&&navigator.vibrate.bind(navigator);try{navigator.vibrate=m=>CS.vib&&vib0&&vib0(m)}catch(e){}
 const mbtn=(t,f)=>{const b=document.createElement('button');b.className='xb';b.textContent=t;b.onclick=f;$('menu').insertBefore(b,$('go'));return b};
-const misRow=document.createElement('div');misRow.className='opt';let MIS=0;['بازی آزاد','🎖 مأموریت گروگان‌ها'].forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.className=i?'':'on';b.onclick=()=>{MIS=i;[...misRow.children].forEach(o=>o.className=o==b?'on':'')};misRow.appendChild(b)});$('menu').insertBefore(misRow,$('go'));
+const misRow=document.createElement('div');misRow.className='opt';let MIS=0;['بازی آزاد','🎖 مأموریت گروگان‌ها','🌊 موج دشمن'].forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.className=i?'':'on';b.onclick=()=>{MIS=i;[...misRow.children].forEach(o=>o.className=o==b?'on':'')};misRow.appendChild(b)});$('menu').insertBefore(misRow,$('go'));
 mbtn('🛒 فروشگاه',shop);mbtn('⚙️ تنظیمات',sets);const rev=mbtn('❤ ادامه با ۴۰ سکه',async()=>{if(busy)return;busy=true;const ok=await pay(40,'جان دوباره');busy=false;if(ok)revive()});rev.style.display='none';
 // سلاح‌ها
 INV.own=INV.own||{};const PRICE={'چاقو':100,'ام۴':100,'ژ۳':150,'L85':200,'موسین':250,'گرینوف':300,'دراگونوف':400,'آرپی‌جی':500};
@@ -754,7 +754,7 @@ function fireworks(sec){const c=$('fw'),g=c.getContext('2d');c.width=innerWidth;
  for(const q of p){q.x+=q.vx;q.y+=q.vy;q.vy+=.03;q.l--;g.fillStyle=`hsla(${q.h},100%,60%,${q.l/60})`;g.fillRect(q.x,q.y,3,3)}p=p.filter(q=>q.l>0);if(age<sec||p.length)requestAnimationFrame(f);else g.clearRect(0,0,c.width,c.height)})(t0)}
 function stage2(){$('win').style.display='none';stage=2;left=300;bots=bots.filter(b=>!b.team);for(let i=0;i<5;i++)bots.push(spawn({},1));me.hp=100;me.guard=4;me.nades+=4;me.msl=(me.msl||0)+1;me.ammo=me.ammo.map((_,i)=>stat(WEAPONS[i][0])[2]);tank={x:0,z:40,yaw:0,hp:900,cd:5};note('⚠ مرحلهٔ ۲: تانک دشمن! نارنجک و پهپاد بزنید')}
 function hitTank(d){if(!tank)return;tank.hp-=d;if(tank.hp<=0){boom([tank.x,gy(tank.x,tank.z)+1,tank.z],true);tank=null;note('💥 تانک منهدم شد')}else note('تانک: '+fa(Math.ceil(tank.hp/9))+'٪')}
-const start0=start;start=function(){apply();start0();clearTimeout(shellT);won=false;freed=false;tank=null;air=1;rev.style.display='none';$('win').style.display='none';stage=MIS&&!NET?1:0;if(stage)cols.push({x:MK[0],z:MK[1]+1.5,r:3,y:gy(...MK),h:4});
+const start0=start;start=function(){apply();start0();clearTimeout(shellT);won=false;freed=false;tank=null;air=1;rev.style.display='none';$('win').style.display='none';stage=MIS==1&&!NET?1:0;if(stage)cols.push({x:MK[0],z:MK[1]+1.5,r:3,y:gy(...MK),h:4});
  vest=0;if(!NET){if(INV.vest){INV.vest--;vest=3}me.nades+=INV.nade;keep('cs_shop',INV)}if(stage)note('🎖 دشمنان را پاک‌سازی کنید و گروگان‌های والتر مارکت را نجات دهید')};
 const hurt0=hurt;hurt=function(v,d,by){if(v===me&&vest>0&&v.hp>0&&!(me.guard>0||me.uav||cine)){vest--;me.from=me.from||0;note('🦺 جلیقه گرفت — باقی‌مانده '+fa(vest));return}hurt0(v,d,by);if(stage&&v===me&&me.hp<=0&&me.deaths>=3)setTimeout(()=>run&&end(),900)};
 const bot0=bot;bot=function(b,dt){if(stage&&b.team&&b.hp<=0){b.dead+=dt;return}bot0(b,dt)};
@@ -894,7 +894,68 @@ const hurt1=hurt;hurt=function(v,d,by){const alive=v!==me&&v.team!==me.team&&v.h
 window.onHead=()=>progress('head');
 const up1=update;update=function(dt){up1(dt);if(run&&me.hp<=0)streak=0};
 const start1=start;start=function(){streak=0;last=-99;start1()};
-const end1=end;end=function(){const was=run,lim=NET&&!coop()?10:20,win=was&&(stage?won:score[0]>score[1]&&(score[0]>=lim||left<=0));end1();if(win)progress('win')};
+const end1=end;end=function(){const was=run,lim=NET&&!coop()?10:20,win=was&&!(MIS==2&&!NET)&&(stage?won:score[0]>score[1]&&(score[0]>=lim||left<=0));end1();if(win)progress('win')};
 mbtn('🎯 مأموریت روزانه',()=>{const D=daily(),e=$('daily');e.style.display='flex';e.innerHTML='<b>🎯 مأموریت‌های امروز</b>'+D.ids.map(id=>{const m=POOL[id],v=D.p[id]||0;return `<label><span>${v>=m.n?'✅ ':''}${m.t}<br><small>${fa(v)} از ${fa(m.n)}</small></span><span style="color:#f1d77a;white-space:nowrap">${fa(m.c)} سکه</span></label>`}).join('')+'<button>بستن</button>';e.querySelector('button').onclick=()=>e.style.display='none'});}
+</script>
+<script>
+/* ---------- نقشهٔ کاروانسرا و بازار ---------- */
+{const brick=[.72,.55,.36],dark=[.3,.2,.13],tile=[.08,.5,.55],wood=[.38,.24,.12];
+MAPS.push({fog:[.86,.74,.58],far:80,sc:[.82,.72,.58],am:[.47,.45,.47],build(m){const H=()=>0;
+ terrain(m,H,()=>[.62,.5,.36]);
+ // دیوار دورتادور با طاق‌نما و کاشی
+ const side=(x0,z0,dx,dz,n,nx,nz_)=>{for(let i=0;i<n;i++){const P=(u,y,o=0)=>[x0+dx*(i*4+u)+nx*o,y,z0+dz*(i*4+u)+nz_*o],c=tone(brick,.14);
+   quad(m,P(0,0),P(4,0),P(4,5),P(0,5),c);quad(m,P(0,4.45,.05),P(4,4.45,.05),P(4,4.8,.05),P(0,4.8,.05),tile);
+   quad(m,P(.7,0,.03),P(3.3,0,.03),P(3.3,2.4,.03),P(.7,2.4,.03),dark);
+   const A=[[.7,2.4],[1,3.1],[1.5,3.6],[2,3.9],[2.5,3.6],[3,3.1],[3.3,2.4]];for(let k=0;k<6;k++)tri(m,P(2,2.4,.04),P(...A[k],.04),P(...A[k+1],.04),dark);
+   for(let k=0;k<6;k++)quad(m,P(...A[k],.07),P(...A[k+1],.07),P(A[k+1][0],A[k+1][1]+.16,.07),P(A[k][0],A[k][1]+.16,.07),tile);
+   for(let u=.5;u<4;u+=1.5)cols.push({x:x0+dx*(i*4+u),z:z0+dz*(i*4+u),r:1,y:0,h:5})}};
+ side(-30,-22,1,0,15,0,1);side(-30,42,1,0,15,0,-1);side(-30,-22,0,1,16,1,0);side(30,-22,0,1,16,-1,0);
+ // برج‌های گوشه
+ for(const x of[-30,30])for(const z of[-22,42]){cyl(m,[x,0,z],[x,7,z],2.2,1.9,brick,12);cyl(m,[x,7,z],[x,8.6,z],2,.2,tile,12);cols.push({x,z,r:2.2,y:0,h:8})}
+ // حوض وسط
+ bx3(m,-2.6,0,9.4,2.6,.5,12.6,tile);quad(m,[-2.3,.52,9.7],[-2.3,.52,12.3],[2.3,.52,12.3],[2.3,.52,9.7],[.14,.42,.6]);
+ for(const x of[-1.7,0,1.7])cols.push({x,z:11,r:1.5,y:0,h:.55});
+ // غرفه‌های بازار
+ const AW=[[.7,.14,.12],[.1,.45,.5],[.8,.6,.15],[.25,.4,.2]];
+ [[-10,0],[10,0],[-16,9],[16,9],[-10,18],[10,18],[-18,28],[18,28],[-8,34],[8,34],[-20,-8],[20,-8]].forEach(([x,z],n)=>{
+  bx3(m,x-1.4,0,z-.6,x+1.4,1,z+.6,wood);
+  for(let i=0;i<5;i++)cyl(m,[x-1+i*.5,1,z],[x-1+i*.5,1.28,z],.22,.08,tone(AW[(n+i)%4],.3),7);
+  for(const a of[-1.45,1.45])for(const b of[-.7,.7])cyl(m,[x+a,0,z+b],[x+a,2.6,z+b],.05,.05,wood,5);
+  for(let i=0;i<6;i++){const a=x-1.7+i*.567,c=i%2?[.9,.85,.72]:AW[n%4];quad(m,[a,2.9,z-.2],[a+.567,2.9,z-.2],[a+.567,2.35,z+1.2],[a,2.35,z+1.2],c);quad(m,[a,2.9,z-.2],[a+.567,2.9,z-.2],[a+.567,2.55,z-1.1],[a,2.55,z-1.1],c)}
+  for(const a of[-.8,.8])cols.push({x:x+a,z,r:.75,y:0,h:1.05})});
+ // کوزه‌ها و نخل‌ها
+ for(const[x,z]of[[-5,4],[5.5,5],[-6,26],[6,30],[-22,16],[22,17],[-14,-12],[13,-13],[4,19],[-4,17]]){const c=[.66,.34,.2];cyl(m,[x,0,z],[x,.55,z],.25,.55,c,9);cyl(m,[x,.55,z],[x,1.05,z],.55,.22,c,9);cyl(m,[x,1.05,z],[x,1.25,z],.18,.26,c,9);cols.push({x,z,r:.55,y:0,h:1.2})}
+ for(const[x,z]of[[-24,-15],[24,-15],[-24,36],[24,36],[-6,11],[6,11]])place(m,'tree_palmDetailedTall',x,-.05,z,5,{});
+ camp(m,H);people(m,H,[1.55,1.35,1.1])}});
+SKYS.push({top:[.3,.52,.8],hill:[.55,.38,.26],amp:.12,cl:.25});
+const row=document.querySelector('[data-k=map]'),b=document.createElement('button');b.textContent='کاروانسرا';row.appendChild(b);
+[...row.children].forEach((e,i)=>e.onclick=()=>{cfg.map=i;[...row.children].forEach(o=>o.className=o==e?'on':'')});}
+
+/* ---------- افتادن جان و مهمات + موج دشمن ---------- */
+{let drops=[],wave=0,kills=0,pause=0,dying=0,keepDirect=null;
+const waving=()=>MIS==2&&!NET;
+const HP=mesh_(m=>{bx3(m,-.28,-.2,-.28,.28,.2,.28,[.1,.55,.2]);bx3(m,-.18,.2,-.05,.18,.23,.05,[1,1,1]);bx3(m,-.05,.2,-.18,.05,.235,.18,[1,1,1])});
+const AM=mesh_(m=>{bx3(m,-.32,-.18,-.22,.32,.14,.22,[.3,.34,.18]);bx3(m,-.33,-.02,-.23,.33,.05,.23,[.95,.75,.2])});
+const hurt2=hurt;hurt=function(v,d,by){const alive=v!==me&&v.team!==me.team&&v.hp>0;hurt2(v,d,by);if(!run||!alive||v.hp>0)return;kills++;
+ if(!NET&&Math.random()<.5)drops.push({x:v.x,z:v.z,hp:Math.random()<.5,t:25})};
+const draw2=extraDraw;extraDraw=function(V,sun){draw2(V,sun);for(const q of drops)put(V,q.hp?HP:AM,q.x,gy(q.x,q.z)+.45+Math.sin(T*3+q.x)*.08,q.z,T*2,0,sun)};
+function pickups(dt){for(const q of drops){q.t-=dt;if(me.hp<=0||Math.hypot(q.x-me.x,q.z-me.z)>1.4)continue;
+  if(q.hp){if(me.hp>=100)continue;me.hp=Math.min(100,me.hp+35);note('❤ +۳۵ جان')}else{me.ammo=me.ammo.map((_,i)=>stat(WEAPONS[i][0])[2]);me.nades++;note('📦 مهمات پر شد + ۱ نارنجک')}
+  q.t=0;click(0,2200);click(.08,3000)}
+ drops=drops.filter(q=>q.t>0)}
+function nextWave(){wave++;pause=0;bots=bots.filter(b=>!b.team);const n=Math.min(2+wave,10);
+ for(let i=0;i<n;i++){const b=spawn({},1);b.hp=Math.round(b.hp*(1+.08*(wave-1)));bots.push(b)}note('🌊 موج '+fa(wave)+' — '+fa(n)+' دشمن')}
+const restore=()=>{if(keepDirect!==null){cfg.direct=keepDirect;keepDirect=null}};
+const force=()=>{if(keepDirect===null)keepDirect=cfg.direct;cfg.direct=1};
+const start2=start;start=function(){restore();drops=[];wave=0;kills=0;pause=0;dying=0;if(waving())force();start2();if(waving())nextWave()};
+const bot2=bot;bot=function(b,dt){if(waving()&&b.team&&b.hp<=0){b.dead+=dt;return}bot2(b,dt)};
+const check2=checkEnd;checkEnd=function(){if(!waving())check2()};
+const up2=update;update=function(dt){if(paused())return;if(waving())left=240;up2(dt);if(!run)return;pickups(dt);if(!waving())return;
+ if(me.hp<=0){dying+=dt;if(dying>1.5){dying=0;end()}return}
+ if(bots.every(b=>!b.team||b.hp<=0)){if(!pause){pause=4;me.hp=Math.min(100,me.hp+30);note('✅ موج '+fa(wave)+' تمام شد')}else if((pause-=dt)<=0)nextWave()}};
+const hud2=hud;hud=function(){hud2();if(waving()){$('time').textContent=' موج '+fa(wave)+' ';if(me.hp<=0)$('msg').textContent='کشته شدید'}};
+const end2=end;end=function(){const w=waving()&&run;end2();if(!w)return;restore();const R=load('cs_wave',{best:0});if(wave>R.best){R.best=wave;keep('cs_wave',R)}
+ $('res').textContent='🌊 رسیدید به موج '+fa(wave)+' — '+fa(kills)+' حذف (رکورد: موج '+fa(R.best)+')';rev.style.display=''};
+const revive2=revive;revive=function(){if(waving()){force();dying=0}revive2()};}
 </script>
 </body></html>
