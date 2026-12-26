@@ -180,7 +180,7 @@ class GgNet {
               _weakSeats.remove(i);
               onConn?.call(i, false);
             }
-          } else if (silent > _weakMs) {
+          } else if (silent > _weakMs && !_goneSeats.contains(i)) {
             if (_weakSeats.add(i)) onLink?.call(i, false);
           }
         } else if (silent > 8000) {
@@ -192,7 +192,7 @@ class GgNet {
     } else if (!joined) {
       _sendJoin();
     } else if (joined) {
-      _send(<String, dynamic>{'t': 'hb', 'to': hostUid.isEmpty ? null : hostUid});
+      _send(<String, dynamic>{'t': 'hb', 'st': started ? 1 : 0, 'to': hostUid.isEmpty ? null : hostUid});
       if (_lastHost != 0 && t - _lastHost > _weakMs + 1000) {
         if (!_hostWeak) {
           _hostWeak = true;
@@ -259,6 +259,8 @@ class GgNet {
         }
         break;
       case 'hb':
+        // پیام «شروع» به مهمان نرسیده بود: دوباره برای خودش می‌فرستیم
+        if (started && i > 0 && m['st'] == 0) _send(<String, dynamic>{'t': 'start', 'to': from, 'cfg': startCfg});
         break;
       case 'gm':
         if (i > 0) {
@@ -271,7 +273,9 @@ class GgNet {
       case 'leave':
         if (i > 0) {
           if (started) {
-            onConn?.call(i, false);
+            // ثبت می‌شود تا اگر برگشت، «بازگشت» او هم اعلام شود
+            _weakSeats.remove(i);
+            if (_goneSeats.add(i)) onConn?.call(i, false);
           } else {
             seats[i] = null;
             _shareLobby();
