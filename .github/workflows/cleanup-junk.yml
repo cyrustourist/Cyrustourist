@@ -1,0 +1,39 @@
+name: Cleanup junk files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Delete junk files and commit
+        run: |
+          set -euo pipefail
+          git rm --ignore-unmatch -- \
+            live-audio-sync.patch \
+            one-touch-call.patch \
+            class-record-fix.patch \
+            lib/live/class-record-fix.patch \
+            apk-size-step.yml \
+            assets/little_world.html \
+            lib/pages/games/pool_icon.dart \
+            lib/pages/games/ludo_persepolis_preview.html \
+            assets/games/pool_table.svg \
+            assets/games/cx3d.js \
+            android/app/src/main/res/values-en
+
+          if git diff --cached --quiet; then
+            echo "Nothing to delete."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "chore: remove junk files [skip ci]"
+          git push
