@@ -958,4 +958,73 @@ const end2=end;end=function(){const w=waving()&&run;end2();if(!w)return;restore(
  $('res').textContent='🌊 رسیدید به موج '+fa(wave)+' — '+fa(kills)+' حذف (رکورد: موج '+fa(R.best)+')';rev.style.display=''};
 const revive2=revive;revive=function(){if(waving()){force();dying=0}revive2()};}
 </script>
+<style>
+#stars{position:fixed;left:0;right:0;top:114px;text-align:center;font:700 20px Tahoma;color:#ffd45a;text-shadow:0 1px 4px #000;pointer-events:none;display:none;letter-spacing:3px}
+.play #stars{display:block}.cine #stars,.film #stars{display:none}
+#molo{right:180px;bottom:244px;font-size:11px}#gps{right:116px;top:56px;width:52px;height:52px;font-size:11px;border-color:#57c7ff}
+#mtype{right:116px;bottom:70px;width:76px;height:76px;border-color:#57c7ff;display:none!important}.play.uav:not(.cine) #mtype{display:block!important}
+.play.net #molo,.play.net #gps,.play.net #mtype{display:none!important}
+#gmap{display:none;position:fixed;inset:0;z-index:28;background:#050a10f2;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+#gmap canvas{touch-action:none;border:2px solid #57c7ff;border-radius:10px;max-width:94vw;max-height:74vh}#gmap button{border-radius:10px;padding:10px 30px}
+</style>
+<div id="stars"></div><button id="molo" class="act"></button><button id="gps" class="act"></button><button id="mtype" class="act"></button>
+<div id="gmap"><b>📡 موشک GPS: روی هدف بزنید</b><canvas width="360" height="312"></canvas><button>لغو</button></div>
+<script>
+/* ---------- ستارهٔ تعقیب، بشکهٔ انفجاری، مولوتف، موشک خوشه‌ای/سنگین/GPS ---------- */
+{let heat=0,stars=0,reinf=0,barrels=[],flames=[],cocktails=[],later=[],molos=3,mcd=0,gpsN=2,gcd=0,mtype=0;
+const TYPES=['عادی','خوشه‌ای','سنگین'],free=()=>!NET&&MIS==0;
+const BARREL=mesh_(m=>{cyl(m,[0,0,0],[0,1.1,0],.42,.42,[.7,.09,.07],12);for(const y of[.25,.8])cyl(m,[0,y,0],[0,y+.08,0],.45,.45,[.2,.2,.2],12);cyl(m,[0,1.1,0],[0,1.13,0],.42,.05,[.25,.05,.05],12);cyl(m,[0,.45,0],[0,.68,0],.435,.435,[.95,.75,.15],12)});
+const BOTTLE=mesh_(m=>{cyl(m,[0,-.12,0],[0,.06,0],.07,.07,[.2,.45,.2],8);cyl(m,[0,.06,0],[0,.18,0],.07,.025,[.2,.45,.2],8);cyl(m,[0,.18,0],[0,.24,0],.03,.01,[1,.6,.1],6)});
+function addBarrels(){barrels=[];if(NET)return;for(let i=0;i<300&&barrels.length<10;i++){const x=Math.random()*44-22,z=Math.random()*40-6,y=gy(x,z);
+  if(y<-.5||Math.hypot(x,z+2)<7||(Math.abs(x)<6&&Math.abs(z-26)<6)||cols.some(c=>Math.hypot(c.x-x,c.z-z)<c.r+1))continue;const c={x,z,r:.45,y,h:1.13};cols.push(c);barrels.push({x,y,z,c,fuse:0})}}
+function blow(b){if(!barrels.includes(b))return;barrels.splice(barrels.indexOf(b),1);const i=cols.indexOf(b.c);if(i>=0)cols.splice(i,1);boom([b.x,b.y+.6,b.z])}
+const boom1=boom;boom=function(p,g){boom1(p,g);if(!g)for(const b of barrels)if(!b.fuse&&Math.hypot(b.x-p[0],b.z-p[2])<4.5)b.fuse=.2};
+// تیر خوردن به بشکه
+const shoot1=shoot;shoot=function(){const n=me.shots,w=me.wp;let hit=null;
+ if(barrels.length&&w<GUNS&&!me.uav&&me.scout<=0){const f=third()?dirOf(me.yaw,me.pit+me.punch-tilt()):dirOf(me.yaw,me.pit),o=third()?camPos(f):eyePos(),enemy=ray(o,f);let bt=enemy.best?enemy.t:90;
+  for(const b of barrels){const hx=b.x-o[0],hz=b.z-o[2],k=f[0]*f[0]+f[2]*f[2]||1e-6,t=(hx*f[0]+hz*f[2])/k,y=o[1]+f[1]*t-b.y;if(t<=0||t>=bt||y<-.1||y>1.3||Math.hypot(f[0]*t-hx,f[2]*t-hz)>.55)continue;if(reach(o,f)[0]<t-.9)continue;hit=b;bt=t}}
+ shoot1();if(hit&&me.shots>n)blow(hit)};
+function molotov(){if(NET||me.hp<=0||cine||me.scout>0||mcd>0)return;if(!molos){note('کوکتل تمام شد');return}molos--;mcd=1.2;me.guard=0;me.toss=.6;const d=dirOf(me.yaw,me.pit+.22),E=eyePos();cocktails.push({p:[E[0]+d[0]*.6,E[1],E[2]+d[2]*.6],v:d.map(v=>v*14),t:4})}
+function ignite(p){const y=gy(p[0],p[2]);flames.push({x:p[0],y,z:p[2],t:7,tick:0,seed:Math.random()*9});try{audio();burst('lowpass',900,1,.9);burst('highpass',3000,.5,.3)}catch(e){}raise()}
+function fire(dt){for(const c of cocktails){c.t-=dt;c.v[1]-=14*dt;for(let k=0;k<3;k++)c.p[k]+=c.v[k]*dt;
+   if(c.t<=0||c.p[1]<gy(c.p[0],c.p[2])+.1||cols.some(o=>Math.hypot(o.x-c.p[0],o.z-c.p[2])<o.r&&c.p[1]<o.y+o.h&&c.p[1]>o.y)){c.t=0;ignite(c.p)}}
+ cocktails=cocktails.filter(c=>c.t>0);
+ for(const f of flames){f.t-=dt;f.tick-=dt;if(f.tick>0)continue;f.tick=.5;for(const q of bots)if(q.team!=me.team&&q.hp>0&&Math.hypot(q.x-f.x,q.z-f.z)<3)hurt(q,28,0);
+   if(me.hp>0&&me.jy<.5&&Math.hypot(me.x-f.x,me.z-f.z)<2.6)hurt(me,9,1);for(const b of barrels)if(!b.fuse&&Math.hypot(b.x-f.x,b.z-f.z)<3)b.fuse=.8}
+ flames=flames.filter(f=>f.t>0)}
+// GPS
+const gm=$('gmap'),cv2=gm.querySelector('canvas'),g2=cv2.getContext('2d'),S=4,mapX=x=>180-x*S,mapY=z=>312-(z+30)*S;
+function openGps(){if(NET||me.hp<=0||cine||me.uav)return;if(!gpsN){note('موشک GPS تمام شد');return}if(gcd>0){note('GPS تا '+fa(Math.ceil(gcd))+' ثانیه دیگر');return}
+ firing=false;drop();gm.style.display='flex';g2.fillStyle='#0b1d18';g2.fillRect(0,0,360,312);g2.strokeStyle='#2b5a48';g2.lineWidth=1;for(let i=0;i<360;i+=40){g2.beginPath();g2.moveTo(i,0);g2.lineTo(i,312);g2.moveTo(0,i);g2.lineTo(360,i);g2.stroke()}
+ g2.fillStyle='#587064';for(const c of cols)if(c.r>.6&&Math.abs(c.x)<45){g2.beginPath();g2.arc(mapX(c.x),mapY(c.z),c.r*S*.7,0,TAU);g2.fill()}
+ for(const b of bots)if(b.hp>0){g2.fillStyle=b.team==me.team?'#5ab0ff':'#ff4a38';g2.beginPath();g2.arc(mapX(b.x),mapY(b.z),6,0,TAU);g2.fill()}
+ g2.fillStyle='#fff';g2.beginPath();g2.arc(mapX(me.x),mapY(me.z),6,0,TAU);g2.fill();g2.font='12px Tahoma';g2.textAlign='center';g2.fillText('شما',mapX(me.x),mapY(me.z)-10)}
+function gpsFire(x,z){gm.style.display='none';gpsN--;gcd=20;let t=null,bd=6;for(const q of enemies()){const d=Math.hypot(q.x-x,q.z-z);if(d<bd){bd=d;t=q}}
+ const b=t?[t.x,t.y+.8,t.z]:[x,gy(x,z),z];newStrike([b[0]-12,b[1]+32,b[2]-18],b,false,t);const s=strikes[strikes.length-1];s.gps=1;cine={s,t:0};me.guard=2;note('📡 مختصات قفل شد')}
+cv2.onpointerdown=e=>{e.preventDefault();e.stopPropagation();const r=cv2.getBoundingClientRect(),px=(e.clientX-r.left)*360/r.width,py=(e.clientY-r.top)*312/r.height;gpsFire((180-px)/S,(312-py)/S-30)};
+gm.querySelector('button').onclick=()=>gm.style.display='none';
+// موشک پهپاد
+const launch1=launchMissile;launchMissile=function(){const n=strikes.length;launch1();if(strikes.length>n&&!NET)strikes[strikes.length-1].kind=mtype};
+const explode1=explode;explode=function(S){explode1(S);if(S.ghost)return;const[x,y,z]=S.b;if(S.gps)me.struck=0;
+ if(S.kind==1)for(let i=0;i<6;i++){const a=i/6*TAU,px=x+Math.cos(a)*7,pz=z+Math.sin(a)*7;later.push({t:.12+i*.09,p:[px,gy(px,pz)+.4,pz]})}
+ if(S.kind==2){droneHit=true;for(const q of bots)if(q.team!=me.team&&q.hp>0&&Math.hypot(q.x-x,q.z-z)<17){hurt(q,999,0);if(q.hp<=0)S.kills++}droneHit=false;me.shake=1;
+  for(let i=0;i<10;i++){const a=i/10*TAU;puff([x+Math.cos(a)*8,y+.5,z+Math.sin(a)*8],'dust',14,10)}}
+ for(const b of barrels)if(!b.fuse&&Math.hypot(b.x-x,b.z-z)<(S.kind==2?17:9))b.fuse=.3};
+tap('molo',molotov);tap('gps',openGps);tap('mtype',()=>{mtype=(mtype+1)%3;note('موشک '+TYPES[mtype])});
+// ستاره‌ها
+function wanted(dt){if(!free()){stars=0;return}heat=Math.max(0,heat-dt*.04);const n=[1,3,6,10,15].filter(v=>heat>=v).length;if(n>stars)note('🚨 سطح تعقیب: '+'★'.repeat(n));stars=n;
+ bots=bots.filter(b=>!(b.extra&&b.hp<=0&&b.dead>4));reinf-=dt;
+ if(stars&&reinf<=0&&bots.filter(b=>b.extra&&b.hp>0).length<stars){reinf=9-stars;const b=spawn({},1);b.extra=true;if(stars>3)b.hp=Math.round(b.hp*1.5);bots.push(b);alarm=20}}
+const bot3=bot;bot=function(b,dt){if(b.extra&&b.hp<=0){b.dead+=dt;return}bot3(b,dt)};
+const hurt3=hurt;hurt=function(v,d,by){const alive=v!==me&&v.team!==me.team&&v.hp>0,mine=me.hp>0;hurt3(v,d,by);if(!run)return;if(alive&&v.hp<=0)heat=Math.min(18,heat+1);if(v===me&&mine&&me.hp<=0)heat/=2};
+const start3=start;start=function(){heat=stars=reinf=0;flames=[];cocktails=[];later=[];molos=3;mcd=gcd=0;gpsN=2;gm.style.display='none';start3();addBarrels()};
+const end3=end;end=function(){gm.style.display='none';end3()};
+const up3=update;update=function(dt){if(gm.style.display=='flex'&&!NET)return;up3(dt);if(!run)return;mcd-=dt;gcd-=dt;wanted(dt);fire(dt);
+ for(const b of barrels.slice())if(b.fuse&&(b.fuse-=dt)<=0)blow(b);for(const l of later){l.t-=dt;if(l.t<=0)boom(l.p)}later=later.filter(l=>l.t>0)};
+const draw3=extraDraw;extraDraw=function(V,sun){draw3(V,sun);for(const b of barrels)put(V,BARREL,b.x,b.y,b.z,0,0,sun);for(const c of cocktails)put(V,BOTTLE,...c.p,T*9,T*11,sun);
+ if(flames.length){glow(true);for(const f of flames){const k=Math.min(1,f.t);for(let i=0;i<9;i++){const a=i*2.4+f.seed,r=i?.5+(i%4)*.6:0,x=f.x+Math.cos(a)*r,z=f.z+Math.sin(a)*r,h=.3+Math.abs(Math.sin(T*7+i*1.7))*.3;put(V,FIRE,x,gy(x,z)+h*.6,z,T*3+i,0,[0,1,0],h*k)}}glow(false)}};
+const hud3=hud;hud=function(){hud3();$('stars').textContent=free()&&stars?'★'.repeat(stars)+'☆'.repeat(5-stars):'';$('molo').innerHTML='🔥<br>مولوتف '+fa(molos);$('gps').innerHTML='📡<br>GPS '+(gcd>0&&gpsN?fa(Math.ceil(gcd)):fa(gpsN));$('mtype').innerHTML='نوع موشک<br>'+TYPES[mtype]};
+// جعبهٔ مهمات، مولوتف هم می‌دهد
+const note1=note;note=function(t){if(t.startsWith('📦 مهمات پر شد'))molos++;note1(t)};}
+</script>
 </body></html>
