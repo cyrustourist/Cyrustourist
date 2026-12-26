@@ -82,14 +82,14 @@ button.on{background:#d4af37;color:#1a1405}
 <div id="score" class="hud">شما <span id="s0"></span><span id="time"></span><span id="s1"></span> حریف</div>
 <div id="cross" class="hud"></div><div id="hit" class="hud">✕</div><div id="arrow" class="hud"></div><div id="msg" class="hud"></div><div id="note" class="hud"></div><div id="state" class="hud"></div>
 <div id="life" class="hud"><div id="wname"></div><div id="ammo"></div><div id="bar"><div id="hp"></div></div>❤ <span id="hpn"></span></div>
-<div id="lock"><span></span></div><div id="tgt"></div><div id="wcard"><img id="wimg" alt=""><div id="wcn"></div><div id="wca"></div><div id="wcd"></div></div><button id="lzr" class="act">⚡<br>لیزر</button><button id="sweep" class="act">پاک‌سازی</button><div id="pick"><b>دو نفره: کدام حالت؟</b><button id="pickTeam">🤝 هم‌تیمی — با هم مقابل ربات‌ها</button><button id="pickFight">⚔️ رو در رو — مبارزه با هم</button><button id="pickNo">انصراف</button><small>بعد اتاق را بسازید یا وارد شوید. حالتِ سازندهٔ اتاق اجرا می‌شود.</small></div><div id="flash"></div><div id="bars"></div><div id="cap"></div><button id="uav" class="act">پهپاد</button><button id="quit" class="act">✕</button><button id="fire" class="act">شلیک</button><button id="zoom" class="act">زوم</button><button id="rel" class="act">خشاب</button><button id="nade" class="act">نارنجک<br><span id="nn"></span></button><button id="knee" class="act">زانو</button><button id="swap" class="act">سلاح</button><button id="prone" class="act">دراز</button><button id="cov" class="act">کمین</button><button id="drone" class="act">دیدبان</button><button id="jump" class="act">پرش</button><button id="sil" class="act">خفه‌کن</button><button id="view" class="act">دید<br>۳بعدی</button>
+<div id="lock"><span></span></div><div id="tgt"></div><div id="wcard"><img id="wimg" alt=""><div id="wcn"></div><div id="wca"></div><div id="wcd"></div></div><button id="lzr" class="act">⚡<br>لیزر</button><button id="sweep" class="act">پاک‌سازی</button><div id="pick"><b>بازی گروهی: کدام حالت؟</b><button id="pickTeam">🤝 هم‌تیمی — ۲ تا ۴ نفر مقابل ربات‌ها</button><button id="pickFight">⚔️ رو در رو — فقط ۲ نفر</button><button id="pickNo">انصراف</button><small>بعد اتاق را بسازید یا وارد شوید. حالتِ سازندهٔ اتاق اجرا می‌شود.</small></div><div id="flash"></div><div id="bars"></div><div id="cap"></div><button id="uav" class="act">پهپاد</button><button id="quit" class="act">✕</button><button id="fire" class="act">شلیک</button><button id="zoom" class="act">زوم</button><button id="rel" class="act">خشاب</button><button id="nade" class="act">نارنجک<br><span id="nn"></span></button><button id="knee" class="act">زانو</button><button id="swap" class="act">سلاح</button><button id="prone" class="act">دراز</button><button id="cov" class="act">کمین</button><button id="drone" class="act">دیدبان</button><button id="jump" class="act">پرش</button><button id="sil" class="act">خفه‌کن</button><button id="view" class="act">دید<br>۳بعدی</button>
 <div id="menu"><h1>CYRUS SHOOTER</h1><div id="res"></div>
 <div class="opt" data-k="map"><button class="on">جنگل</button><button>صحرا</button><button>کوه و دریاچه</button></div>
 <div class="opt" data-k="diff"><button>آسان</button><button class="on">متوسط</button><button>حرفه‌ای</button></div>
 <div class="opt" data-k="direct"><button class="on">عملیات مخفی</button><button>درگیری مستقیم</button></div>
 <div class="opt" data-k="team"><button class="on">تک‌نفره</button><button>تیمی ۳ در ۳</button></div>
 <div class="opt" data-k="duo"><button class="on">رو در رو</button><button>دو نفره مقابل ربات‌ها</button></div>
-<div id="netinfo"></div><button id="go">شروع بازی</button><button id="duoBtn">👥 دو نفره با گوشی‌های اطراف</button>
+<div id="netinfo"></div><button id="go">شروع بازی</button><button id="duoBtn">👥 بازی گروهی با گوشی‌های اطراف</button>
 <p>دسته: ▲ جلو، ▼ عقب (تا آخر جلو: دویدن) — نیمهٔ راست: چرخاندن دید<br>هر تیمی زودتر ۲۰ امتیاز بگیرد برنده است (۴ دقیقه) — رو در رو تا ۱۰ امتیاز</p></div>
 <script>
 
@@ -377,7 +377,7 @@ function aimPoint(){const E=scoutCam(),d=dirOf(me.yaw,-.85);let t=4;while(t<90&&
 function missilePath(a,S){return u=>{const b=S.b,c=[(a[0]+b[0])/2,Math.max(a[1],b[1])+9,(a[2]+b[2])/2];return[0,1,2].map(k=>(1-u)*(1-u)*a[k]+2*u*(1-u)*c[k]+u*u*b[k])}}
 function newStrike(a,b,ghost,tgt){const S={b,tgt,t:0,u:0,dur:1.9,ghost,hit:0,next:0,bits:[]};S.at=missilePath(a,S);strikes.push(S);try{audio();burst('bandpass',500,.8,1.6,0,1.5);burst('highpass',1800,.35,1.2)}catch(e){}}
 function launchMissile(){if(!me.msl||cine||me.hp<=0)return;me.msl--;const t=me.lock&&me.lock.hp>0?me.lock:null,b=t?[t.x,t.y+.8,t.z]:aimPoint(),s=Math.sin(me.yaw),c=Math.cos(me.yaw),E=scoutCam(),a=[E[0]-s*16+c*7,E[1]+9,E[2]-c*16-s*7];
- newStrike(a,b,false,t);cine={s:strikes[strikes.length-1],t:0};me.guard=Math.max(me.guard,1);if(NET)netSend({k:'msl',m:NET.match,a:a.map(v=>+v.toFixed(2)),b:b.map(v=>+v.toFixed(2)),t:!t?-1:t.remote?'p':bots.filter(q=>!q.remote).indexOf(t)})}
+ newStrike(a,b,false,t);cine={s:strikes[strikes.length-1],t:0};me.guard=Math.max(me.guard,1);if(NET)netSend({k:'msl',m:NET.match,a:a.map(v=>+v.toFixed(2)),b:b.map(v=>+v.toFixed(2)),t:!t?-1:t.remote?'p'+t.idx:bots.filter(q=>!q.remote).indexOf(t)})}
 function explode(S){const p=S.b;S.hit=1;S.t=0;const far=clamp(Math.hypot(me.x-p[0],me.z-p[2])/60,0,1);
  from3(p[0],p[2],()=>{bang(1,far*.3);burst('lowpass',190,1.8,2.4);thump(48,1.6,1.3);burst('lowpass',900,1,.7,.08);burst('highpass',3000,.4,.5,.25)});buzz(250);me.shake=Math.max(me.shake,.75);
  puff([p[0],p[1]+.5,p[2]],'spark',46,19);puff([p[0],p[1]+.3,p[2]],'dust',40,12);
@@ -422,11 +422,11 @@ function end(){clearTimeout(endT);if(NET&&!guest()&&run&&NET.live)netSend({k:'en
  const a=score[0],b=score[1];$('res').textContent=(a>b?'🏆 بردید':a<b?'باختید':'مساوی')+' — شما '+a.toLocaleString('fa')+' ، حریف '+b.toLocaleString('fa');$('go').textContent='بازی دوباره';if(NET)netMenu()}
 
 function hurt(v,dmg,by){if(v.hp<=0||(v===me&&(me.guard>0||me.uav||cine)))return;
- if(v.remote){NET.dealt+=dmg;v.hp=Math.max(0,v.hp-dmg);if(v.hp<=0)v.dead=.001;return}
+ if(v.remote){v.dealt+=dmg;v.hp=Math.max(0,v.hp-dmg);if(v.hp<=0)v.dead=.001;return}
  if(v.mirror){v.hp=Math.max(0,v.hp-dmg);if(v.hp<=0)v.dead=.001;netSend({k:'bh',m:NET.match,i:bots.filter(b=>!b.remote).indexOf(v),l:v.life,d:Math.round(dmg),h:dmg>=999?1:0,q:droneHit?2:me.sil?1:0});return}v.hp-=dmg;if(v===me){me.hurt=.6;me.shake=Math.max(me.shake,.22);me.punch+=.012;try{audio();thump(120,.7,.15);burst('lowpass',900,.5,.1)}catch(e){}buzz(40)}else v.alert=by;
  if(v.hp<=0){v.hp=0;v.dead=.001;if(v===me){me.zoom=0;firing=false;me.deaths++}
   if(NET&&!coop()){score[1]=me.deaths}else if(!guest()){if(by!==v.team)score[by]++;else score[1-by]++}checkEnd()}}
-function checkEnd(){const lim=NET&&!coop()?10:20;if(!guest()&&run&&(score[0]>=lim||score[1]>=lim)){clearTimeout(endT);endT=setTimeout(end,900)}}
+function checkEnd(){const lim=teamLim();if(!guest()&&run&&(score[0]>=lim||score[1]>=lim)){clearTimeout(endT);endT=setTimeout(end,900)}}
 
 const ZOOM=[1,.55,.3,.18],lerp=(a,b,k)=>a+(b-a)*k;
 // eye position, including hiding behind cover and peeking out of it
@@ -521,7 +521,7 @@ function bot(b,dt){const D=DIFF[cfg.diff];if(b.remote||b.mirror){glide(b,dt);ret
 
 const stick={id:null,x:0,y:0},look={id:null},keys={};let firing=false;
 function update(dt){T+=dt;left-=dt;if(left<=0&&!guest()){end();return}if(NET){netTick(dt);checkEnd()}
- if(me.hp<=0){me.dead+=dt;if(me.dead>3.5){const k=me.nades;spawn(me,0);me.sweep=me.spot=null;me.struck=0;me.slide=0;me.scout=0;me.guard=2;me.jy=me.vy=me.toss=0;me.ch=1.62;leaveCover();stance(0);me.zoom=0;me.nades=Math.max(k,2);me.ammo=me.ammo.map((_,i)=>stat(WEAPONS[i][0])[2]);me.rel=0}}
+ if(me.hp<=0){me.dead+=dt;if(me.dead>(coop()?12:3.5)){const k=me.nades;spawn(me,0);me.sweep=me.spot=null;me.struck=0;me.slide=0;me.scout=0;me.guard=2;me.jy=me.vy=me.toss=0;me.ch=1.62;leaveCover();stance(0);me.zoom=0;me.nades=Math.max(k,2);me.ammo=me.ammo.map((_,i)=>stat(WEAPONS[i][0])[2]);me.rel=0}}
  else{let f=-stick.y+(keys.w?1:0)-(keys.s?1:0),r=stick.x+(keys.d?1:0)-(keys.a?1:0);
   if(me.scout>0){const s=Math.sin(me.yaw),c=Math.cos(me.yaw);{const X=me.x+me.sx+(s*f-c*r)*14*dt,Z=me.z+me.sz+(c*f+s*r)*14*dt;me.sx=clamp(X,-44,44)-me.x;me.sz=clamp(Z,-44,44)-me.z;if((Math.abs(X)>44||Math.abs(Z)>44)&&!(T-(me.edge||-9)<3)){me.edge=T;note('⚠ لبهٔ نقشه')}}f=r=0;me.scout-=dt;me.moving=false;
    const E=scoutCam(),d=dirOf(me.yaw,-.85);for(const b of bots)if(b.team&&b.hp>0&&!b.tag){const v=[b.x-E[0],b.y+1-E[1],b.z-E[2]],l=Math.hypot(...v)||1;if((v[0]*d[0]+v[1]*d[1]+v[2]*d[2])/l>.86){b.tag=1;click(0,3000)}}}if(me.sweep){if(Math.hypot(stick.x,stick.y)>.2||keys.w||keys.s){me.sweep=null;note('کنترل دست شماست')}else if(me.scout<=0)f=sweepDrive(dt)}
@@ -659,60 +659,72 @@ requestAnimationFrame(frame);
 
 // ====== two phones nearby (host is player 0) ======
 let NET=null;
-const netSend=m=>{try{window.NetCh&&window.NetCh.postMessage(JSON.stringify(Object.assign({_h:1},m)))}catch(e){}};
-const coop=()=>NET&&cfg.duo==1,guest=()=>NET&&NET.me===1;
+const netSend=m=>{try{window.NetCh&&window.NetCh.postMessage(JSON.stringify(Object.assign({_h:1,f:NET?NET.me:0},m)))}catch(e){}};
+const coop=()=>NET&&cfg.duo==1,guest=()=>NET&&NET.me>0;
+const peers=()=>NET&&NET.peers?Object.values(NET.peers):[],teamLim=()=>NET&&!coop()?10:20+10*Math.max(0,(NET?NET.n:2)-2);
 function newPeer(){return{remote:true,x:0,y:0,z:8,tx:0,ty:0,tz:8,yaw:0,tyaw:0,knee:0,moving:0,hp:100,team:1,dead:0,phase:0,flinch:0,recoil:0,flash:0,jy:0,sus:0,tag:0,d:0,sh:0,dm:0,seen:0,last:0}}
 function netBegin(){setTimeout(()=>note(coop()?'🤝 هم‌تیمی مقابل ربات‌ها':'⚔️ رو در رو'),300); // called by start() once the map is built
- NET.peer=newPeer();NET.dealt=0;NET.seen=0;NET.send=0;NET.heard=T;NET.gd=0;NET.live=true;NET.ended=false;
- const P=NET.peer;P.team=coop()?0:1;
- if(coop()){me.x=guest()?2.2:-1;me.z=-2;P.x=P.tx=guest()?-1:2.2;P.z=P.tz=-2}
- else{me.x=0;me.z=guest()?24:-18;me.yaw=guest()?Math.PI:0;P.x=P.tx=0;P.z=P.tz=guest()?-18:24;bots=[]}
- me.y=gy(me.x,me.z);walk(me,0,0,0);P.y=P.ty=gy(P.x,P.z);bots.push(P);
+ NET.peers={};NET.seen=0;NET.send=0;NET.heard=T;NET.live=true;NET.ended=false;me.rt=0;
+ const X=[-1,2.2,-3.2,4.4];
+ if(coop()){me.x=X[NET.me];me.z=-2;for(let i=0;i<(NET.n-2)*2;i++)bots.push(spawn({},1))}
+ else{me.x=0;me.z=guest()?24:-18;me.yaw=guest()?Math.PI:0;bots=[]}
+ me.y=gy(me.x,me.z);walk(me,0,0,0);
+ for(let i=0;i<NET.n;i++){if(i==NET.me)continue;const P=newPeer();Object.assign(P,{idx:i,name:NET.names[i],team:coop()?0:1,dealt:0,gd:0,heard:T});
+  P.x=P.tx=coop()?X[i]:0;P.z=P.tz=coop()?-2:guest()?-18:24;P.y=P.ty=gy(P.x,P.z);NET.peers[i]=P;bots.push(P)}
  if(coop()&&guest())bots.forEach(b=>{if(!b.remote)b.mirror=true});
  bots.forEach(b=>{if(!b.remote){b.life=0;b.tx=b.x;b.tz=b.z;b.ty=b.y}})}
-function netState(){const P=NET.peer,o={k:'s',m:NET.match,x:+me.x.toFixed(2),y:+(me.y+me.jy).toFixed(2),z:+me.z.toFixed(2),w:+me.yaw.toFixed(2),st:me.knee,mv:me.moving?1:0,hp:Math.ceil(me.hp),sh:me.shots,sl:me.sil,d:me.deaths,dm:Math.round(NET.dealt),hd:me.uav||cine?1:0,wl:isLz(me.wp)?1:0};
- if(!guest()){o.sc=score;o.lf=Math.round(left*10)/10;
-  if(coop()){o.al=alarm>0?1:0;o.b=bots.filter(b=>!b.remote).map(b=>[+b.x.toFixed(2),+b.y.toFixed(2),+b.z.toFixed(2),+b.yaw.toFixed(2),b.knee,b.moving?1:0,Math.ceil(b.hp),b.shots||0,b.life||0])}}
+const f2=v=>+v.toFixed(2);
+function netState(){const o={k:'s',m:NET.match,x:f2(me.x),y:f2(me.y+me.jy),z:f2(me.z),w:f2(me.yaw),st:me.knee,mv:me.moving?1:0,hp:Math.ceil(me.hp),sh:me.shots,sl:me.sil,d:me.deaths,hd:me.uav||cine?1:0,wl:isLz(me.wp)?1:0};
+ if(guest()){const h=NET.peers[0];o.dm=h?Math.round(h.dealt):0}
+ else{o.sc=score;o.lf=Math.round(left*10)/10;
+  o.pl=peers().map(P=>({f:P.idx,x:f2(P.tx),y:f2(P.ty),z:f2(P.tz),w:f2((P.tyaw||0)-Math.PI),st:P.knee,mv:P.netMv?1:0,hp:Math.ceil(P.hp),sh:P.sh,sl:P.sil,d:P.d,hd:P.hid?1:0,wl:P.wl?1:0,dm:Math.round(P.dealt)}));
+  if(coop()){o.al=alarm>0?1:0;o.b=bots.filter(b=>!b.remote).map(b=>[f2(b.x),f2(b.y),f2(b.z),f2(b.yaw),b.knee,b.moving?1:0,Math.ceil(b.hp),b.shots||0,b.life||0])}}
  netSend(o)}
+function setPeer(P,m){P.heard=T;P.tx=m.x;P.ty=m.y;P.tz=m.z;P.tyaw=m.w+Math.PI;P.knee=m.st|0;P.netMv=m.mv;P.sil=m.sl;P.d=m.d;
+ if(m.hp>0&&P.hp<=0){P.x=m.x;P.y=m.y;P.z=m.z;P.dead=0;P.tag=0}
+ if(m.hp<=0&&P.hp>0)P.dead=.001;
+ P.hp=m.hp;P.hid=!!m.hd;P.wl=!!m.wl;
+ if(m.sh>P.sh){P.sh=m.sh;P.yaw=P.tyaw;heard(P,m.sl);if(coop()&&!guest()&&!m.sl)raise()}}
+function damageMe(total,from){if(total>NET.seen){const d=total-NET.seen;NET.seen=total;hurt(me,d,1);if(from)me.from=Math.atan2(from.x-me.x,from.z-me.z)}}
+// بازیکنی که رفت یا ارتباطش طولانی قطع شد
+function gone(P){P.hp=0;P.dead=9;P.hid=true;P.x=P.tx=P.z=P.tz=999;P.heard=Infinity}
 // sound and tracer for a shot fired by someone on the other phone
 function heard(b,quiet){const far=clamp(Math.hypot(me.x-b.x,me.z-b.z)/45,0,1);if(b.wl){b.recoil=.1;if(far<.8)zap(true);const a=[b.x-Math.sin(b.yaw)*.9,b.y+[1.35,.95,.28][b.knee],b.z-Math.cos(b.yaw)*.9];zapBeam(a,[a[0]-Math.sin(b.yaw)*35,a[1],a[2]-Math.cos(b.yaw)*35]);return}b.flash=quiet?0:.07;b.recoil=.15;from3(b.x,b.z,()=>{if(quiet){if(far<.3)puffShot()}else bang(.3,.2+far*.7)});
  const f=[-Math.sin(b.yaw),0,-Math.cos(b.yaw)];traces.push({o:[b.x+f[0]*.9,b.y+[1.35,.95,.28][b.knee],b.z+f[2]*.9],d:f,len:35,t:0})}
-function netRecv(m){if(!NET||!m)return;
+function netRecv(m){if(!NET||!m||m.f===NET.me)return;
  if(m.k==='go'){if(!guest())return;if(m.m!==NET.match){NET.match=m.m;Object.assign(cfg,{map:m.map,diff:m.diff,direct:m.direct,duo:m.duo,team:0});netStart_()}return}
- if(m.m!==NET.match||!NET.live)return;const P=NET.peer;
- if(m.k==='s'){NET.heard=T;NET.acked=true;P.tx=m.x;P.ty=m.y;P.tz=m.z;P.tyaw=m.w+Math.PI;P.knee=m.st|0;P.netMv=m.mv;P.sil=m.sl;
-  if(m.hp>0&&P.hp<=0){P.x=m.x;P.y=m.y;P.z=m.z;P.dead=0;P.tag=0}
-  P.hp=m.hp;
-  P.hid=!!m.hd;P.wl=!!m.wl;
-  if(m.sh>P.sh){P.sh=m.sh;P.yaw=P.tyaw;heard(P,m.sl);if(coop()&&!guest()&&!m.sl)raise()}
-  if(m.dm>NET.seen){const d=m.dm-NET.seen;NET.seen=m.dm;hurt(me,d,1);me.from=Math.atan2(P.x-me.x,P.z-me.z)}
-  if(guest()){score=coop()?m.sc:[m.sc[1],m.sc[0]];left=m.lf;
-   if(coop()){alarm=m.al?20:0;const list=bots.filter(b=>!b.remote);(m.b||[]).forEach((a,i)=>{const b=list[i];if(!b)return;const[x,y,z,yw,st,mv,hp,sh,life]=a;if(life!==b.life){b.life=life;b.x=x;b.y=y;b.z=z;b.dead=0;b.tag=0}b.tx=x;b.ty=y;b.tz=z;b.yaw=yw;b.knee=st;b.netMv=mv;if(hp<=0&&b.hp>0)b.dead=.001;b.hp=hp;if(sh>(b.shots||0)){b.shots=sh;heard(b,0)}})}}
-  else{if(m.d>NET.gd){score[1]+=m.d-NET.gd;NET.gd=m.d}P.d=m.d;if(!coop())score=[m.d,me.deaths]}
-  if(guest()&&!coop())score=[m.d,me.deaths]}
- else if(m.k==='msl'){const t=m.t==='p'?me:m.t>=0?bots.filter(q=>!q.remote)[m.t]:null;newStrike(m.a,m.b,true,t);if(t===me)note('⚠ موشک دشمن روی شما قفل شد')}
- else if(m.k==='lzr')newBeam(m.a,m.b);
- else if(m.k==='nade')nades.push({p:m.p,v:m.v,t:2.2,ghost:true});
+ if(m.m!==NET.match||!NET.live||!NET.peers)return;const P=NET.peers[m.f|0];if(!P)return;
+ if(m.k==='s'){NET.heard=T;
+  if(!guest()){NET.acks.add(m.f);if(NET.acks.size>=NET.n-1)NET.acked=true;if(P.heard===Infinity)P.hp=0;setPeer(P,m);
+   if(coop()){if(m.d>P.gd){score[1]+=m.d-P.gd;P.gd=m.d;checkEnd()}}else{damageMe(m.dm,P);score=[m.d,me.deaths]}return}
+  NET.acked=true;setPeer(P,m);let mine=null;for(const e of m.pl||[]){if(e.f===NET.me)mine=e;else if(NET.peers[e.f])setPeer(NET.peers[e.f],e)}
+  if(mine)damageMe(mine.dm,coop()?null:P);
+  left=m.lf;score=coop()?m.sc:[m.d,me.deaths];
+  if(coop()){alarm=m.al?20:0;const list=bots.filter(b=>!b.remote);(m.b||[]).forEach((a,i)=>{const b=list[i];if(!b)return;const[x,y,z,yw,st,mv,hp,sh,life]=a;if(life!==b.life){b.life=life;b.x=x;b.y=y;b.z=z;b.dead=0;b.tag=0}b.tx=x;b.ty=y;b.tz=z;b.yaw=yw;b.knee=st;b.netMv=mv;if(hp<=0&&b.hp>0)b.dead=.001;b.hp=hp;if(sh>(b.shots||0)){b.shots=sh;heard(b,0)}})}}
+ else if(m.k==='msl'){const t=m.t==='p'+NET.me?me:typeof m.t==='string'?NET.peers[+m.t.slice(1)]:m.t>=0?bots.filter(q=>!q.remote)[m.t]:null;newStrike(m.a,m.b,true,t);if(t===me)note('⚠ موشک دشمن روی شما قفل شد');if(!guest())netSend(m)}
+ else if(m.k==='lzr'){newBeam(m.a,m.b);if(!guest())netSend(m)}
+ else if(m.k==='nade'){nades.push({p:m.p,v:m.v,t:2.2,ghost:true});if(!guest())netSend(m)}
  else if(m.k==='bh'){const b=bots.filter(x=>!x.remote)[m.i];if(!b||guest()||b.life!==m.l||b.hp<=0)return;const sneak=calm();hurt(b,sneak&&m.h?999:m.d,0);if(m.q==2){}else if(m.q){if(sneak&&b.hp>0)raise()}else raise()}
  else if(m.k==='end'){score=coop()?m.sc:[m.sc[1],m.sc[0]];end()}
- else if(m.k==='quit'){note('حریف از بازی خارج شد');netLost()}}
+ else if(m.k==='quit'){if(NET.n==2){note('حریف از بازی خارج شد');netLost()}else{note('🚪 '+P.name+' از بازی خارج شد');gone(P)}}}
 function netLost(){NET.live=false;end();$('res').textContent='بازیکن دیگر از بازی خارج شد'}
 // smooth the other phone's movement between messages
 function glide(b,dt){const k=Math.min(1,dt*12),dx=b.tx-b.x,dz=b.tz-b.z,far=Math.hypot(dx,dz);if(far>6){b.x=b.tx;b.z=b.tz}else{b.x+=dx*k;b.z+=dz*k}b.y+=(b.ty-b.y)*k;
  if(b.remote&&b.tyaw!==undefined)b.yaw+=Math.atan2(Math.sin(b.tyaw-b.yaw),Math.cos(b.tyaw-b.yaw))*k;
  b.moving=b.netMv?1:0;if(b.moving)b.phase+=dt*9;if(b.hp<=0)b.dead=(b.dead||0)+dt}
-function netTick(dt){NET.send-=dt;if(NET.send<=0){NET.send=.08;netState()}
+function netTick(dt){NET.send-=dt;if(NET.send<=0){NET.send=NET.n>2?.1:.08;netState()}
+ if(!guest())for(const P of peers())if(T-P.heard>8){note('⚠️ ارتباط '+P.name+' قطع شد');gone(P)}
  if(T-NET.heard>4&&Math.floor(T)%3===0)$('msg').textContent='ارتباط ضعیف است…'}
 // menu while connected
 function netMenu(){document.body.classList.add('net');document.body.classList.toggle('guest',guest());$('duoBtn').style.display='none';
- $('netinfo').textContent='👥 '+NET.names.join(' و ')+(guest()?' — میزبان حالت بازی را انتخاب می‌کند':' — حالت بازی را انتخاب کنید');
- $('go').disabled=guest();$('go').textContent=guest()?'منتظر میزبان…':'شروع بازی دونفره'}
+ document.body.classList.toggle('grp',NET.n>2);$('netinfo').textContent='👥 '+NET.names.join(' و ')+(NET.n>2?' — چهار یار مقابل ربات‌ها'.replace('چهار',fa(NET.n)):'')+(guest()?' — میزبان حالت بازی را انتخاب می‌کند':' — حالت بازی را انتخاب کنید');
+ $('go').disabled=guest();$('go').textContent=guest()?'منتظر میزبان…':'شروع بازی گروهی'}
 function netStart_(){start()}
-function hostGo(){NET.match=(NET.match||0)+1;cfg.team=0;NET.acked=false;const go={k:'go',m:NET.match,map:cfg.map,diff:cfg.diff,direct:cfg.duo==1?cfg.direct:1,duo:cfg.duo};if(cfg.duo!=1){NET.keep=cfg.direct;cfg.direct=1}start();
+function hostGo(){NET.match=(NET.match||0)+1;cfg.team=0;NET.acked=false;NET.acks=new Set();if(NET.n>2)cfg.duo=1;const go={k:'go',m:NET.match,map:cfg.map,diff:cfg.diff,direct:cfg.duo==1?cfg.direct:1,duo:cfg.duo};if(cfg.duo!=1){NET.keep=cfg.direct;cfg.direct=1}start();
  clearInterval(NET.timer);const id=NET.match;NET.timer=setInterval(()=>{if(NET.acked||NET.match!==id){clearInterval(NET.timer);return}netSend(go)},700);netSend(go)}
-window.__netStart=c=>{if(NET||!c)return;const names=(c.names||[]).slice(0,2);if(names.length<2)return;NET={me:c.me|0,names,match:0};try{const v=localStorage.getItem('cs_duo');if(v!==null)cfg.duo=+v}catch(e){}cfg.duo=cfg.duo||0;duoRow();netMenu()};
+window.__netStart=c=>{if(NET||!c)return;const names=(c.names||[]).slice(0,4);if(names.length<2)return;NET={me:c.me|0,names,n:names.length,match:0,acks:new Set()};try{const v=localStorage.getItem('cs_duo');if(v!==null)cfg.duo=+v}catch(e){}cfg.duo=NET.n>2?1:cfg.duo||0;duoRow();netMenu()};
 window.__net=netRecv;
-window.__netConn=(i,ok)=>{if(NET)note(ok?'✅ بازیکن برگشت':'⚠️ ارتباط قطع شد')};
+window.__netConn=(i,ok)=>{if(NET&&NET.n>2&&NET.peers&&NET.peers[i]){if(ok)NET.peers[i].heard=T;else gone(NET.peers[i])}if(NET)note(ok?'✅ بازیکن برگشت':'⚠️ ارتباط قطع شد')};
 window.__netLink=(i,ok)=>{if(NET)note(ok?'✅ ارتباط برقرار شد':'ارتباط ضعیف است')};
 const duoRow=()=>[...document.querySelector('[data-k=duo]').children].forEach((b,i)=>b.className=i==cfg.duo?'on':'');
 function openRoom(mode){cfg.duo=mode;duoRow();try{localStorage.setItem('cs_duo',mode)}catch(e){}$('pick').style.display='none';try{window.Eco.postMessage(JSON.stringify({id:0,a:'nearby',w:'shooter'}))}catch(e){$('res').textContent='بازی دونفره داخل برنامهٔ سایروس توریست کار می‌کند'}}
@@ -915,7 +927,7 @@ const hurt1=hurt;hurt=function(v,d,by){const alive=v!==me&&v.team!==me.team&&v.h
 window.onHead=()=>progress('head');
 const up1=update;update=function(dt){up1(dt);if(run&&me.hp<=0)streak=0};
 const start1=start;start=function(){streak=0;last=-99;start1()};
-const end1=end;end=function(){const was=run,lim=NET&&!coop()?10:20,win=was&&!(MIS==2&&!NET)&&(stage?won:score[0]>score[1]&&(score[0]>=lim||left<=0));end1();if(win)progress('win')};
+const end1=end;end=function(){const was=run,lim=teamLim(),win=was&&!(MIS==2&&!NET)&&(stage?won:score[0]>score[1]&&(score[0]>=lim||left<=0));end1();if(win)progress('win')};
 mbtn('🎯 مأموریت روزانه',()=>{const D=daily(),e=$('daily');e.style.display='flex';e.innerHTML='<b>🎯 مأموریت‌های امروز</b>'+D.ids.map(id=>{const m=POOL[id],v=D.p[id]||0;return `<label><span>${v>=m.n?'✅ ':''}${m.t}<br><small>${fa(v)} از ${fa(m.n)}</small></span><span style="color:#f1d77a;white-space:nowrap">${fa(m.c)} سکه</span></label>`}).join('')+'<button>بستن</button>';e.querySelector('button').onclick=()=>e.style.display='none'});}
 </script>
 <script>
@@ -1176,5 +1188,19 @@ let t=0;const up=update;update=function(dt){up(dt);if(!run||paused()||(t-=dt)>0)
 const row=document.createElement('div');row.className='opt';row.id='qrow';
 ['گرافیک کم','متوسط','زیاد'].forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.className=CS.q==i?'on':'';b.onclick=()=>{CS.q=i;keep('cs_set',CS);[...row.children].forEach(o=>o.className=o==b?'on':'')};row.appendChild(b)});
 $('menu').insertBefore(row,$('go'))}
+</script>
+<style>.grp [data-k=duo]{display:none!important}.mark.pal{color:#7cc4ff}</style>
+<script>
+/* ---------- تیم تا ۴ نفر: اسم یارها، نجات یار، دشمن قوی‌تر ---------- */
+{const sp=spawn;spawn=function(o,team){sp(o,team);if(NET&&coop()&&team==1)o.hp=Math.round(o.hp*(1+.12*(NET.n-2)));return o};
+const tags=[];const dm=drawMarks;drawMarks=function(V){dm(V);let n=0;if(run&&coop())for(const P of peers()){if(P.x>900)continue;const y=P.y+(P.hp<=0||P.knee==2?.9:2.15),w=V[3]*P.x+V[7]*y+V[11]*P.z+V[15];if(w<=.2)continue;
+  const px=(V[0]*P.x+V[4]*y+V[8]*P.z+V[12])/w,py=(V[1]*P.x+V[5]*y+V[9]*P.z+V[13])/w;if(Math.abs(px)>.98||Math.abs(py)>.98)continue;
+  let e=tags[n];if(!e){e=tags[n]=document.createElement('div');e.className='mark pal';document.body.appendChild(e)}n++;e.style.display='block';e.style.left=(px+1)*50+'%';e.style.top=(1-py)*50+'%';e.textContent=(P.hp<=0?'🆘 ':'')+P.name+' ▼'}
+ for(;n<tags.length;n++)tags[n].style.display='none'};
+const up=update;update=function(dt){up(dt);if(!run||!coop()||me.hp>0){me.rt=0;return}
+ const near=peers().some(P=>P.hp>0&&Math.hypot(P.x-me.x,P.z-me.z)<2.2);me.rt=near?(me.rt||0)+dt:0;
+ if(me.rt>2.5){me.hp=50;me.dead=0;me.guard=3;me.rt=0;note('💚 یار شما را نجات داد')}};
+const h=hud;hud=function(){h();if(run&&coop()&&me.hp<=0)$('msg').textContent=me.rt>0?'💚 در حال نجات… '+fa(Math.ceil(2.5-me.rt)):'افتادید — یارتان کنارتان بیاید (برگشت خودکار تا '+fa(Math.max(0,Math.ceil(12-me.dead)))+' ثانیه)'};
+const en=end;end=function(){en();tags.forEach(e=>e.style.display='none')}}
 </script>
 </body></html>
